@@ -76,8 +76,12 @@ class DocumentSaveBar extends StatelessWidget {
     required this.saving,
     required this.onClose,
     required this.onNext,
+    this.onDraft,
   });
   final bool saving;
+
+  /// C14: "Save as draft", for a new invoice or a draft. Null hides it.
+  final VoidCallback? onDraft;
 
   /// Save and go back.
   final VoidCallback? onClose;
@@ -122,16 +126,48 @@ class DocumentSaveBar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               );
+              final draft = onDraft == null
+                  ? null
+                  : TextButton(
+                      onPressed: saving ? null : onDraft,
+                      child: const Text('Save as draft', maxLines: 1),
+                    );
               if (constraints.maxWidth < 330 ||
                   MediaQuery.textScalerOf(context).scale(14) > 20) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [next, const SizedBox(height: 8), close],
+                  children: [
+                    next,
+                    const SizedBox(height: 8),
+                    close,
+                    if (draft != null) ...[const SizedBox(height: 4), draft],
+                  ],
+                );
+              }
+              if (draft != null && constraints.maxWidth < 600) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: draft),
+                        const SizedBox(width: 10),
+                        Expanded(child: close),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    next,
+                  ],
                 );
               }
               return Row(
                 children: [
+                  if (draft != null) ...[
+                    Expanded(flex: 2, child: draft),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(flex: 2, child: close),
                   const SizedBox(width: 10),
                   Expanded(flex: 3, child: next),

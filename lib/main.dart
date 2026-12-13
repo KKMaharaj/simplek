@@ -4059,7 +4059,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                     final title = switch (type) {
                       'customer' => result['name'],
                       'product' => result['name'],
-                      'invoice' => result['invoice_number'],
+                      'invoice' => invoiceNumberOrDraft(result),
                       _ => result['quotation_number'],
                     };
                     final subtitle = switch (type) {
@@ -6762,7 +6762,8 @@ class _UnpaidInvoicePickerState extends State<_UnpaidInvoicePicker> {
         .from('invoices')
         .select(_PaymentsPageState.invoiceColumns)
         .gt('balance_amount', 0)
-        .neq('status', 'cancelled');
+        .neq('status', 'cancelled')
+        .not('invoice_number', 'is', null); // C14: not a draft without one
     final term = _searchTerm(_search.text);
     if (term.isNotEmpty) {
       query = query.or(_ilikeAny(['invoice_number', 'customer_name'], term));
@@ -9003,7 +9004,7 @@ class InvoiceHistoryPage extends StatefulWidget {
 
 class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
     with _ServerList<InvoiceHistoryPage> {
-  static const _filters = ['All', 'Unpaid', 'Partial', 'Paid'];
+  static const _filters = ['All', 'Unpaid', 'Partial', 'Paid', 'Drafts'];
   static const _sorts = [
     ('newest', 'Newest first'),
     ('oldest', 'Oldest first'),
@@ -9108,11 +9109,16 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
     PostgrestFilterBuilder<PostgrestList> query = Supabase.instance.client
         .from('invoices')
         .select(
-          'id, invoice_number, customer_name, customer_gstin, invoice_date, due_date, status, total_amount, paid_amount, balance_amount, terms, place_of_supply',
+          'id, invoice_number, customer_name, customer_gstin, invoice_date, due_date, status, total_amount, paid_amount, balance_amount, terms, place_of_supply, created_at',
         );
     switch (_filter) {
       case 'Unpaid':
-        query = query.gt('balance_amount', 0).neq('status', 'cancelled');
+        query = query
+            .gt('balance_amount', 0)
+            .neq('status', 'cancelled')
+            .neq('status', 'draft');
+      case 'Drafts':
+        query = query.eq('status', 'draft');
       case 'Partial':
         query = query.eq('status', 'partial');
       case 'Paid':
@@ -9164,6 +9170,11 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
   Future<void> _openInvoice(Map<String, dynamic> invoice) async {
     final id = invoice['id']?.toString();
     if (id == null) return;
+    // C14: a draft opens where it can be finished.
+    if (invoice['status'] == 'draft' && !BusinessAccess.readOnly) {
+      await _editInvoice(invoice);
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => InvoiceViewPage(invoiceId: id)),
     );
@@ -9180,7 +9191,11 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
   }
 
   Future<void> _editInvoice(Map<String, dynamic> invoice) async {
-    if (!await confirmEditInvoice(context, invoice) || !mounted) return;
+    // A draft was never issued, so no GST warning.
+    if (invoice['status'] != 'draft' &&
+        (!await confirmEditInvoice(context, invoice) || !mounted)) {
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) =>
@@ -9205,7 +9220,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
     final readOnly = BusinessAccess.readOnly;
     return _DocumentRow(
       title: invoice['customer_name']?.toString() ?? '',
-      number: invoice['invoice_number']?.toString() ?? 'Invoice',
+      number: invoiceNumberOrDraft(invoice),
       date: parseStoredDate(invoice['invoice_date']),
       amount: Paise.parse(invoice['total_amount']).inRupees,
       status: status,
@@ -9490,6 +9505,19 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
 
   bool get _isEditing => widget.sourceInvoice != null && widget.editExisting;
 
+  /// C14: editing a draft. It can be saved as a draft again or as an
+  /// invoice; one without a number gets the next number then.
+  bool get _isDraft =>
+      _isEditing && widget.sourceInvoice!['status']?.toString() == 'draft';
+  bool get _numberless =>
+      _isDraft &&
+      (widget.sourceInvoice!['invoice_number']?.toString().trim() ?? '')
+          .isEmpty;
+
+  /// The number box shows the next number: a new invoice or a draft
+  /// without one.
+  bool get _numberFromServer => !_isEditing || _numberless;
+
   @override
   void initState() {
     super.initState();
@@ -9503,7 +9531,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       BusinessSettings.defaultDueDay.value,
     );
     if (widget.sourceInvoice != null) _loadSourceInvoice();
-    if (!_isEditing) _suggestNumber();
+    if (_numberFromServer) _suggestNumber();
   }
 
   /// C13: the number the next save will take, shown in the box.
@@ -9745,7 +9773,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
   /// The fields of this invoice the server accepts. Status, balance and paid
   /// amount are always decided by the server.
   Map<String, dynamic> _invoiceHeaderPayload() => {
-    'invoice_number': !_isEditing && _keptSuggestion
+    'invoice_number': _numberFromServer && _keptSuggestion
         ? ''
         : _numberController.text.trim().toUpperCase(),
     'customer_name': _customerController.text.trim(),
@@ -9789,7 +9817,10 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       )
       .toList();
 
-  Future<void> _saveDraft({required bool openPreview}) async {
+  Future<void> _saveDraft({
+    required bool openPreview,
+    bool asDraft = false,
+  }) async {
     if (_isSavingDraft) return;
     if (!_formKey.currentState!.validate()) return;
     final user = Supabase.instance.client.auth.currentUser;
@@ -9807,7 +9838,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     });
     var saved = false;
     String savedNumber = 'Pending sync';
-    final kept = !_isEditing && _keptSuggestion;
+    final kept = _numberFromServer && _keptSuggestion;
     final suggested = _suggestedNumber;
     try {
       final invoice = Map<String, dynamic>.from(
@@ -9823,11 +9854,12 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                 'p_number_prefix':
                     BusinessSettings.profile.value['invoicePrefix'] ?? 'INV',
                 'p_description': _descriptionController.text.trim(),
+                if (asDraft) 'p_as_draft': true,
               },
             )
             as Map,
       );
-      final invoiceNumber = invoice['invoice_number'] as String;
+      final invoiceNumber = invoice['invoice_number']?.toString() ?? 'Draft';
       invoiceChanges.value++;
       if (!mounted) return;
       // A firmer buzz for a finished task (app-feel rule 4, 13 Dec 2026).
@@ -9835,7 +9867,9 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _isEditing
+            asDraft
+                ? 'Draft saved. It gets its number when you save it as an invoice.'
+                : _isEditing && !_isDraft
                 ? 'Invoice $invoiceNumber updated successfully'
                 : kept && suggested != null && invoiceNumber != suggested
                 ? numberTakenMessage(suggested, invoiceNumber, 'invoice')
@@ -9901,7 +9935,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       if (mounted) setState(() => _isSavingDraft = false);
     }
     if (!saved || !mounted) return;
-    if (openPreview) {
+    if (openPreview && !asDraft) {
       final addNew = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(
           builder: (_) => InvoicePreviewPage(
@@ -9957,7 +9991,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       }
     });
     // A date in another financial year has its own series.
-    if (!isDueDate && !_isEditing) _suggestNumber();
+    if (!isDueDate && _numberFromServer) _suggestNumber();
   }
 
   Future<void> _addCustomer() async {
@@ -9980,18 +10014,23 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     return Scaffold(
       appBar: _simplekAppBar(
         context,
-        _isEditing
+        _isDraft
+            ? 'Edit draft'
+            : _isEditing
             ? 'Edit invoice'
             : widget.sourceInvoice == null
             ? 'New invoice'
             : 'Duplicate invoice',
-        subtitle: _isEditing ? _numberController.text : null,
+        subtitle: _isEditing && !_numberless ? _numberController.text : null,
       ),
       bottomNavigationBar: DesignSettings.modern.value && !_loadingSource
           ? DocumentSaveBar(
               saving: _isSavingDraft,
               onClose: () => _saveDraft(openPreview: false),
               onNext: () => _saveDraft(openPreview: true),
+              onDraft: !_isEditing || _isDraft
+                  ? () => _saveDraft(openPreview: false, asDraft: true)
+                  : null,
             )
           : null,
       body: _loadingSource
@@ -10417,7 +10456,7 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
         _num(invoice['tax_amount']) > 0;
     return InvoicePreviewPage(
       key: ValueKey(_version),
-      invoiceNumber: invoice['invoice_number']?.toString() ?? 'Invoice',
+      invoiceNumber: invoiceNumberOrDraft(invoice),
       customerName: invoice['customer_name']?.toString() ?? '',
       customerAddress: _contact['address']?.toString() ?? '',
       customerGstin: invoice['customer_gstin']?.toString() ?? '',

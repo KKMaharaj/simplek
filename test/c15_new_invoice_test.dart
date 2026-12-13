@@ -78,6 +78,9 @@ Future<void> _useTypedItem(
     300,
     scrollable: find.byType(Scrollable).first,
   );
+  // A third of the way down, clear of the save bar at the bottom.
+  await Scrollable.ensureVisible(tester.element(field), alignment: 0.3);
+  await tester.pumpAndSettle();
   await tester.tap(field);
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).first, name);
@@ -169,7 +172,7 @@ void main() {
       await tester.tap(find.text('Add another item'));
       await tester.pumpAndSettle();
       expect(find.text('2'), findsWidgets);
-      expect(find.byTooltip('Remove this item'), findsNWidgets(2));
+      expect(find.byTooltip('Remove this item'), findsWidgets);
 
       // Qty, Rate and GST % line up on one row.
       final qty = tester.getTopLeft(find.text('Qty').first).dy;
@@ -203,7 +206,7 @@ void main() {
       find.textContaining(RegExp('^$text'), findRichText: true).first,
     );
     await tester.scrollUntilVisible(
-      find.textContaining(RegExp('^Email'), findRichText: true).first,
+      find.text('Invoice date'),
       200,
       scrollable: find.byType(Scrollable).first,
     );

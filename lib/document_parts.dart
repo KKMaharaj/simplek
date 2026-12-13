@@ -644,3 +644,21 @@ Future<String?> _serverDocumentNumber(
 /// C13: said when the suggested number was taken by another save first.
 String numberTakenMessage(String suggested, String saved, String noun) =>
     '$suggested was just used, so this $noun is $saved.';
+
+/// C14: an invoice's number, or "Draft" (with its age once it's over 30
+/// days old, as a reminder) for a draft that has none yet. Drafts are
+/// never deleted automatically.
+String invoiceNumberOrDraft(Map<String, dynamic> invoice, {DateTime? today}) {
+  final number = invoice['invoice_number']?.toString().trim() ?? '';
+  if (number.isNotEmpty) return number;
+  if (invoice['status']?.toString() != 'draft') return 'Invoice';
+  final made = parseStoredDate(invoice['created_at']);
+  if (made == null) return 'Draft';
+  final now = today ?? DateTime.now();
+  final days = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime(made.year, made.month, made.day)).inDays;
+  return days > 30 ? 'Draft, $days days old: finish or delete it' : 'Draft';
+}
