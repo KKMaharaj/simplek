@@ -4042,9 +4042,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           child: _results.isEmpty
               ? Center(
                   child: Text(
+                    // App-feel rule 7 (13 Dec 2026): say what to try next.
                     _controller.text.trim().length < 2
-                        ? 'Enter at least 2 characters.'
-                        : 'No matching records.',
+                        ? 'Type at least 2 letters or numbers to search.'
+                        : 'Nothing matches that. Try part of a name, a phone '
+                              'number or an invoice number.',
                   ),
                 )
               : ListView.separated(
@@ -4272,6 +4274,7 @@ Future<Map<String, dynamic>?> _showCustomerForm(
         );
 
   if (saved != null && context.mounted) {
+    unawaited(HapticFeedback.mediumImpact());
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Customer saved successfully')),
     );
@@ -6311,6 +6314,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
         params: params,
       );
       if (!mounted) return;
+      unawaited(HapticFeedback.mediumImpact());
       _amountController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Payment recorded successfully')),
@@ -7617,7 +7621,9 @@ class _ReportsPageState extends State<ReportsPage> {
       ],
       heading('Recent invoices'),
       if (_recent.isEmpty)
-        const SectionCard(child: Text('No invoices in these dates yet.'))
+        const SectionCard(
+          child: Text('No invoices in these dates. Try a wider date range.'),
+        )
       else
         Card(
           child: Column(
@@ -8498,6 +8504,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
                 .toList(),
           );
       if (!mounted) return;
+      unawaited(HapticFeedback.mediumImpact());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -9753,6 +9760,8 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       final invoiceNumber = invoice['invoice_number'] as String;
       invoiceChanges.value++;
       if (!mounted) return;
+      // A firmer buzz for a finished task (app-feel rule 4, 13 Dec 2026).
+      unawaited(HapticFeedback.mediumImpact());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
