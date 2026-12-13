@@ -4840,6 +4840,7 @@ class BusinessSettings {
   static const _gstRegisteredKey = 'business_gst_registered';
   static const _lightDefaultAppliedKey = 'app_theme_light_default_20261126';
   static const _defaultDueDayKey = 'business_default_due_day';
+  static const _quoteValidDaysKey = 'business_quote_valid_days';
   static const _defaultTermsKey = 'business_default_terms';
   static const _quotationTermsKey = 'business_quotation_terms';
   static const _invoiceTermsKey = 'business_invoice_terms';
@@ -4883,6 +4884,9 @@ class BusinessSettings {
   };
   static final ValueNotifier<bool> isGstRegistered = ValueNotifier(false);
   static final ValueNotifier<int?> defaultDueDay = ValueNotifier(7);
+
+  /// C3: how many days a new quotation is valid for (owner's default: 6).
+  static final ValueNotifier<int> quoteValidDays = ValueNotifier(6);
   static final ValueNotifier<String> defaultTerms = ValueNotifier('');
   static final ValueNotifier<String> quotationTerms = ValueNotifier('');
   static final ValueNotifier<String> invoiceTerms = ValueNotifier('');
@@ -4990,6 +4994,7 @@ class BusinessSettings {
     ]);
     isGstRegistered.value = preferences.getBool(_gstRegisteredKey) ?? false;
     defaultDueDay.value = preferences.getInt(_defaultDueDayKey) ?? 7;
+    quoteValidDays.value = preferences.getInt(_quoteValidDaysKey) ?? 6;
     defaultTerms.value = preferences.getString(_defaultTermsKey) ?? '';
     quotationTerms.value = DocumentDefaults.resolve(
       preferences.getString(_quotationTermsKey) ?? defaultTerms.value,
@@ -5048,6 +5053,7 @@ class BusinessSettings {
       }
       isGstRegistered.value = row['gst_registered'] == true;
       defaultDueDay.value = row['default_due_day'] as int? ?? 7;
+      quoteValidDays.value = row['quote_valid_days'] as int? ?? 6;
       quotationTerms.value = DocumentDefaults.resolve(
         row['quotation_terms']?.toString(),
         isQuotation: true,
@@ -5106,6 +5112,7 @@ class BusinessSettings {
       } else {
         await preferences.setInt(_defaultDueDayKey, defaultDueDay.value!);
       }
+      await preferences.setInt(_quoteValidDaysKey, quoteValidDays.value);
       await preferences.setString(_quotationTermsKey, quotationTerms.value);
       await preferences.setString(_invoiceTermsKey, invoiceTerms.value);
     } on PostgrestException catch (error) {
@@ -5128,6 +5135,12 @@ class BusinessSettings {
     } else {
       await preferences.setInt(_defaultDueDayKey, value);
     }
+  }
+
+  static Future<void> setQuoteValidDays(int value) async {
+    quoteValidDays.value = value;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(_quoteValidDaysKey, value);
   }
 
   static Future<void> setDefaultTerms(String value) async {
@@ -5181,6 +5194,7 @@ class BusinessSettings {
       'quotation_terms': quotationTerms.value,
       'invoice_terms': invoiceTerms.value,
       'default_due_day': defaultDueDay.value,
+      'quote_valid_days': quoteValidDays.value,
       'pan': value['pan'] ?? '',
       'gst_registration_type': value['gstRegistrationType'] ?? 'Regular',
       'business_state': value['businessState'] ?? '',
@@ -5217,6 +5231,7 @@ class BusinessSettings {
     for (final key in [
       _gstRegisteredKey,
       _defaultDueDayKey,
+      _quoteValidDaysKey,
       _defaultTermsKey,
       _quotationTermsKey,
       _invoiceTermsKey,
@@ -5225,6 +5240,7 @@ class BusinessSettings {
     }
     isGstRegistered.value = false;
     defaultDueDay.value = 7;
+    quoteValidDays.value = 6;
     defaultTerms.value = '';
     quotationTerms.value = DocumentDefaults.resolve('', isQuotation: true);
     invoiceTerms.value = DocumentDefaults.resolve('', isQuotation: false);
@@ -5986,6 +6002,43 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                               final days = int.tryParse(value);
                               if (days != null && days >= 0 && days <= 365) {
                                 BusinessSettings.setDefaultDueDay(days);
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: BusinessSettings.quoteValidDays,
+                        builder: (context, days, _) => LabeledField(
+                          label: 'Quotations valid for (days)',
+                          child: TextFormField(
+                            key: const ValueKey('quote-valid-days'),
+                            initialValue: days.toString(),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: const InputDecoration(
+                              helperText:
+                                  'Prefilled with 6 days. Each quotation can change it.',
+                              suffixText: 'days',
+                            ),
+                            validator: (value) {
+                              final days = int.tryParse(value ?? '');
+                              return days != null && days >= 1 && days <= 365
+                                  ? null
+                                  : 'Enter 1 to 365 days';
+                            },
+                            onChanged: (value) {
+                              final days = int.tryParse(value);
+                              if (days != null && days >= 1 && days <= 365) {
+                                BusinessSettings.setQuoteValidDays(days);
                               }
                             },
                           ),
@@ -8267,7 +8320,9 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       _numberController.text =
           widget.quotation!['quotation_number']?.toString() ?? '';
     }
-    _validUntil = DateTime.now().add(const Duration(days: 30));
+    _validUntil = DateTime.now().add(
+      Duration(days: BusinessSettings.quoteValidDays.value),
+    );
     if (widget.quotation != null) _loadExistingQuotation();
     if (!_isEditing) _suggestNumber();
     if (widget.quotation == null) _markClean();
@@ -8926,11 +8981,22 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
       bytes: await _pdf(PdfPageFormat.a4),
       filename: 'quotation_${number.replaceAll('/', '_')}.pdf',
       subject: 'Quotation $number',
+      body: _message,
     );
   }
 
-  String get _message =>
-      'Hello ${widget.quotation['customer_name'] ?? ''}, please find our quotation ${widget.quotation['quotation_number'] ?? ''}.';
+  /// C3: the same layout as the invoice message, with the validity.
+  String _text({bool forEmail = false}) => quotationMessage(
+    customerName: widget.quotation['customer_name']?.toString() ?? '',
+    number: widget.quotation['quotation_number']?.toString() ?? '',
+    from: businessMessageSender(),
+    total: Paise.parse(widget.quotation['total_amount']),
+    quotationDate: parseStoredDate(widget.quotation['quotation_date']),
+    validUntil: parseStoredDate(widget.quotation['valid_until']),
+    forEmail: forEmail,
+  );
+
+  String get _message => _text();
 
   Future<void> _openWhatsApp() async {
     final phone = _customerPhone.replaceAll(RegExp(r'[^0-9]'), '');
@@ -8971,7 +9037,7 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
       path: _customerEmail,
       queryParameters: {
         'subject': 'Quotation ${widget.quotation['quotation_number'] ?? ''}',
-        'body': _message,
+        'body': _text(forEmail: true),
       },
     );
     if (!await launchUrl(uri) && mounted) {
