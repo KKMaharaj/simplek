@@ -185,3 +185,28 @@ Postponed until Simplek could send its own email; built on 27 Nov 2026 after the
 | P7 | Owner's step: the "Reset password" email template must contain `{{ .Token }}` (text in `NOTES.md`) | **Not started** (owner, Supabase dashboard) | Supabase → Authentication → Emails → Templates |
 
 Tests: `flutter analyze` clean; `flutter test` (see the commit); `test/password_reset_test.dart`; the layout test now covers the three new screens at every width.
+
+## 13 Dec 2026 work list (`docs/CHANGE_REQUEST_2026-12-13_ALL.md`)
+
+### Part 0: the 11–13 Dec work on disk, committed
+
+Live in version 1.5.2 (build 20261213), pushed 13 Dec; deploy passed. Before committing: `flutter analyze` clean, `flutter test` 206 pass.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| D1 | Motion: ease-out timing, 40 ms list stagger, 96% press, menus open under their button; same on the website | Done; **Needs hand test** (feel) | Any list or menu; the website |
+| D2 | More: "Your business" and "Account" groups, one sky icon tone; Delete my account last and in red | Done; **Needs hand test** | More; Your data and privacy |
+| D3 | Buttons: spinner then check on Save business profile, shake on a wrong reset code, "Copied" | Done; **Needs hand test** | Settings; Forgot password; Admin → Users |
+| D4 | App feel: firmer buzz when a task finishes; search and reports say what to try next | Done; **Needs hand test** (phone) | Save an invoice; Search |
+
+Note: another tool committed the first motion piece (`afbd909`) in this folder at the same time, and `lib/motion.dart` and `lib/app_theme.dart` landed in the docs commit `cff3c6e`. The code is the tested code; only those two commit labels are mixed.
+
+### Part 1: prices and plans (`docs/CHANGE_REQUEST_2026-11-29_PRICING.md`)
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| P1 | Free = first 50 invoices in total (deleted count, drafts don't); Unlimited = ₹99 a month or ₹999 a year; limit message from the plan; enforcement stays off | Done (migration `20261213000000` applied live after a backup; SQL test `20261213_pricing_regressions.sql` and all 12 SQL files pass; Flutter plan tests at 50) | Settings → Your plan; Admin → Plans |
+| P2 | Website pricing words | Done 13 Dec (checked: meta, hero line, cards, "₹999 a year: just ₹83 a month · Save 16%") | simplek.pages.dev → Pricing |
+| P3 | "Coming soon on Google Play" pill (hero and footer), not a link; "Android app coming soon" | Done (checked at 1440, 900, 390 px) | Website hero and footer |
+| P4 | support.simplek@gmail.com: footer, "How do I get help?", Privacy Notice and Terms; Admin support contact | Done | Website footer and FAQ; legal pages |
+| P5 | Terms section 5: plan facts, billing rules still a placeholder | Done | `/terms` |

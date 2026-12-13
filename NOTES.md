@@ -90,18 +90,19 @@
   Razorpay account (test keys first). Nothing is sent yet except the test
   buttons. The WhatsApp and Razorpay webhook URLs shown are placeholders until
   the change that receives their messages.
-- **Website pricing** (S4.6): `website/index.html` still says "Free: up to 30
-  invoices a month". Not changed until you confirm the wording for the
-  250-invoice free plan.
+- **Website pricing** (S4.6): *done 13 Dec 2026* with the new prices (see
+  "Prices and plans" under Decisions).
 
 ## Needs owner's confirmation
 
-- **Free plan: 250 in total or 250 a month?** (S4) It is seeded as 250 in
-  total (`lifetime`). Change it on the Plans page (Invoice limit: "Each
-  month") if you meant per month; usage then counts the current month.
+- ~~**Free plan: 250 in total or 250 a month?**~~ *Answered 29 Nov 2026:
+  the first 50 invoices in total* (see "Prices and plans").
 - **"Enforce plan limits" is off**: usage is counted and shown (Settings,
-  the admin pages, the 80% notice on Home) but nobody is blocked until you
-  turn it on in Platform settings.
+  the admin pages, the notice on Home from 40 of 50) but nobody is blocked
+  until you turn it on in Platform settings. **Before you turn it on:** any
+  business that already has more than 50 invoices hits the limit at once;
+  decide in Admin → Businesses whether to move those to Unlimited for free.
+  On 13 Dec 2026 none of the 5 businesses had 40 or more.
 - **"Needs attention" lists only businesses over their limit.** The app
   doesn't record failed GSTIN lookups yet, so "GSTIN lookup failing" can't
   be shown.
@@ -162,6 +163,27 @@
   converted quotation loses it; not part of this change request.
 
 ## Decisions
+
+### Prices and plans (29 Nov 2026, live 13 Dec 2026)
+
+- **Free:** the first **50 invoices in total** (`limit_period = lifetime`),
+  ₹0. Deleted invoices still count; drafts don't.
+- **Unlimited:** **₹99 a month or ₹999 a year**, no limit.
+- Set by migration `20261213000000_plans_50_free_99.sql` (applied after the
+  backup `backups/20261213_*`). The app and the limit message read the
+  numbers from the plan rows; nothing in `lib/` has its own copy. Change
+  them on Admin → Plans.
+- Limit message: "You've used your 50 free invoices. Upgrade to Unlimited:
+  ₹99 a month or ₹999 a year."
+- Support email: `support.simplek@gmail.com` (website footer, help question,
+  both legal pages, Admin → Platform settings → support contact).
+- The website's Play Store pill is one `data-play-store` element in the
+  hero and one in the footer; swap both for the official badge when the app
+  is published.
+- **Backups without Docker:** `supabase db dump` needs Docker. Run its
+  `--dry-run` script with the local PostgreSQL 17 `pg_dump` instead, and
+  change `--quote-all-identifier` to `--quote-all-identifiers` (the
+  Windows build doesn't accept the short form).
 
 - Deploy workflow: the deploy steps run only for `master`, so a manual run on
   another branch checks and builds but can never publish it.
@@ -290,9 +312,9 @@ make a paywall look cheap".
 - **One icon tone:** menu icons on More, Settings and Your data and privacy are
   all sky. Orange is kept for buttons and warnings. Customer initials keep their
   own colours.
-- **Website pricing:** the yearly price now reads "₹1,500 a year: just ₹125 a
-  month · Save 50%" (from ₹250 × 12). When the 29 Nov pricing change
-  (₹99 / ₹999) goes live, update both figures: ₹999 is ₹83 a month, save 16%.
+- **Website pricing:** the yearly price shows the monthly figure and the
+  saving. *Since 13 Dec 2026 it reads "₹999 a year: just ₹83 a month · Save
+  16%"* (the ₹1,500 / save 50% wording is replaced).
   Feature icons on the website now use one tile colour.
 - **Needs hand test** with the motion changes above.
 
