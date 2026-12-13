@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
@@ -11,15 +13,32 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Rules (CR 26 Nov, login fixes L1):
 /// * a login (password or email link) never asks for the fingerprint;
-/// * it is asked when the app opens with a saved login, or comes back after
-///   more than 45 seconds in the background;
-/// * the choice is stored per account, so another account signing in on the
-///   same phone doesn't inherit it.
+/// * C7 (13 Dec 2026): it is asked only when the app was last used longer
+///   ago than "Lock after" (Immediately, 5 minutes, 30 minutes by default,
+///   or 1 hour), whether it was closed or in the background. The last-used
+///   time is kept on the phone;
+/// * the choices are stored per account, so another account signing in on
+///   the same phone doesn't inherit them.
 abstract final class AppLock {
   static String _enabledKey(String user) => 'app_lock_enabled_$user';
   static String _offeredKey(String user) => 'app_lock_offer_shown_$user';
+  static String _afterKey(String user) => 'app_lock_after_minutes_$user';
+  static String _lastUsedKey(String user) => 'app_lock_last_used_$user';
+
+  /// The "Lock after" choices, in minutes, and their labels.
+  static const lockAfterChoices = <(int, String)>[
+    (0, 'Immediately'),
+    (5, '5 minutes'),
+    (30, '30 minutes'),
+    (60, '1 hour'),
+  ];
+  static const defaultLockAfterMinutes = 30;
 
   static final enabled = ValueNotifier(false);
+  static final lockAfterMinutes = ValueNotifier(defaultLockAfterMinutes);
+
+  /// When Simplek was last in use on this phone (null: never recorded).
+  static DateTime? _lastUsed;
   static final _auth = LocalAuthentication();
   static String? _user;
 
@@ -32,10 +51,43 @@ abstract final class AppLock {
     _user = user;
     if (user == null) {
       enabled.value = false;
+      _lastUsed = null;
       return;
     }
     final preferences = await SharedPreferences.getInstance();
     enabled.value = preferences.getBool(_enabledKey(user)) ?? false;
+    lockAfterMinutes.value =
+        preferences.getInt(_afterKey(user)) ?? defaultLockAfterMinutes;
+    final last = preferences.getInt(_lastUsedKey(user));
+    _lastUsed = last == null ? null : DateTime.fromMillisecondsSinceEpoch(last);
+  }
+
+  /// True when the fingerprint is due: the app was last used [lockAfter]
+  /// or longer before [now], or the last use isn't known.
+  static bool isDue(DateTime now, {DateTime? lastUsed, int? lockAfter}) {
+    final last = lastUsed ?? _lastUsed;
+    if (last == null) return true;
+    final minutes = lockAfter ?? lockAfterMinutes.value;
+    if (minutes <= 0) return true;
+    return now.difference(last) >= Duration(minutes: minutes);
+  }
+
+  /// Records that the app is in use now (kept on the phone).
+  static Future<void> markUsed([DateTime? at]) async {
+    final now = at ?? DateTime.now();
+    _lastUsed = now;
+    final user = _user;
+    if (user == null) return;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(_lastUsedKey(user), now.millisecondsSinceEpoch);
+  }
+
+  static Future<void> setLockAfter(int minutes) async {
+    lockAfterMinutes.value = minutes;
+    final user = _user;
+    if (user == null) return;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(_afterKey(user), minutes);
   }
 
   /// True when this device has a fingerprint or face enrolled.
@@ -114,19 +166,28 @@ class AppLockGate extends StatefulWidget {
 }
 
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
-  static const _relockAfter = Duration(seconds: 45);
-
   bool _locked = false;
   bool _prompting = false;
   DateTime? _hiddenAt;
+
+  /// Keeps the last-used time current while the app is open.
+  Timer? _usedTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Decide first, then reset: a login that just happened skips the lock.
-    _locked = AppLock.enabled.value && !AppLock._unlockedThisSession;
+    // Decide first, then reset: a login that just happened skips the lock,
+    // and so does an app used within "Lock after" (C7).
+    _locked =
+        AppLock.enabled.value &&
+        !AppLock._unlockedThisSession &&
+        AppLock.isDue(DateTime.now());
     AppLock._unlockedThisSession = false;
+    if (!_locked) unawaited(AppLock.markUsed());
+    _usedTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (!_locked && _hiddenAt == null) unawaited(AppLock.markUsed());
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_locked) {
         _unlock();
@@ -138,6 +199,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _usedTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -146,6 +208,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      if (_hiddenAt == null && !_locked && !_prompting) {
+        unawaited(AppLock.markUsed());
+      }
       _hiddenAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       final hiddenAt = _hiddenAt;
@@ -154,9 +219,11 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           !_locked &&
           !_prompting &&
           hiddenAt != null &&
-          DateTime.now().difference(hiddenAt) > _relockAfter) {
+          AppLock.isDue(DateTime.now(), lastUsed: hiddenAt)) {
         setState(() => _locked = true);
         _unlock();
+      } else if (!_locked && !_prompting) {
+        unawaited(AppLock.markUsed());
       }
     }
   }
@@ -167,6 +234,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     final ok = await AppLock.authenticate('Unlock Simplek');
     _prompting = false;
     _hiddenAt = null;
+    if (ok) unawaited(AppLock.markUsed());
     if (ok && mounted) setState(() => _locked = false);
   }
 
@@ -264,26 +332,75 @@ class _AppLockSettingState extends State<AppLockSetting> {
       return ValueListenableBuilder<bool>(
         valueListenable: AppLock.enabled,
         builder: (context, enabled, _) => Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.fingerprint),
-            title: const Text('Fingerprint or face unlock'),
-            subtitle: const Text('Ask for it whenever Simplek is opened.'),
-            value: enabled,
-            onChanged: (value) async {
-              final changed = await AppLock.setEnabled(value);
-              if (!changed && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Could not confirm your fingerprint or face.',
-                    ),
-                  ),
-                );
-              }
-            },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _switch(context, enabled),
+              if (enabled) const AppLockAfterChoice(),
+            ],
           ),
         ),
       );
     },
+  );
+
+  Widget _switch(BuildContext context, bool enabled) =>
+      ValueListenableBuilder<int>(
+        valueListenable: AppLock.lockAfterMinutes,
+        builder: (context, minutes, _) => SwitchListTile(
+          secondary: const Icon(Icons.fingerprint),
+          title: const Text('Fingerprint or face unlock'),
+          subtitle: Text(appLockSummary(minutes)),
+          value: enabled,
+          onChanged: (value) async {
+            final changed = await AppLock.setEnabled(value);
+            if (!changed && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Could not confirm your fingerprint or face.'),
+                ),
+              );
+            }
+          },
+        ),
+      );
+}
+
+/// "Asked when Simplek hasn't been used for 30 minutes."
+String appLockSummary(int minutes) => minutes <= 0
+    ? 'Asked every time Simplek is opened.'
+    : "Asked when Simplek hasn't been used for "
+          '${AppLock.lockAfterChoices.firstWhere((c) => c.$1 == minutes, orElse: () => (minutes, '$minutes minutes')).$2}.';
+
+/// Settings → App lock → "Lock after" (C7).
+class AppLockAfterChoice extends StatelessWidget {
+  const AppLockAfterChoice({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: AppLock.lockAfterMinutes,
+    builder: (context, minutes, _) => ListTile(
+      leading: const Icon(Icons.timer_outlined),
+      title: const Text('Lock after'),
+      trailing: DropdownButton<int>(
+        key: const ValueKey('app-lock-after'),
+        value: minutes,
+        underline: const SizedBox.shrink(),
+        items: [
+          for (final (value, label) in AppLock.lockAfterChoices)
+            DropdownMenuItem(
+              value: value,
+              child: Text(
+                value == AppLock.defaultLockAfterMinutes
+                    ? '$label (default)'
+                    : label,
+              ),
+            ),
+        ],
+        onChanged: (value) {
+          if (value != null) AppLock.setLockAfter(value);
+        },
+      ),
+    ),
   );
 }
