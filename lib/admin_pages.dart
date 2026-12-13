@@ -3,7 +3,8 @@ part of 'main.dart';
 // Change request 26 Nov 2026: the super admin panel (web only), opened at
 // https://simplek.pages.dev/app/#/admin. Everything here is checked again on
 // the server: every admin_* function calls require_super_admin(), which
-// needs a listed user with the two-step login (aal2). Hiding this page is not
+// needs a listed user who passed the admin password step in this login (C8,
+// 13 Dec 2026; the old two-step login also counts). Hiding this page is not
 // the protection; the server is.
 
 /// True when the web app was opened at `#/admin` (read once at start-up,
@@ -123,8 +124,8 @@ class _NotFoundPage extends StatelessWidget {
   );
 }
 
-/// The admin area's door: page not found for others; the two-step login
-/// set-up or check for super admins; then the panel.
+/// The admin area's door: page not found for others; the admin password
+/// step for super admins (C8); then the panel.
 class AdminGate extends StatefulWidget {
   const AdminGate({super.key, required this.onExit});
   final VoidCallback onExit;
@@ -137,9 +138,8 @@ class _AdminGateState extends State<AdminGate> {
   bool _loading = true;
   bool _member = false;
   bool _verified = false;
-  String? _factorId;
-  AuthMFAEnrollResponse? _enrolment;
-  final _code = TextEditingController();
+  final _password = TextEditingController();
+  bool _show = false;
   bool _busy = false;
   String? _error;
 
@@ -151,30 +151,18 @@ class _AdminGateState extends State<AdminGate> {
 
   @override
   void dispose() {
-    _code.dispose();
+    _password.dispose();
     super.dispose();
   }
 
   Future<void> _check() async {
-    final auth = Supabase.instance.client.auth;
     try {
       final member = await _adminRpc('is_super_admin_member') == true;
-      if (!member) {
-        setState(() {
-          _member = false;
-          _loading = false;
-        });
-        return;
-      }
-      final level = auth.mfa.getAuthenticatorAssuranceLevel();
-      final factors = await auth.mfa.listFactors();
-      final verified = factors.totp
-          .where((f) => f.status == FactorStatus.verified)
-          .toList();
+      // In already: this login passed the password step earlier (a reload).
+      final verified = member && await _adminRpc('is_super_admin') == true;
       setState(() {
-        _member = true;
-        _verified = level.currentLevel == AuthenticatorAssuranceLevels.aal2;
-        _factorId = verified.isEmpty ? null : verified.first.id;
+        _member = member;
+        _verified = verified;
         _loading = false;
       });
     } catch (error) {
@@ -185,54 +173,38 @@ class _AdminGateState extends State<AdminGate> {
     }
   }
 
-  Future<void> _enrol() async {
-    setState(() => _busy = true);
-    try {
-      final auth = Supabase.instance.client.auth;
-      // An earlier, unfinished set-up is removed first.
-      final factors = await auth.mfa.listFactors();
-      for (final factor in factors.totp) {
-        if (factor.status != FactorStatus.verified) {
-          await auth.mfa.unenroll(factor.id);
-        }
-      }
-      final enrolment = await auth.mfa.enroll(
-        issuer: 'Simplek',
-        friendlyName: 'Simplek admin ${DateTime.now().millisecondsSinceEpoch}',
-      );
-      setState(() {
-        _enrolment = enrolment;
-        _factorId = enrolment.id;
-      });
-    } catch (error) {
-      setState(() => _error = _connectionMessage(error, fallback: '$error'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _verify() async {
-    final factorId = _factorId;
-    if (factorId == null) return;
+  /// C8: the admin area asks for the password again; the server counts
+  /// wrong passwords (5, then a 15-minute lock) and logs every try.
+  Future<void> _signIn() async {
+    if (_password.text.isEmpty || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
+    final zone = DateTime.now().timeZoneName;
     try {
-      await Supabase.instance.client.auth.mfa.challengeAndVerify(
-        factorId: factorId,
-        code: _code.text.trim(),
+      final result = Map<String, dynamic>.from(
+        await _adminRpc('admin_sign_in', {
+              'p_password': _password.text,
+              'p_details': {'app': kIsWeb ? 'web' : 'phone', 'time_zone': zone},
+            })
+            as Map,
       );
-      await Supabase.instance.client.auth.refreshSession();
-      setState(() {
-        _verified = true;
-        _enrolment = null;
-      });
+      _password.clear();
+      if (result['ok'] == true) {
+        // The email alert; the admin area doesn't wait for it.
+        unawaited(
+          Supabase.instance.client.functions
+              .invoke('admin-login-alert', body: {'time_zone': zone})
+              .then<void>((_) {}, onError: (_) {}),
+        );
+        setState(() => _verified = true);
+        return;
+      }
+      setState(() => _error = adminSignInMessage(result));
     } catch (error) {
       setState(
-        () => _error =
-            'That code did not work. Check the time on your phone '
-            'and try the newest code.',
+        () => _error = _connectionMessage(error, fallback: 'Unable to check.'),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -245,9 +217,18 @@ class _AdminGateState extends State<AdminGate> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!_member) return const _NotFoundPage();
-    if (_verified) return AdminShell(onExit: widget.onExit);
+    if (_verified) {
+      return AdminShell(
+        onExit: () {
+          unawaited(
+            _adminRpc('admin_sign_out').then<void>((_) {}, onError: (_) {}),
+          );
+          widget.onExit();
+        },
+      );
+    }
     final theme = Theme.of(context);
-    final enrolment = _enrolment;
+    final email = Supabase.instance.client.auth.currentUser?.email ?? '';
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -256,79 +237,60 @@ class _AdminGateState extends State<AdminGate> {
             constraints: const BoxConstraints(maxWidth: 460),
             child: SectionCard(
               padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _AdminBadge(),
-                  const SizedBox(height: 12),
-                  Text('Two-step login', style: theme.textTheme.headlineSmall),
-                  const SizedBox(height: 8),
-                  if (_factorId == null && enrolment == null) ...[
-                    const Text(
-                      'The admin area needs a code from an authenticator app '
-                      '(Google Authenticator, Microsoft Authenticator, Authy) '
-                      'every time you open it. Set it up once.',
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _AdminBadge(),
+                    const SizedBox(height: 12),
+                    Text('Admin login', style: theme.textTheme.headlineSmall),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Enter the password for $email again to open the admin '
+                      'area. After 5 wrong passwords it locks for 15 minutes.',
                     ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: _busy ? null : _enrol,
-                      child: const Text('Set up two-step login'),
-                    ),
-                  ] else ...[
-                    if (enrolment?.totp != null) ...[
-                      const Text(
-                        'Scan this with your authenticator app, or type the key.',
-                      ),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Container(
-                          color: Colors.white,
-                          padding: const EdgeInsets.all(8),
-                          child: QrImageView(
-                            data: enrolment!.totp!.uri,
-                            size: 180,
+                    const SizedBox(height: 14),
+                    LabeledField(
+                      label: 'Password',
+                      child: TextField(
+                        key: const ValueKey('admin-password'),
+                        controller: _password,
+                        obscureText: !_show,
+                        autofocus: true,
+                        autofillHints: const [AutofillHints.password],
+                        decoration: InputDecoration(
+                          suffixIcon: IconButton(
+                            tooltip: _show ? 'Hide password' : 'Show password',
+                            onPressed: () => setState(() => _show = !_show),
+                            icon: Icon(
+                              _show
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      SelectableText(
-                        'Key: ${enrolment.totp!.secret}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 12),
-                    ] else
-                      const Text(
-                        'Enter the 6-digit code from your authenticator app.',
-                      ),
-                    const SizedBox(height: 8),
-                    LabeledField(
-                      label: 'Code',
-                      child: TextField(
-                        controller: _code,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        autofocus: true,
-                        onSubmitted: (_) => _verify(),
+                        onSubmitted: (_) => _signIn(),
                       ),
                     ),
+                    const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: _busy ? null : _verify,
-                      child: Text(_busy ? 'Checking…' : 'Continue'),
+                      onPressed: _busy ? null : _signIn,
+                      child: Text(_busy ? 'Checking…' : 'Open admin'),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _error!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: widget.onExit,
+                      child: const Text('Back to Simplek'),
                     ),
                   ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: widget.onExit,
-                    child: const Text('Back to Simplek'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -336,6 +298,18 @@ class _AdminGateState extends State<AdminGate> {
       ),
     );
   }
+}
+
+/// C8: what the admin password step says after a refusal.
+String adminSignInMessage(Map<String, dynamic> result) {
+  final locked = (result['locked_minutes'] as num?)?.toInt();
+  if (locked != null) {
+    return 'Too many wrong passwords. The admin area is locked; try again in '
+        '$locked minute${locked == 1 ? '' : 's'}.';
+  }
+  final left = (result['left'] as num?)?.toInt() ?? 0;
+  return 'Wrong password. $left more '
+      '${left == 1 ? 'try' : 'tries'} before a 15-minute lock.';
 }
 
 class _AdminBadge extends StatelessWidget {
@@ -471,7 +445,10 @@ class _AdminShellState extends State<AdminShell> {
               children: [
                 Text('Signed in as', style: theme.textTheme.bodySmall),
                 Text(email, style: theme.textTheme.titleSmall),
-                Text('Two-step login on', style: theme.textTheme.bodySmall),
+                Text(
+                  'Logged in with password',
+                  style: theme.textTheme.bodySmall,
+                ),
                 const SizedBox(height: 6),
                 TextButton(
                   onPressed: widget.onExit,

@@ -95,13 +95,16 @@
 
 ## Needs owner's confirmation
 
-- **C5, deploy the accountant-invite function (owner, one command).** My
-  deploy was blocked by a permission check, so the server part of the invite
-  isn't running yet. Until it is, "Give access" still works as before, Remove
+- **C5 and C8, deploy two new Edge Functions (owner, two commands).**
+   (C5) and  (C8). My deploy was
+  blocked by a permission check, so they aren't running yet. Without
+  `admin-login-alert` the admin login works but no alert email is sent. Without
+  `accountant-invite` the server part of the invite isn't running. Until it is, "Give access" still works as before, Remove
   still works (without the email), and the WhatsApp/SMS link is made, but
   opening the link says "Could not open the invite". Run this once in the
   project folder:
   `C:\Users\HP\bin\supabase.exe functions deploy accountant-invite --use-api`
+  `C:\Users\HP\bin\supabase.exe functions deploy admin-login-alert --use-api`
 - **C5, the "Invite user" email template (Supabase → Authentication → Email
   Templates → Invite user).** New accountants get Supabase's invite email.
   Make its button go to our 7-day, single-use link:
@@ -131,6 +134,12 @@
   account yet). The real owner of the email can always take it back with
   Forgot password. Fully automatic WhatsApp/SMS needs a paid provider (later,
   in Admin → Integrations → WhatsApp).
+- **C8, admin login without the two-step code** (your decision of 9 Dec) is
+  live on the server: the admin area asks for your password again, locks for
+  15 minutes after 5 wrong passwords and logs every try. The login alert
+  email needs the function above and Admin → Integrations → Email. The
+  authenticator entry on your phone is no longer needed. See
+  `docs/SECURITY.md`.
 - **C10, a paid PAN check later?** Today the PAN is checked for its shape and
   that no other account uses it. Checking that the PAN really belongs to the
   business needs a paid service (for example a PAN-verification API); say if

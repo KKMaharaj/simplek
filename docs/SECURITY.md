@@ -51,6 +51,53 @@ here changes.
 - **Consents** (`consents`): each acceptance of the Privacy Notice, with the
   time, notice version, web/Android, IP and device.
 
+## Super admin login (C8, owner's decision 9 Dec 2026)
+
+- **Email and password only.** The admin area (`/app/#/admin`) no longer asks
+  for a two-step (authenticator) code. **This is weaker than before:** anyone
+  who learns the admin's password can open the admin area, which can see
+  every business, reset passwords and change plans. Use a long password used
+  nowhere else, and change it at once if the alert below shows a login that
+  wasn't you.
+- **What is kept:**
+  - the strong password rule (Supabase Auth);
+  - the admin area asks for the password again, checked on the server
+    (`admin_sign_in`); after **5 wrong passwords it locks for 15 minutes**
+    (`admin_login_failures`). The lock is per admin account and only covers
+    the admin area; the normal app login has Supabase's own rate limits;
+  - the admin area is open only for the login that passed that step, for 12
+    hours at most (`admin_sessions`); "Back to Simplek" or logging out closes
+    it. A login with the old two-step code still counts;
+  - every admin action is in the audit log, and so is every admin login and
+    every wrong admin password (`admin_login`, `admin_login_failed`), with the
+    web/phone and time zone, never the password;
+  - **an email alert to the admin's own address on every admin login**, with
+    the time, the browser and an approximate place (network address, the
+    country when the host gives it, and the device's time zone). No outside
+    location service is asked. Sent by the `admin-login-alert` Edge Function
+    through Admin → Integrations → Email; until that email is set up, no
+    alert is sent.
+
+## Accountant invites (C5, 13 Dec 2026)
+
+- Invite links work **once** and for **7 days**; Resend makes a new link and
+  the old one stops working. Only the owner's own functions reach the token;
+  it is never readable by the app, never in "Download my data", and removed
+  once used.
+- Opening the link of an email with no Simplek account yet signs in and asks
+  for a password: **whoever opens it first chooses the password**. The real
+  owner of that email can always take the account back with Forgot password.
+  An email that already has an account is only asked to log in.
+- Removing an accountant ends access at once (checked on every request by
+  `viewing_business()`).
+
+## PAN (C10, 13 Dec 2026)
+
+- One PAN = one account (a unique index on the server). After an account is
+  deleted only a one-way SHA-256 code made from the PAN is kept with its
+  invoice count (`pan_invoice_usage`), never the PAN. Admin screens show PANs
+  masked (ABCDE****F).
+
 ## Changes and reviews
 
 - Database changes are migrations in `supabase/migrations/` with a dry run,
