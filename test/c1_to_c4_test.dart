@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:simplek/document_sharing.dart';
 import 'package:simplek/main.dart';
 import 'package:simplek/modern_ui.dart';
 import 'package:simplek/money.dart';
@@ -152,5 +153,64 @@ void main() {
         );
       });
     }
+  });
+
+  group('C4 PDF file names', () {
+    String name(String customer, [String kind = 'invoice', String? number]) =>
+        documentPdfFilename(
+          kind,
+          number ?? (kind == 'invoice' ? 'INV/2026-27/03' : 'QTN/2026-27/05'),
+          customer: customer,
+        );
+
+    test('the customer first, then the number with "-"', () {
+      expect(name('Technosphere'), 'Technosphere_INV-2026-27-03.pdf');
+      expect(
+        name('Technosphere', 'quotation'),
+        'Technosphere_QTN-2026-27-05.pdf',
+      );
+    });
+
+    test('only the first word, after M/s, The, Sri, Shri, Mr, Mrs, Ms, Dr', () {
+      expect(
+        name('Technosphere Solutions Pvt Ltd'),
+        startsWith('Technosphere_'),
+      );
+      for (final title in [
+        'M/s',
+        'M/S.',
+        'The',
+        'Sri',
+        'Shri',
+        'Mr.',
+        'Mrs',
+        'Ms',
+        'Dr.',
+      ]) {
+        expect(name('$title Kiran Stores'), 'Kiran_INV-2026-27-03.pdf');
+      }
+      expect(name('M/s. The Kerala Traders'), 'Kerala_INV-2026-27-03.pdf');
+    });
+
+    test('letters and digits only, at most 20 characters', () {
+      expect(name("Anu's-Bakery & Co"), 'AnusBakery_INV-2026-27-03.pdf');
+      expect(
+        name('Supercalifragilisticexpialidocious Ltd'),
+        'Supercalifragilistic_INV-2026-27-03.pdf',
+      );
+      expect(name('7Eleven'), '7Eleven_INV-2026-27-03.pdf');
+    });
+
+    test('no customer: the kind instead', () {
+      expect(name(''), 'Invoice_INV-2026-27-03.pdf');
+      expect(name('  '), 'Invoice_INV-2026-27-03.pdf');
+      expect(name('Mr.'), 'Invoice_INV-2026-27-03.pdf');
+      expect(name('', 'quotation'), 'Quotation_QTN-2026-27-05.pdf');
+    });
+
+    test('no number: the customer and the kind', () {
+      expect(name('Technosphere', 'invoice', ''), 'Technosphere_Invoice.pdf');
+      expect(name('', 'invoice', ''), 'Invoice.pdf');
+    });
   });
 }

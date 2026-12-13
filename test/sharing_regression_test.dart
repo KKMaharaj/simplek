@@ -22,11 +22,15 @@ void main() {
   test('document filenames never treat invoice number as a path', () {
     expect(
       documentPdfFilename('invoice', 'INV/2026-27/01'),
-      'invoice_INV_2026-27_01.pdf',
+      'Invoice_INV-2026-27-01.pdf',
     );
     expect(
       documentPdfFilename('invoice', r'../../folder\file'),
-      'invoice_.._.._folder_file.pdf',
+      'Invoice_folder-file.pdf',
+    );
+    expect(
+      documentPdfFilename('invoice', '01', customer: r'../..\etc'),
+      'etc_01.pdf',
     );
   });
   test(
@@ -54,7 +58,7 @@ void main() {
         );
         expect(calls.single.method, 'share');
         final args = calls.single.arguments as Map;
-        expect(args['filename'], 'invoice_INV_2026-27_01.pdf');
+        expect(args['filename'], 'Invoice_INV-2026-27-01.pdf');
         expect(args['bytes'], bytes);
         expect(args['target'], target);
         expect(args['recipient'], '919876543210');

@@ -8979,7 +8979,11 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
         widget.quotation['quotation_number']?.toString() ?? 'quotation';
     await Printing.sharePdf(
       bytes: await _pdf(PdfPageFormat.a4),
-      filename: 'quotation_${number.replaceAll('/', '_')}.pdf',
+      filename: documentPdfFilename(
+        'quotation',
+        number,
+        customer: widget.quotation['customer_name']?.toString() ?? '',
+      ),
       subject: 'Quotation $number',
       body: _message,
     );
@@ -11131,6 +11135,7 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
       await sharePdfAttachment(
         bytes: bytes,
         number: _invoiceNumber,
+        customer: widget.customerName,
         subject: 'Invoice $_invoiceNumber',
         target: target,
         recipient: recipient,
@@ -11270,7 +11275,14 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
 
   Future<void> _print() async {
     try {
-      await Printing.layoutPdf(onLayout: _generatePdf);
+      await Printing.layoutPdf(
+        onLayout: _generatePdf,
+        name: documentPdfFilename(
+          'invoice',
+          _invoiceNumber,
+          customer: widget.customerName,
+        ),
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -11284,7 +11296,11 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
     try {
       await Printing.sharePdf(
         bytes: await _generatePdf(PdfPageFormat.a4),
-        filename: documentPdfFilename('invoice', _invoiceNumber),
+        filename: documentPdfFilename(
+          'invoice',
+          _invoiceNumber,
+          customer: widget.customerName,
+        ),
       );
     } catch (error) {
       if (mounted) {

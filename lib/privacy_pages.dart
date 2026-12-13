@@ -1122,6 +1122,7 @@ abstract final class DataExport {
       for (final customer in customers)
         '${customer['name']}'.trim().toLowerCase(): customer,
     };
+    final usedPdfNames = <String>{};
     for (final (index, invoice) in invoices.indexed) {
       onProgress('Making invoice PDFs: ${index + 1} of ${invoices.length}');
       final contact =
@@ -1163,14 +1164,20 @@ abstract final class DataExport {
         ),
         pdfProfile,
       );
-      final number = '${invoice['invoice_number'] ?? 'invoice'}'.replaceAll(
-        RegExp(r'[^A-Za-z0-9-]+'),
-        '_',
-      );
       final folder = invoice['deleted_at'] == null
           ? 'invoices'
           : 'invoices/deleted';
-      add('$folder/${index + 1}_$number.pdf', bytes);
+      // C4: the same name as when the invoice is shared; a second file with
+      // the same name (two drafts, say) gets its place in the list added.
+      var name = documentPdfFilename(
+        'invoice',
+        invoice['invoice_number']?.toString() ?? 'Draft',
+        customer: invoice['customer_name']?.toString() ?? '',
+      );
+      if (!usedPdfNames.add('$folder/$name')) {
+        name = name.replaceFirst(RegExp(r'\.pdf$'), '_${index + 1}.pdf');
+      }
+      add('$folder/$name', bytes);
     }
 
     onProgress('Packing and uploading…');
