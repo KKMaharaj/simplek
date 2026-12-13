@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simplek: "See it in action" section (mock-up)</title>
+<style>
+  @font-face { font-family: Inter; src: url(../../../website/fonts/inter-latin-400-normal.woff2) format('woff2'); font-weight: 400; }
+  @font-face { font-family: Inter; src: url(../../../website/fonts/inter-latin-500-normal.woff2) format('woff2'); font-weight: 500; }
+  @font-face { font-family: Inter; src: url(../../../website/fonts/inter-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
+  @font-face { font-family: Fraunces; src: url(../../../website/fonts/fraunces-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
+  :root { --navy:#0B1A33; --navy-2:#12306B; --orange:#F26B1D; --orange-text:#C2410C; --sky:#7CCBFF;
+          --sky-tint:#E8F5FF; --sky-line:#BFE6FF; --sky-text:#1D6FA3; --line:#E3E8F0; --mist:#F6F8FC; --muted:#4B5872; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Inter, system-ui, sans-serif; color: var(--navy); background: #fff; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  section.demo { padding: 80px 0 88px; background: #fff; }
+  .eyebrow { color: var(--sky-text); font-weight: 600; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+  h2 { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 40px; line-height: 1.15; margin: 8px 0 10px; }
+  .lead { color: var(--muted); font-size: 17px; max-width: 640px; }
+  .head { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 36px; }
+
+  /* toggle */
+  .toggle { display: inline-flex; padding: 5px; background: var(--mist); border: 1px solid var(--line); border-radius: 999px; }
+  .toggle button { font: 600 15px Inter, sans-serif; border: 0; background: transparent; color: var(--muted);
+                   padding: 10px 20px; border-radius: 999px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+  .toggle button[aria-selected="true"] { background: var(--navy); color: #fff; }
+  .toggle svg { width: 18px; height: 18px; }
+
+  /* stage */
+  .stage { display: grid; gap: 40px; align-items: start; }
+  .stage.mobile { grid-template-columns: 360px 1fr; }
+  .stage.web { grid-template-columns: 1fr; }
+
+  .phone { width: 330px; margin: 0 auto; border-radius: 44px; padding: 12px; background: var(--navy); box-shadow: 0 30px 60px -20px rgba(11,26,51,.35); }
+  .phone .screen { border-radius: 34px; overflow: hidden; aspect-ratio: 390/844; background: #F6F8FC; position: relative; }
+  .browser { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 60px -24px rgba(11,26,51,.3); background: #fff; }
+  .browser .bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--mist); border-bottom: 1px solid var(--line); }
+  .browser .dot { width: 11px; height: 11px; border-radius: 50%; background: #D5DCE8; }
+  .browser .url { margin-left: 14px; flex: 1; max-width: 420px; height: 24px; border-radius: 6px; background: #fff; border: 1px solid var(--line);
+                  font-size: 12px; color: var(--muted); display: flex; align-items: center; padding: 0 10px; }
+  .browser .screen { aspect-ratio: 1440/900; position: relative; background: #F6F8FC; }
+  .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transition: opacity .5s ease; }
+  .screen img.on { opacity: 1; }
+  .screen img.paper { object-fit: contain; background: #E9EEF6; padding: 14px; }
+
+  /* steps */
+  .steps { list-style: none; padding: 0; display: grid; gap: 10px; }
+  .step { display: grid; grid-template-columns: 36px 1fr; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; background: #fff; position: relative; overflow: hidden; }
+  .step .n { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--mist); font-weight: 600; color: var(--muted); }
+  .step h3 { font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+  .step p { font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .step[aria-current="true"] { border-color: var(--sky-line); background: var(--sky-tint); }
+  .step[aria-current="true"] .n { background: var(--orange); color: var(--navy); }
+  .step .bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--orange); width: 0; }
+  .step[aria-current="true"] .bar { animation: fill 4.5s linear forwards; }
+  @keyframes fill { to { width: 100%; } }
+  .paused .step .bar { animation-play-state: paused; }
+
+  .web-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 22px; }
+  .web-steps .step { grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; }
+  .web-steps .step .n { width: 28px; height: 28px; font-size: 13px; border-radius: 8px; }
+  .web-steps .step p { display: none; }
+  .caption { margin-top: 18px; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .caption p { font-size: 17px; max-width: 760px; }
+  .caption b { font-weight: 600; }
+  .controls { display: flex; gap: 8px; }
+  .controls button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: #fff; cursor: pointer; display: grid; place-items: center; color: var(--navy); }
+  .controls svg { width: 18px; height: 18px; }
+  .mobile-only, .web-only { display: none; }
+  .mode-mobile .mobile-only { display: grid; }
+  .mode-web .web-only { display: grid; }
+  .note { margin-top: 28px; font-size: 13px; color: var(--muted); }
+  @media (max-width: 860px) {
+    .stage.mobile { grid-template-columns: 1fr; }
+    .web-steps { grid-template-columns: repeat(3, 1fr); }
+    h2 { font-size: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .screen img { transition: none; } .step .bar { display: none; } }
+</style>
+</head>
+<body>
+<section class="demo mode-mobile" id="demo">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <p class="eyebrow">See it in action</p>
+        <h2>From new invoice to paid, in a few taps.</h2>
+        <p class="lead">This is the real app, not a drawing. Switch between the phone app and the web app to see each step.</p>
+      </div>
+      <div class="toggle" role="tablist" aria-label="Choose phone or web">
+        <button role="tab" aria-selected="true" data-mode="mobile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Mobile app</button>
+        <button role="tab" aria-selected="false" data-mode="web">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>Web app</button>
+      </div>
+    </div>
+
+    <!-- MOBILE -->
+    <div class="stage mobile mobile-only" id="mobile">
+      <div class="phone"><div class="screen" id="mScreen"></div></div>
+      <div>
+        <ol class="steps" id="mSteps"></ol>
+        <div class="caption">
+          <p class="small" style="font-size:14px;color:var(--muted)">Plays like a short video. Tap a step to jump to it.</p>
+          <div class="controls">
+            <button data-act="prev" aria-label="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button data-act="play" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+            <button data-act="next" aria-label="Next step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WEB -->
+    <div class="stage web web-only" id="web">
+      <div>
+        <div class="browser">
+          <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">simplek.in/app</span></div>
+          <div class="screen" id="wScreen"></div>
+        </div>
+        <div class="caption">
+          <p id="wCaption"></p>
+          <div class="controls">
+            <button data-act="prev" aria-label="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button data-act="play" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+            <button data-act="next" aria-label="Next step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+        <ol class="steps web-steps" id="wSteps"></ol>
+      </div>
+    </div>
+    <p class="note">Mock-up for review. Claude Code will capture every step from the real app, with your business, Malnad Kitchen, as the sample data.</p>
+  </div>
+</section>
+<script>
+const STEPS = {
+  mobile: [
+    { img: 'home-phone.png', t: 'Your business at a glance', d: 'To collect, total sales and recent invoices, as soon as you open the app.' },
+    { img: 'newinv-phone.png', t: 'Create an invoice', d: 'Pick a customer, add items. GST, CGST/SGST or IGST and round-off are worked out for you.' },
+    { img: 'invoice-1.png', paper: true, t: 'Your invoice, ready', d: 'A clean, bordered invoice with your logo, bank details, UPI QR and signature.' },
+    { img: 'home-phone.png', t: 'Share on WhatsApp', d: 'Send the PDF to your customer on WhatsApp or email, or print it.', todo: true },
+    { img: 'home-phone.png', t: 'Record the payment', d: 'Cash, UPI, bank or cheque, in full or in part. Dues update themselves.', todo: true },
+    { img: 'home-phone.png', t: 'Reports for your accountant', d: 'Sales, dues, GSTR-1 and a TallyPrime export, for any period.', todo: true },
+  ],
+  web: [
+    { img: 'home-web-c.png', t: 'Dashboard', d: '<b>Dashboard.</b> To collect, sales, collected and recent invoices, on a big screen.' },
+    { img: 'newinv-web.png', t: 'New invoice', d: '<b>New invoice.</b> Customer, items and totals side by side, with the GST split shown live.' },
+    { img: 'invoice-1.png', paper: true, t: 'Invoice PDF', d: '<b>Invoice PDF.</b> Print it, download it or share it, exactly as your customer sees it.' },
+    { img: 'home-web-c.png', t: 'Invoices', d: '<b>Invoices.</b> Search, filter by status and date, and see who still owes you.', todo: true },
+    { img: 'home-web-c.png', t: 'Reports', d: '<b>Reports.</b> Sales, customer-wise, item-wise and GSTR-1, with Excel, PDF and Tally exports.', todo: true },
+    { img: 'settings-web-top.png', t: 'Settings', d: '<b>Settings.</b> Your business, logo, signature, bank, UPI and invoice terms in one place.' },
+  ]
+};
+const DUR = 4500;
+let mode = 'mobile', i = 0, playing = true, timer;
+const $ = s => document.querySelector(s);
+function build(m) {
+  const scr = m === 'mobile' ? $('#mScreen') : $('#wScreen');
+  const list = m === 'mobile' ? $('#mSteps') : $('#wSteps');
+  scr.innerHTML = ''; list.innerHTML = '';
+  STEPS[m].forEach((s, k) => {
+    const im = new Image(); im.src = s.img; im.alt = s.t; if (s.paper) im.className = 'paper'; scr.appendChild(im);
+    const li = document.createElement('li'); li.className = 'step'; li.tabIndex = 0;
+    li.innerHTML = `<span class="n">${k + 1}</span><div><h3>${s.t}${s.todo ? ' <span style="font-size:11px;color:#C2410C">(screen to capture)</span>' : ''}</h3><p>${s.d.replace(/<[^>]+>/g,'')}</p></div><span class="bar"></span>`;
+    li.onclick = () => go(k, true); li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(k, true); } };
+    list.appendChild(li);
+  });
+}
+function go(k, user) {
+  const n = STEPS[mode].length; i = (k + n) % n;
+  const scr = mode === 'mobile' ? $('#mScreen') : $('#wScreen');
+  const list = mode === 'mobile' ? $('#mSteps') : $('#wSteps');
+  [...scr.children].forEach((im, j) => im.classList.toggle('on', j === i));
+  [...list.children].forEach((li, j) => { li.setAttribute('aria-current', j === i); const b = li.querySelector('.bar'); b.style.animation = 'none'; b.offsetWidth; b.style.animation = ''; });
+  if (mode === 'web') $('#wCaption').innerHTML = STEPS.web[i].d;
+  clearTimeout(timer); if (playing) timer = setTimeout(() => go(i + 1), DUR);
+}
+function setMode(m) {
+  mode = m; document.getElementById('demo').className = 'demo mode-' + m;
+  document.querySelectorAll('.toggle button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+  build(m); go(0);
+}
+document.querySelectorAll('.toggle button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('.controls button').forEach(b => b.onclick = () => {
+  if (b.dataset.act === 'prev') go(i - 1, true);
+  else if (b.dataset.act === 'next') go(i + 1, true);
+  else { playing = !playing; document.getElementById('demo').classList.toggle('paused', !playing); go(i); }
+});
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) playing = false;
+setMode(new URLSearchParams(location.search).get('mode') || 'mobile');
+if (new URLSearchParams(location.search).get('step')) go(+new URLSearchParams(location.search).get('step'));
+</script>
+</body>
+</html>

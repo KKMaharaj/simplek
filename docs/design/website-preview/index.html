@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simplek website preview</title>
+<meta name="description" content="Make GST or plain invoices in a minute, share them on WhatsApp, track who owes you, and give your accountant GSTR-1 and Tally files. First 50 invoices free, no card needed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=Noto+Sans+Kannada:wght@600&display=swap">
+<style>
+/* VOICE: the owner's live site, rewritten for 29 Nov 2026. IDEA: his own brand system (navy, orange, sky; Fraunces + Inter).
+   PICTURE: real app screens and the Malnad Kitchen invoice. LAYOUT: one long marketing page, as the live site. */
+
+    :root {
+      --navy: #0B1A33; --navy-2: #12306B;
+      --orange: #F26B1D; --orange-text: #C2410C;
+      --sky: #7CCBFF; --sky-tint: #E8F5FF; --sky-line: #BFE6FF; --sky-text: #1D6FA3;
+      --white: #FFFFFF; --mist: #F7F9FC; --slate: #475569; --line: #E2E8F0;
+      --serif: "Fraunces", Georgia, "Times New Roman", serif;
+      --sans: "Inter", "Segoe UI", Roboto, system-ui, -apple-system, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+    body { font-family: var(--sans); font-size: 16px; line-height: 1.6; color: var(--navy); background: var(--white); -webkit-font-smoothing: antialiased; }
+    img { max-width: 100%; height: auto; display: block; }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+    h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; }
+    h2 { font-size: clamp(28px, 3.4vw, 40px); }
+    .lead { font-size: 18px; color: var(--slate); max-width: 640px; }
+    .accent { color: var(--orange-text); }
+    section { padding: 88px 0; }
+    .section-head { max-width: 720px; margin-bottom: 40px; }
+    .section-head p { margin-top: 12px; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 10px; font-weight: 600; font-size: 16px; border: 1.5px solid transparent; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+    .btn-primary { background: var(--orange); color: var(--navy); }
+    .btn-primary:hover { background: #E45F12; }
+    .btn-outline { border-color: rgba(255, 255, 255, .55); color: var(--white); }
+    .btn-outline:hover { border-color: var(--white); background: rgba(255, 255, 255, .06); }
+    .btn-outline-dark { border-color: var(--navy); color: var(--navy); }
+    .btn-outline-dark:hover { background: var(--mist); }
+    .btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
+
+    /* Header */
+    header { position: sticky; top: 0; z-index: 20; background: var(--navy); color: var(--white); border-bottom: 1px solid transparent; transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
+    header.scrolled { background: var(--white); color: var(--navy); border-bottom-color: var(--line); }
+    nav { display: flex; align-items: center; gap: 22px; height: 68px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 600; font-size: 22px; margin-right: auto; }
+    .brand img { width: 34px; height: 34px; border-radius: 8px; }
+    .menu { display: flex; gap: 24px; font-size: 15px; font-weight: 500; opacity: .9; }
+    .menu a:hover { color: var(--orange); }
+    header.scrolled .menu a:hover { color: var(--orange-text); }
+    .login { font-weight: 600; font-size: 15px; padding: 10px 4px; }
+    nav .btn { min-height: 44px; padding: 0 18px; font-size: 15px; }
+
+    /* Hero */
+    .hero { background: var(--navy); color: var(--white); padding: 72px 0 96px; overflow: hidden; }
+    .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
+    .eyebrow { color: var(--sky); font-weight: 600; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+    .hero h1 { font-size: clamp(36px, 5.2vw, 58px); margin: 16px 0 20px; }
+    .hero h1 .second { display: block; color: var(--orange); }
+    .hero .lead { color: #C9D6EA; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .assurance { margin-top: 18px; font-size: 14.5px; color: #A9BBD6; }
+    .assurance span { white-space: nowrap; }
+    .hero-grid > * { min-width: 0; }
+    .showcase { position: relative; padding: 0 0 28px 24%; max-width: 480px; justify-self: end; width: 100%; }
+    .invoice-card { background: var(--white); border-radius: 8px; border: 1px solid #1D3B6E; box-shadow: 0 18px 40px rgba(0, 0, 0, .28); overflow: hidden; }
+    .phone { position: absolute; left: 0; bottom: 0; width: 42%; max-width: 230px; background: #050C1A; border-radius: 34px; padding: 9px; border: 1px solid #22385E; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+    .phone img { border-radius: 26px; }
+
+    /* Why pay */
+    .why { background: var(--white); }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .card { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 26px; }
+    .card h3 { font-size: 21px; margin: 16px 0 8px; }
+    .card p { color: var(--slate); font-size: 15.5px; }
+    .icon { width: 44px; height: 44px; border-radius: 10px; background: var(--sky-tint); display: grid; place-items: center; color: var(--navy-2); }
+    .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .icon.warm { background: #FFF1E8; color: var(--orange-text); }
+    .closing { margin-top: 36px; padding: 24px 28px; border-left: 4px solid var(--orange); background: var(--mist); border-radius: 0 12px 12px 0; font-size: 17px; max-width: 900px; }
+
+    /* Features */
+    .features { background: var(--sky-tint); }
+    .features .card { border-color: var(--sky-line); }
+    .soon { margin-top: 20px; display: flex; gap: 20px; align-items: flex-start; }
+    .badge { display: inline-block; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; background: var(--navy); color: var(--white); }
+
+    /* Name */
+    .name { background: var(--white); }
+    .name-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+    .equation { font-family: var(--serif); font-weight: 600; font-size: clamp(34px, 4.6vw, 54px); line-height: 1.2; }
+    .equation .plus, .equation .eq { color: var(--sky-text); font-weight: 500; padding: 0 .12em; }
+    .equation .k { color: var(--orange-text); }
+    .kannada { font-family: "Noto Sans Kannada", "Nirmala UI", "Tunga", sans-serif; font-weight: 600; }
+    .kannada-chip { display: inline-flex; align-items: baseline; gap: 10px; margin-top: 22px; padding: 10px 16px; border: 1px solid var(--sky-line); border-radius: 10px; background: var(--sky-tint); }
+    .kannada-chip .kannada { font-size: 30px; color: var(--navy-2); line-height: 1.3; }
+    .kannada-chip span:last-child { color: var(--slate); font-size: 15px; }
+
+    /* How it works and phone & web */
+    .how { background: var(--white); padding-top: 0; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
+    .step { border-top: 2px solid var(--navy); padding-top: 18px; }
+    .step::before { counter-increment: step; content: "0" counter(step); font-family: var(--serif); font-weight: 600; font-size: 15px; color: var(--orange-text); }
+    .step h3 { font-size: 20px; margin: 6px 0 6px; }
+    .step p { color: var(--slate); font-size: 15.5px; }
+    .devices { margin-top: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .ticks { list-style: none; padding: 0; display: grid; gap: 12px; margin-top: 14px; }
+    .ticks li { display: flex; gap: 12px; color: var(--slate); }
+    .ticks li::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: 9px; border-radius: 2px; background: var(--orange); }
+
+    /* Pricing */
+    .pricing { background: var(--mist); }
+    .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 380px)); gap: 20px; }
+    .plan { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 30px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+    .plan h3 { font-size: 22px; }
+    .price { font-family: var(--serif); font-weight: 600; font-size: 44px; line-height: 1.1; }
+    .price small { font-family: var(--sans); font-size: 16px; font-weight: 500; color: var(--slate); }
+    .plan > p { color: var(--slate); }
+    .plan .ticks { margin: 6px 0 18px; }
+    .plan .btn { margin-top: auto; }
+    .plan.featured { background: var(--navy); border-color: var(--navy); color: var(--white); }
+    .plan.featured .price small, .plan.featured > p, .plan.featured .ticks li { color: #C9D6EA; }
+    .popular { position: absolute; top: -13px; right: 24px; background: var(--orange); color: var(--navy); font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+
+    /* FAQ */
+    .faq { background: var(--white); }
+    .faq details { border-bottom: 1px solid var(--line); padding: 18px 0; max-width: 820px; }
+    .faq summary { cursor: pointer; list-style: none; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; gap: 16px; min-height: 28px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; color: var(--orange-text); font-size: 22px; line-height: 1; }
+    .faq details[open] summary::after { content: "\2212"; }
+    .faq details p { margin-top: 10px; color: var(--slate); }
+
+    /* Final CTA and footer */
+    .final { background: var(--navy); color: var(--white); text-align: center; padding: 96px 0 72px; }
+    .final h2 { font-size: clamp(30px, 4vw, 46px); max-width: 760px; margin: 0 auto 28px; }
+    footer { background: var(--navy); color: #A9BBD6; border-top: 1px solid #1D3157; font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 28px; padding-bottom: 36px; }
+    footer a { color: var(--white); }
+
+    /* Motion */
+    .reveal { opacity: 0; transform: translateY(14px); transition: opacity .5s ease, transform .5s ease; }
+    .reveal.shown { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      header, .btn { transition: none; }
+    }
+
+    /* Layout */
+    @media (max-width: 960px) {
+      .hero-grid, .name-grid { grid-template-columns: 1fr; gap: 40px; }
+      .showcase { justify-self: center; max-width: 480px; }
+      .cards, .steps, .devices { grid-template-columns: 1fr 1fr; }
+      .menu { display: none; }
+    }
+    @media (max-width: 640px) {
+      section { padding: 64px 0; }
+      .hero { padding: 40px 0 64px; }
+      .cards, .steps, .devices, .plans { grid-template-columns: 1fr; }
+      .cta-row .btn { flex: 1 1 100%; }
+      .soon { flex-direction: column; }
+      .closing { padding: 20px; }
+    }
+    @media (max-width: 400px) {
+      nav { gap: 12px; }
+      .brand { font-size: 20px; }
+      nav .btn { padding: 0 14px; }
+    }
+  
+
+/* New sections for the 29 Nov 2026 website (preview) */
+*{min-width:0}
+body{overflow-x:clip}
+.preview-bar{background:#FFF1E8;color:var(--orange-text);font-size:13.5px;font-weight:600;text-align:center;padding:8px 16px}
+.btn-text{color:var(--sky);padding:0 10px}
+.btn-text:hover{color:var(--white)}
+.play{display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:7px 14px;border:1px solid rgba(255,255,255,.3);border-radius:999px;font-size:13.5px;color:#A9BBD6;cursor:default}
+.play svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.play.small{margin-top:12px;align-self:flex-start}
+.eyebrow.dark{color:var(--sky-text)}
+.facts{background:var(--white);border-bottom:1px solid var(--line)}
+.facts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.facts-grid div{padding:22px 18px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.facts-grid div:first-child{border-left:0;padding-left:0}
+.facts-grid b{font-weight:600;font-size:16px}
+.facts-grid span{color:var(--slate);font-size:14px}
+
+/* demo */
+.demo{background:var(--white)}
+.demo-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:36px}
+.toggle{display:inline-flex;padding:5px;background:var(--mist);border:1px solid var(--line);border-radius:999px}
+.toggle button{font:600 15px var(--sans);border:0;background:transparent;color:var(--slate);padding:10px 20px;border-radius:999px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;min-height:44px}
+.toggle button[aria-selected=true]{background:var(--navy);color:#fff}
+.toggle svg,.controls svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stage{display:grid;grid-template-columns:340px minmax(0,1fr);gap:40px;align-items:start}
+.stage.web{grid-template-columns:minmax(0,1fr)}
+.frame .ph{width:320px;margin:0 auto;border-radius:44px;padding:11px;background:var(--navy);box-shadow:0 30px 60px -20px rgba(11,26,51,.35)}
+.frame .ph .scr{border-radius:34px;aspect-ratio:390/844}
+.frame .br{border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 60px -24px rgba(11,26,51,.3);background:#fff}
+.frame .br .bar{height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--mist);border-bottom:1px solid var(--line)}
+.frame .br .dot{width:11px;height:11px;border-radius:50%;background:#D5DCE8}
+.frame .br .url{margin-left:12px;flex:0 1 380px;height:24px;border-radius:6px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--slate);display:flex;align-items:center;padding:0 10px}
+.frame .br .scr{aspect-ratio:1440/760}
+.scr{position:relative;overflow:hidden;background:#F7F9FC}
+.scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transition:opacity .45s ease}
+.scr img.paper{object-fit:contain;background:#E9EEF6;padding:12px}
+.scr .ph-todo{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--slate);font-size:14px;opacity:0;transition:opacity .45s;background:repeating-linear-gradient(135deg,#F7F9FC 0 14px,#EEF3FA 14px 28px)}
+.scr .on{opacity:1}
+.dsteps{list-style:none;padding:0;display:grid;gap:10px}
+.dstep{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;cursor:pointer;background:#fff;position:relative;overflow:hidden}
+.dstep .n{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--mist);font-weight:600;color:var(--slate)}
+.dstep h3{font-family:var(--sans);font-size:16px;font-weight:600;margin:0 0 2px;line-height:1.35}
+.dstep p{font-size:14px;color:var(--slate);line-height:1.5}
+.dstep .todo{font-size:11.5px;color:var(--orange-text);font-weight:600;white-space:nowrap}
+.dstep[aria-current=true]{border-color:var(--sky-line);background:var(--sky-tint)}
+.dstep[aria-current=true] .n{background:var(--orange);color:var(--navy)}
+.dstep .pbar{position:absolute;left:0;bottom:0;height:3px;background:var(--orange);width:0}
+.dstep[aria-current=true] .pbar{animation:fill 4.5s linear forwards}
+.paused .dstep .pbar{animation-play-state:paused}
+@keyframes fill{to{width:100%}}
+.stage.web .dsteps{grid-template-columns:repeat(6,minmax(0,1fr))}
+.stage.web .dstep{grid-template-columns:1fr;gap:8px;padding:12px 14px}
+.stage.web .dstep .n{width:28px;height:28px;font-size:13px;border-radius:8px}
+.stage.web .dstep p{display:none}
+.stage.web .side{display:flex;flex-direction:column-reverse;gap:18px;margin-top:18px}
+.ctrl-row{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:16px;flex-wrap:wrap}
+.stage.web .ctrl-row{margin-top:0}
+.hint{color:var(--slate);font-size:14px}
+.stage.web .hint{color:var(--navy);font-size:17px;max-width:760px}
+.controls{display:flex;gap:8px}
+.controls button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer;display:grid;place-items:center;color:var(--navy)}
+.small-note{margin-top:24px;font-size:13px;color:var(--slate)}
+
+/* who */
+.who{background:var(--mist)}
+.card .ex{margin-top:10px;font-style:italic;font-size:14.5px;color:#64748B}
+.card.hl{border-color:var(--orange)}
+/* gst */
+.gst{background:var(--white)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.06em;padding:4px 10px;border-radius:6px;background:var(--navy);color:#fff}
+.tag.plain{background:var(--sky-tint);color:var(--navy-2);border:1px solid var(--sky-line)}
+.gst .card h3{margin-top:12px}
+.h3big{font-size:28px}
+.receipt{background:var(--mist);border:1px dashed #C8D2E0;border-radius:12px;padding:22px 24px}
+.r-title{font-weight:600;margin-bottom:10px}
+.r-title span{font-weight:400;color:var(--slate);font-size:14px;margin-left:6px}
+.receipt table{width:100%;border-collapse:collapse;font-size:15.5px}
+.receipt td{padding:7px 0;border-bottom:1px solid var(--line)}
+.receipt td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.receipt tr.tot td{font-weight:600;border-bottom:0;padding-top:10px;font-size:17px}
+.under{margin-top:20px;color:var(--slate);font-size:15.5px;max-width:860px}
+/* features */
+.features .card ul{list-style:none;padding:0;display:grid;gap:8px;margin-top:6px}
+.features .card li{color:var(--slate);font-size:15px;padding-left:16px;position:relative}
+.features .card li::before{content:"";position:absolute;left:0;top:9px;width:7px;height:7px;border-radius:2px;background:var(--orange)}
+.features .card h3{font-size:20px}
+/* explain */
+.explain{background:var(--sky-tint)}
+.explain-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:start}
+.paper{position:relative;background:#fff;border-radius:8px;box-shadow:0 18px 40px -16px rgba(11,26,51,.3)}
+.paper img{border-radius:8px}
+.mk{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:var(--orange);color:var(--navy);font-weight:700;font-size:14px;display:grid;place-items:center;box-shadow:0 0 0 4px rgba(242,107,29,.25)}
+.parts{list-style:none;padding:0;display:grid;gap:12px;counter-reset:p}
+.parts li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px;background:#fff;border:1px solid var(--sky-line);border-radius:12px;padding:14px 16px}
+.parts li span.n{width:30px;height:30px;border-radius:50%;background:var(--orange);color:var(--navy);font-weight:700;font-size:14px;display:grid;place-items:center}
+.parts b{display:block}
+.parts p{color:var(--slate);font-size:15px}
+/* compare */
+.compare{background:var(--white)}
+.scroll{overflow-x:auto}
+.cmp{width:100%;border-collapse:collapse;min-width:760px;font-size:15px}
+.cmp th,.cmp td{padding:13px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.cmp thead th{font-size:14px;color:var(--slate);font-weight:600}
+.cmp tbody th{font-weight:600;position:sticky;left:0;background:#fff;min-width:170px}
+.cmp .us{background:var(--sky-tint);color:var(--navy);font-weight:600}
+.cmp thead .us{border-radius:10px 10px 0 0;color:var(--navy)}
+.y{color:#15803D;font-weight:700}.x{color:#B91C1C;font-weight:700}
+/* safe */
+.safe{background:var(--mist)}
+.cards.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.safe .card h3{margin-top:0;font-size:19px}
+.link{color:var(--orange-text);font-weight:600}
+.how{padding-top:0}
+.how .step::before{content:none}
+.how .steps{counter-reset:s}
+.how .step h3::before{counter-increment:s;content:counter(s) ". ";color:var(--orange-text)}
+/* faq groups */
+.faq h3.grp{font-family:var(--sans);font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--sky-text);margin:34px 0 4px}
+.faq h3.grp:first-child{margin-top:0}
+/* footer */
+.foot-grid{display:grid!important;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:28px}
+.foot-grid > div{display:flex;flex-direction:column;gap:8px}
+.foot-grid b{color:#fff;font-weight:600}
+.foot-grid .brand{font-size:20px;margin:0}
+.foot-bottom{border-top:1px solid #1D3157;padding-top:18px!important;padding-bottom:28px!important;font-size:13.5px}
+@media (max-width:960px){
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .stage.web .dsteps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .explain-grid{grid-template-columns:minmax(0,1fr)}
+  .cards.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .foot-grid{grid-template-columns:1fr 1fr}
+  .facts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts-grid div:nth-child(3){border-left:0;padding-left:0}
+}
+@media (max-width:640px){
+  .two,.cards.four{grid-template-columns:minmax(0,1fr)}
+  .frame .ph{width:280px}
+  .stage.web .dsteps{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+  .stage.web .dstep{flex:0 0 140px;scroll-snap-align:start}
+  .mk{width:24px;height:24px;margin:-12px 0 0 -12px;font-size:12px}
+  .facts-grid div{padding:14px 10px 14px 0}
+  .btn-text{flex:1 1 100%}
+}
+@media (prefers-reduced-motion:reduce){.scr img,.scr .ph-todo{transition:none}.dstep .pbar{display:none}}
+
+</style>
+</head>
+<body>
+<div class="preview-bar">Preview for review: the new simplek.in front page. Not live yet. Pictures from the app, with your business, Malnad Kitchen.</div>
+<header id="top">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#top"><img src="icon.webp" alt="" width="34" height="34">Simplek</a>
+      <div class="menu">
+        <a href="#how-it-works">How it works</a><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a>
+      </div>
+      <a class="login" href="#top">Log in</a>
+      <a class="btn btn-primary" href="#pricing">Start free</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Billing for every small business</p>
+      <h1>Make an invoice in a minute. <span class="second">Get paid faster.</span></h1>
+      <p class="lead">Simplek is a simple billing app for shops, traders, caterers, service providers and freelancers. Make GST invoices or plain invoices, share them on WhatsApp, and see who still owes you, on your phone or your computer.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#pricing">Start free</a>
+        <a class="btn btn-outline" href="#top">Log in</a>
+        <a class="btn btn-text" href="#how-it-works">▶&nbsp; See how it works</a>
+      </div>
+      <p class="assurance"><span>First 50 invoices free</span> · <span>No card needed</span> · <span>GST and non-GST</span></p>
+      <p class="play" aria-label="Android app coming soon on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h10v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z M7 8a5 5 0 0 1 10 0z M9.5 6.2l-1-1.6 M14.5 6.2l1-1.6 M5 10v5 M19 10v5 M10 18v2.5 M14 18v2.5"/></svg>Coming soon on Google Play</p>
+    </div>
+    <div class="showcase">
+      <div class="invoice-card"><img src="invoice.webp" alt="A Malnad Kitchen tax invoice made in Simplek" width="900" height="1273"></div>
+      <div class="phone"><img src="m-home.webp" alt="Simplek phone app home screen for Malnad Kitchen" width="390" height="844"></div>
+    </div>
+  </div>
+</section>
+
+<div class="facts">
+  <div class="wrap facts-grid">
+    <div><b>GST or plain invoices</b><span>Right title, right taxes, every time</span></div>
+    <div><b>Share in one tap</b><span>WhatsApp, email or print</span></div>
+    <div><b>Know who owes you</b><span>Paid, part-paid and overdue at a glance</span></div>
+    <div><b>Ready for your accountant</b><span>GSTR-1, TallyPrime and Excel</span></div>
+  </div>
+</div>
+
+<section class="demo" id="how-it-works">
+  <div class="wrap">
+    <div class="demo-head">
+      <div class="section-head" style="margin-bottom:0">
+        <p class="eyebrow dark">See it in action</p>
+        <h2>From new invoice to paid, in a few taps.</h2>
+        <p class="lead">This is the real app, not a drawing. Switch between the phone app and the web app to see each step.</p>
+      </div>
+      <div class="toggle" role="tablist" aria-label="Phone or web">
+        <button role="tab" aria-selected="true" data-mode="mobile"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Mobile app</button>
+        <button role="tab" aria-selected="false" data-mode="web"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>Web app</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="frame" id="frame"></div>
+      <div class="side">
+        <ol class="dsteps" id="dsteps"></ol>
+        <div class="ctrl-row">
+          <p class="hint" id="caption">Plays like a short video. Tap a step to jump to it.</p>
+          <div class="controls">
+            <button data-act="prev" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button data-act="play" aria-label="Pause" id="playBtn"><svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14"/></svg></button>
+            <button data-act="next" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="small-note">Steps marked "picture coming" will show the real screen once Claude Code captures it from the app.</p>
+  </div>
+</section>
+
+<section class="who" id="who">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Made for businesses like yours</h2>
+      <p class="lead">If you send bills to customers, Simplek is for you, whether you're registered under GST or not.</p>
+    </div>
+    <div class="cards" id="whoCards"></div>
+  </div>
+</section>
+
+<section class="gst" id="gst">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Registered under GST or not, your invoices come out right</h2>
+      <p class="lead">You answer one question when you sign up: is your business registered under GST? Simplek sets up everything else.</p>
+    </div>
+    <div class="two">
+      <div class="card"><span class="tag">TAX INVOICE</span><h3>Registered under GST</h3>
+        <ul class="ticks">
+          <li>Your invoice is titled TAX INVOICE, with your GSTIN.</li>
+          <li>Add your customer's GSTIN for business sales (B2B). Simplek checks that it's valid.</li>
+          <li>CGST + SGST for customers in your state, IGST for other states, chosen automatically from the place of supply.</li>
+          <li>HSN and SAC codes for every item, with a search, so you don't have to remember them.</li>
+          <li>A GSTR-1 report that builds itself and points out mistakes before you file.</li>
+        </ul></div>
+      <div class="card"><span class="tag plain">INVOICE</span><h3>Not registered under GST</h3>
+        <ul class="ticks">
+          <li>Your invoice is titled INVOICE. No GSTIN, no tax columns, no confusing fields.</li>
+          <li>The same clean, bordered design, with your logo, bank details and UPI QR.</li>
+          <li>Payments, dues and reports work exactly the same.</li>
+          <li>Registered for GST later? Switch in Settings. After you confirm and verify your GSTIN, new invoices become tax invoices. Old invoices stay as they were.</li>
+        </ul></div>
+    </div>
+
+    <div class="worked">
+      <div class="section-head" style="margin:56px 0 24px">
+        <h3 class="h3big">GST, worked out for you</h3>
+        <p class="lead">You type the price and the GST rate. Simplek does the rest, to the paisa.</p>
+      </div>
+      <div class="two">
+        <div class="receipt"><p class="r-title">Same state <span>Shivamogga → Bengaluru</span></p>
+          <table><tbody>
+            <tr><td>Catering, 100 plates × ₹180</td><td>₹18,000.00</td></tr>
+            <tr><td>CGST @ 2.5%</td><td>₹450.00</td></tr>
+            <tr><td>SGST @ 2.5%</td><td>₹450.00</td></tr>
+            <tr class="tot"><td>Total</td><td>₹18,900.00</td></tr>
+          </tbody></table></div>
+        <div class="receipt"><p class="r-title">Other state <span>Shivamogga → Kochi</span></p>
+          <table><tbody>
+            <tr><td>Steel almirah, 2 × ₹12,500</td><td>₹25,000.00</td></tr>
+            <tr><td>IGST @ 18%</td><td>₹4,500.00</td></tr>
+            <tr class="tot"><td>Total</td><td>₹29,500.00</td></tr>
+          </tbody></table></div>
+      </div>
+      <p class="under">Round-off to the nearest rupee and the amount in words ("Rupees Twenty-Nine Thousand Five Hundred Only") are added for you.</p>
+    </div>
+  </div>
+</section>
+
+<section class="features" id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Everything you need to bill. <span class="accent">Nothing you don't.</span></h2>
+      <p class="lead">Simplek does one job well: billing and getting paid. Here's everything it does.</p>
+    </div>
+    <div class="cards" id="featCards"></div>
+  </div>
+</section>
+
+<section class="explain">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Every invoice, complete and correct</h2>
+      <p class="lead">Here's what's on a Simplek invoice, and why it matters.</p>
+    </div>
+    <div class="explain-grid">
+      <div class="paper" id="paper"><img src="invoice.webp" alt="Malnad Kitchen tax invoice with numbered parts" width="900" height="1273"></div>
+      <ol class="parts" id="parts"></ol>
+    </div>
+  </div>
+</section>
+
+<section class="compare">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Why not a bill book, Excel or full accounting software?</h2>
+    </div>
+    <div class="scroll">
+      <table class="cmp">
+        <thead><tr><th></th><th>Handwritten bill book</th><th>Word or Excel</th><th>Full accounting software</th><th class="us">Simplek</th></tr></thead>
+        <tbody id="cmpBody"></tbody>
+      </table>
+    </div>
+    <p class="under">Full accounting software is built for accountants. Simplek is built for the person who sends the bill, and gives your accountant what they need.</p>
+  </div>
+</section>
+
+<section class="how">
+  <div class="wrap">
+    <div class="section-head" style="padding-top:88px"><h2>Start billing in three steps</h2></div>
+    <div class="steps">
+      <div class="step"><h3>Create your account</h3><p>Sign up with your email. Tell us if you're registered under GST, and add your business details, logo, bank and UPI. About 5 minutes.</p></div>
+      <div class="step"><h3>Add customers and items</h3><p>Or add them while you make your first invoice. Simplek remembers them for next time.</p></div>
+      <div class="step"><h3>Send your first invoice</h3><p>Pick a customer, add items, check the PDF and share it on WhatsApp.</p></div>
+    </div>
+    <p style="margin-top:28px"><a class="btn btn-primary" href="#pricing">Start free</a></p>
+  </div>
+</section>
+
+<section class="pricing" id="pricing">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Simple pricing too</h2>
+      <p class="lead">Your first 50 invoices are free. No card, no billing. After that, ₹99 a month.</p>
+    </div>
+    <div class="plans">
+      <div class="plan">
+        <h3>Free</h3>
+        <div class="price">₹0</div>
+        <p>Your first 50 invoices</p>
+        <ul class="ticks"><li>GST and non-GST invoices and quotations</li><li>Payments and reports</li><li>No card needed</li></ul>
+        <a class="btn btn-outline-dark" href="#top">Start free</a>
+      </div>
+      <div class="plan featured">
+        <span class="popular">Most popular</span>
+        <h3>Unlimited</h3>
+        <div class="price">₹99 <small>/ month</small></div>
+        <p>or ₹999 a year (save ₹189)</p>
+        <ul class="ticks"><li>Unlimited invoices</li><li>Everything in Free</li><li>Upgrade when you reach 50</li></ul>
+        <a class="btn btn-primary" href="#top">Start free</a>
+      </div>
+    </div>
+    <p class="under">Every invoice you create counts toward your 50 free invoices, even if you delete it later. Drafts don't count.</p>
+  </div>
+</section>
+
+<section class="safe">
+  <div class="wrap">
+    <div class="section-head"><h2>Your data is safe, and it's yours</h2></div>
+    <div class="cards four">
+      <div class="card"><h3>Stored safely online</h3><p>Your invoices are kept on secure servers, not on one phone. Lose your phone, and nothing is lost.</p></div>
+      <div class="card"><h3>Only you can see it</h3><p>Your data is visible only to you and the people you invite, like your accountant.</p></div>
+      <div class="card"><h3>Lock with your fingerprint</h3><p>On the phone, open Simplek with your fingerprint or face.</p></div>
+      <div class="card"><h3>Take it with you</h3><p>Download all your data, or a backup, at any time. You can also correct it or delete your account. We follow India's data protection law, the DPDP Act 2023.</p></div>
+    </div>
+    <p class="under"><a class="link" href="#top">Read our Privacy Notice</a></p>
+  </div>
+</section>
+
+<section class="name">
+  <div class="wrap name-grid">
+    <div>
+      <p class="eyebrow dark">Why the name Simplek?</p>
+      <h2 style="margin-top:10px">Simple + Lekka</h2>
+      <p class="lead" style="margin-top:14px">In Kannada, <span class="kannada">ಲೆಕ್ಕ</span> (lekka) means accounts, the everyday calculations of a business. Simplek is simple lekka: your business's numbers, kept simple.</p>
+    </div>
+    <div>
+      <p class="equation">Simple<span class="plus">+</span>Lekka<br><span class="eq">=</span>Simple<span class="k">k</span></p>
+      <p class="kannada-chip"><span class="kannada">ಲೆಕ್ಕ</span><span>lekka · accounts</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="faq" id="faq">
+  <div class="wrap">
+    <div class="section-head"><h2>Questions people ask</h2></div>
+    <div id="faqList"></div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Your next invoice could be out in a minute.</h2>
+    <p style="color:#C9D6EA;margin:-12px 0 26px">First 50 invoices free. No card needed.</p>
+    <div class="cta-row" style="justify-content:center">
+      <a class="btn btn-primary" href="#top">Start free</a>
+      <a class="btn btn-outline" href="#how-it-works">See how it works</a>
+    </div>
+  </div>
+</section>
+<footer>
+  <div class="wrap foot-grid">
+    <div><p class="brand" style="color:#fff"><img src="icon.webp" alt="" width="30" height="30">Simplek</p><p>Simple billing for small businesses.</p><p class="play small">Coming soon on Google Play</p></div>
+    <div><b>Product</b><a href="#how-it-works">How it works</a><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></div>
+    <div><b>Help</b><span>support.simplek@gmail.com</span><a href="#top">Log in</a><a href="#top">Forgot password</a></div>
+    <div><b>Legal</b><a href="#top">Privacy Notice</a><a href="#top">Terms of Service</a></div>
+  </div>
+  <div class="wrap foot-bottom">© 2026 Simplek · Simple + Lekka: your business's numbers, kept simple.</div>
+</footer>
+
+<script>
+{
+const WHO = [
+  ['Shops and traders', 'Bill walk-in customers and regular buyers, with HSN codes and GST worked out.', 'A hardware shop billing a contractor for 40 bags of cement.'],
+  ['Caterers and kitchens', 'Bill per plate or per event, and collect an advance and the balance later.', 'A caterer billing 150 plates for a wedding, with ₹20,000 paid in advance.'],
+  ['Services and freelancers', 'Bill your work with SAC codes. Send a quotation first if the client wants a price.', 'A designer sending a quotation, then an invoice when it is approved.'],
+  ['Repairs and contractors', 'Bill parts and labour on one invoice.', 'An electrician billing wiring materials plus labour charges.'],
+  ['Wholesalers and distributors', 'Bill other businesses with their GSTIN. IGST is applied automatically for other states.', 'A distributor in Karnataka billing a shop in Kerala.'],
+  ['Not registered under GST?', 'Make clean, professional invoices without any tax lines.', 'A home bakery billing a monthly order for a café.', true],
+];
+const FEATS = [
+  ['Invoices in a minute', ['Pick a customer, add items, done. Prices and tax rates are remembered.', 'Invoice numbers go up by themselves, with your own prefix (for example INV/2026-27/24).', 'Add a description of up to 300 characters, and your own terms and conditions.', "Edit or delete an invoice when you need to. Simplek warns you if it could affect a GST return you've filed."]],
+  ['Quotations', ['Send a price first, with a "valid until" date.', 'When the customer says yes, turn it into an invoice in one tap. Nothing to type again.']],
+  ['Payments and dues', ['Record cash, UPI, bank transfer, card or cheque.', 'Full or part payments. Every invoice shows Paid, Partial, Sent or Overdue.', 'Home shows how much is still to collect, and from how many invoices.']],
+  ['Customers and items', ['Save customers once, with mobile, WhatsApp number, address and GSTIN.', "See each customer's invoices, payments and balance in one place.", 'Save products and services with price, unit, HSN/SAC and GST rate. Add a new one straight from the invoice.']],
+  ['Invoices that look professional', ['A clean, bordered invoice with your logo, signature, bank details and a UPI QR with the amount filled in.', 'Choose your colours: white and blue, white and red, cream and blue, light yellow and blue, or white and green.', 'Fits 8 items and a full description on one page. Longer invoices continue on page 2.']],
+  ['Share and print', ['Send the PDF on WhatsApp or email, download it, or print it.', 'Your customer sees exactly what you see.']],
+  ['Reports', ['Sales, collected and dues for any period: today, this month, this quarter, this financial year, or your own dates.', 'Customer-wise and item-wise reports.', 'Download as PDF, Excel or CSV.']],
+  ['Ready for your accountant', ['A GSTR-1 report with B2B and B2C invoices, checked for missing details before you file.', "TallyPrime export of your sales and receipts. Customers, ledgers and items are created in Tally for you, and importing again doesn't make duplicates.", 'Give your accountant their own view-only login. Remove it any time.']],
+  ['Phone and computer, in step', ['One login for the web app and the Android app (coming soon on Google Play).', 'An invoice made on one shows up on the other.', 'Search customers, items and invoices from one box.', 'Works offline on Android. Bill anywhere. It uploads by itself when you are back online.']],
+];
+const PARTS = [
+  [3.2, 3.5, 'Your logo and business details', 'Name, address, GSTIN, phone and email.'],
+  [96.8, 2.2, 'TAX INVOICE or INVOICE', 'The right title for your GST registration.'],
+  [96.8, 17, 'Invoice number and dates', 'Numbered in order, with the due date and place of supply.'],
+  [3.2, 17, 'Bill to', 'Your customer, with their GSTIN for business sales.'],
+  [3.2, 33, 'Items with HSN/SAC, quantity, rate and GST', 'Everything your accountant needs.'],
+  [96.8, 52, 'Tax split and total', 'CGST and SGST, or IGST, then round-off and the amount in words.'],
+  [96.8, 66, 'Bank details and UPI QR', 'The customer scans and pays the exact amount.'],
+  [96.8, 87, 'Terms and signature', 'Your own terms, and your signature for "Authorised signatory".'],
+];
+const CMP = [
+  ['Time to make an invoice', '5–10 min', '5–10 min', '2–5 min, after training', 'About a minute'],
+  ['GST worked out for you', 'x', 'Only if you build formulas', 'y', 'y'],
+  ['Looks professional', 'x', 'Depends on you', 'y', 'y'],
+  ['Share on WhatsApp', 'Photo of the paper', 'Save as PDF first', 'Usually', 'One tap'],
+  ['Know who owes you', 'Flip through pages', 'A separate sheet', 'y', 'On the home screen'],
+  ['GSTR-1 and Tally for your accountant', 'x', 'x', 'y', 'y'],
+  ['Works on your phone', 'y', 'Hard', 'Sometimes', 'y'],
+  ['Needs training', 'No', 'Some', 'Yes', 'No'],
+  ['Cost', 'Bill books', 'Software licence', 'High', 'First 50 free, then ₹99 a month'],
+];
+const FAQ = [
+  ['Getting started', [
+    ['Is Simplek really free?', "Yes, your first 50 invoices are free, with every feature. No card is needed to sign up. After 50 invoices, it's ₹99 a month or ₹999 a year for unlimited invoices."],
+    ['Do I need to be registered under GST?', "No. If you aren't registered, Simplek makes plain invoices titled \"INVOICE\", with no tax lines. If you are, it makes GST tax invoices."],
+    ['Do I need a computer?', 'No. Simplek works in your phone\'s browser now, and the Android app is coming soon. On a computer, use the web app with the same login.'],
+    ['How long does it take to start?', 'About 5 minutes to add your business details, then about a minute for each invoice.'],
+    ['Can I add my logo and signature?', 'Yes. Add your logo, signature and UPI QR once, and they appear on every invoice.'],
+  ]],
+  ['GST and invoices', [
+    ['Does Simplek work out CGST, SGST and IGST?', "Yes. It compares your state with the customer's place of supply and applies CGST + SGST or IGST automatically."],
+    ["Does it check my customer's GSTIN?", "Yes. It checks the GSTIN's format and check digit as you type, and can verify it online."],
+    ['I registered for GST after I started. What happens?', "Switch to GST invoices in Settings. You confirm that you'll collect and pay GST, enter your GSTIN and verify it. From then on every invoice is a tax invoice, and your old invoices stay as they were."],
+    ['Can I edit or delete an invoice?', 'Yes. If your business is registered under GST, Simplek warns you first, because changing an invoice after filing can cause differences in your GST returns.'],
+    ['Can I choose my own invoice numbers?', 'Yes. Set your own prefix, and Simplek numbers each invoice in order. You can also type a number yourself.'],
+    ['Does Simplek file my GST returns?', 'No. Simplek prepares your GSTR-1 report and files for your accountant or tax software. Filing is done on the GST portal.'],
+    ['Does it do e-invoicing (IRN) or e-way bills?', 'Not yet.'],
+  ]],
+  ['Payments and accountant', [
+    ['Can customers pay me through the invoice?', 'Yes. The invoice has your UPI QR with the amount filled in, and your bank details. Money goes straight to you. Simplek never handles it.'],
+    ['Can my accountant see my invoices?', 'Yes. Give them their own view-only login, and remove it any time.'],
+    ['Does it work with Tally?', 'Yes. Export your sales and receipts for TallyPrime from Reports, and your accountant imports the file.'],
+    ['Does Simplek do purchases, stock or expenses?', 'No. Simplek focuses on billing: invoices, quotations, payments and dues. Your accountant takes the rest into their accounting software.'],
+  ]],
+  ['Data and account', [
+    ['Does Simplek work without internet?', "Yes, the Android app works fully offline. Make invoices, share them and record payments anywhere. Everything uploads by itself when you're back online. The web app needs internet."],
+    ['Is my data safe?', "Yes. It's stored on secure servers, only you and the people you invite can see it, and you can lock the phone app with your fingerprint."],
+    ['Can I get my data out?', 'Yes. Download all your data, with every invoice as a PDF, from Settings, any time.'],
+    ['What if I forget my password?', 'Tap "Forgot password?" on the login screen, and we\'ll email you a code to set a new one.'],
+    ['How do I get help?', "Email support.simplek@gmail.com and we'll reply within one working day."],
+  ]],
+];
+const STEPS = {
+  mobile: [
+    { img: 'm-home.webp', t: 'Your business at a glance', d: 'To collect, total sales and recent invoices, as soon as you open the app.' },
+    { img: 'm-new-invoice.webp', t: 'Create an invoice', d: 'Pick a customer, add items. GST, CGST/SGST or IGST and round-off are worked out for you.' },
+    { img: 'invoice.webp', paper: true, t: 'Check it before you send', d: 'See the invoice exactly as your customer will.' },
+    { t: 'Share on WhatsApp', d: 'Send the PDF on WhatsApp or email, or print it.', todo: true },
+    { t: 'Record the payment', d: 'Cash, UPI, bank or cheque, in full or in part. Dues update themselves.', todo: true },
+    { t: 'Reports for your accountant', d: 'Sales, dues, GSTR-1 and a TallyPrime export, for any period.', todo: true },
+  ],
+  web: [
+    { img: 'w-dashboard.webp', t: 'Dashboard', d: 'What to collect, sales, collected and recent invoices, on a big screen.' },
+    { t: 'Invoices', d: 'Search, filter by status and date, and see who still owes you.', todo: true },
+    { img: 'w-new-invoice.webp', t: 'New invoice', d: 'Customer, items and totals side by side, with the GST split shown as you type.' },
+    { img: 'invoice.webp', paper: true, t: 'Invoice', d: 'Print it, download it or share it, exactly as your customer sees it.' },
+    { t: 'Reports', d: 'Sales, customer-wise, item-wise and GSTR-1, with Excel, PDF and Tally exports.', todo: true },
+    { img: 'w-settings.webp', t: 'Settings', d: 'Your business, logo, signature, bank, UPI and invoice terms in one place.' },
+  ],
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = s => document.querySelector(s);
+
+$('#whoCards').innerHTML = WHO.map(([t, l, e, hl]) => `<div class="card${hl ? ' hl' : ''}"><h3 style="margin-top:0">${esc(t)}</h3><p>${esc(l)}</p><p class="ex">${esc(e)}</p></div>`).join('');
+$('#featCards').innerHTML = FEATS.map(([t, pts]) => `<div class="card"><h3 style="margin-top:0">${esc(t)}</h3><ul>${pts.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`).join('');
+$('#paper').insertAdjacentHTML('beforeend', PARTS.map(([x, y], i) => `<span class="mk" style="left:${x}%;top:${y}%" aria-hidden="true">${i + 1}</span>`).join(''));
+$('#parts').innerHTML = PARTS.map(([, , t, d], i) => `<li><span class="n">${i + 1}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></li>`).join('');
+const cell = v => v === 'y' ? '<span class="y">✓</span> Yes' : v === 'x' ? '<span class="x">✗</span> No' : esc(v);
+$('#cmpBody').innerHTML = CMP.map(r => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => `<td${i === 3 ? ' class="us"' : ''}>${cell(v)}</td>`).join('')}</tr>`).join('');
+$('#faqList').innerHTML = FAQ.map(([g, qs]) => `<h3 class="grp">${esc(g)}</h3>` + qs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')).join('');
+
+/* demo player */
+const DUR = 4500;
+let mode = innerWidth < 1024 ? 'mobile' : 'web', idx = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, timer = null;
+const stage = $('#stage'), frame = $('#frame'), list = $('#dsteps'), caption = $('#caption');
+function build() {
+  const S = STEPS[mode];
+  stage.className = 'stage ' + mode;
+  const screens = S.map(s => s.img ? `<img src="${s.img}" alt="${esc(s.t)}"${s.paper ? ' class="paper"' : ''} loading="lazy">` : `<div class="ph-todo">Picture coming: “${esc(s.t)}” from the real app</div>`).join('');
+  frame.innerHTML = mode === 'mobile'
+    ? `<div class="ph"><div class="scr" id="scr">${screens}</div></div>`
+    : `<div class="br"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">simplek.in/app</span></div><div class="scr" id="scr">${screens}</div></div>`;
+  list.innerHTML = S.map((s, k) => `<li class="dstep" tabindex="0" data-k="${k}"><span class="n">${k + 1}</span><div><h3>${esc(s.t)}${s.todo ? ' <span class="todo">picture coming</span>' : ''}</h3><p>${esc(s.d)}</p></div><span class="pbar"></span></li>`).join('');
+  document.querySelectorAll('.toggle button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
+}
+function go(k) {
+  const S = STEPS[mode]; idx = (k + S.length) % S.length;
+  [...$('#scr').children].forEach((el, j) => el.classList.toggle('on', j === idx));
+  [...list.children].forEach((li, j) => { li.setAttribute('aria-current', String(j === idx)); const b = li.querySelector('.pbar'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; });
+  caption.textContent = mode === 'web' ? S[idx].t + '. ' + S[idx].d : 'Plays like a short video. Tap a step to jump to it.';
+  clearTimeout(timer);
+  if (playing) timer = setTimeout(() => go(idx + 1), DUR);
+}
+function setPlaying(p) {
+  playing = p; stage.classList.toggle('paused', !p);
+  $('#playBtn').setAttribute('aria-label', p ? 'Pause' : 'Play');
+  $('#playBtn').innerHTML = p ? '<svg viewBox="0 0 24 24"><path d="M8 5v14 M16 5v14"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>';
+  go(idx);
+}
+list.addEventListener('click', e => { const li = e.target.closest('.dstep'); if (li) go(+li.dataset.k); });
+list.addEventListener('keydown', e => { const li = e.target.closest('.dstep'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(+li.dataset.k); } });
+document.querySelectorAll('.toggle button').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; build(); go(0); }));
+document.querySelectorAll('.controls button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.act === 'prev') go(idx - 1); else if (b.dataset.act === 'next') go(idx + 1); else setPlaying(!playing);
+}));
+stage.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });
+build(); setPlaying(playing);
+
+/* header colour on scroll */
+const header = $('header');
+const onScroll = () => header.classList.toggle('scrolled', scrollY > 40);
+addEventListener('scroll', onScroll, { passive: true }); onScroll();
+}
+
+</script>
+</body>
+</html>

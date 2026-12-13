@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+
 /// Simplek's look (UI_REDESIGN_2026-11-25.md): light and colourful, three
 /// brand colours shared with the website: navy, orange and sky.
 abstract final class SimplekColors {
@@ -58,14 +60,15 @@ TextStyle fraunces(double size, Color color) => TextStyle(
   height: 1.15,
 );
 
-/// Shrinks a button to 98% while it is pressed (BUILD-STANDARDS 4).
+/// Shrinks a button to 96% while it is pressed and springs it back on
+/// release (motion.dart rule 3; the owner chose 96% over BUILD-STANDARDS 4's
+/// 98% on 11 Dec 2026).
 Widget _pressScale(
   BuildContext context,
   Set<WidgetState> states,
   Widget? child,
-) => AnimatedScale(
-  scale: states.contains(WidgetState.pressed) ? 0.98 : 1,
-  duration: const Duration(milliseconds: 80),
+) => PressScale(
+  pressed: states.contains(WidgetState.pressed),
   child: child,
 );
 
@@ -403,6 +406,9 @@ ThemeData simplekTheme(Brightness brightness) {
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
+      // Opens just under its button, so it grows out of it (motion.dart
+      // rule 5).
+      position: PopupMenuPosition.under,
       color: surface,
       surfaceTintColor: Colors.transparent,
       elevation: 4,

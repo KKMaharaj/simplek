@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;src:url(/home/claude/site/fonts/inter-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Inter;src:url(/home/claude/site/fonts/inter-latin-500-normal.woff2);font-weight:500}
+@font-face{font-family:Inter;src:url(/home/claude/site/fonts/inter-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:Fraunces;src:url(/home/claude/site/fonts/fraunces-latin-600-normal.woff2);font-weight:600}
+:root{--navy:#0B1A33;--navy2:#12306B;--orange:#F26B1D;--otext:#C2410C;--sky:#7CCBFF;--skyt:#E8F5FF;--skyl:#BFE6FF;--mist:#F6F8FC;--line:#E3E8F0;--slate:#4B5872}
+*{box-sizing:border-box;margin:0}
+body{background:#DDE4EE;font-family:Inter,sans-serif;color:var(--navy);padding:28px}
+h1{font:600 22px Inter;margin-bottom:4px}.sub{color:#4B5872;font-size:14px;margin-bottom:22px}
+.row{display:flex;gap:26px}
+.cap{font-size:13px;font-weight:600;color:var(--slate);margin:0 0 8px 6px}
+.ph{width:360px;height:780px;border-radius:44px;background:var(--navy);padding:10px;box-shadow:0 30px 60px -24px rgba(11,26,51,.45)}
+.sc{width:100%;height:100%;border-radius:35px;overflow:hidden;background:#fff;display:flex;flex-direction:column;position:relative}
+.top{display:flex;justify-content:space-between;align-items:center;padding:22px 22px 8px}
+.brand{display:flex;align-items:center;gap:8px;font:600 18px Fraunces}.brand i{width:26px;height:26px;border-radius:7px;background:var(--navy) url(/home/claude/newsite/icon.webp) center/cover}
+.skip{font-size:15px;font-weight:600;color:var(--slate)}
+.pic{position:relative;height:390px;margin:6px 16px 0;border-radius:26px;overflow:hidden}
+.pic.a{background:linear-gradient(160deg,#FFF1E8,#FFE2CF)}.pic.b{background:linear-gradient(160deg,#E8F5FF,#CDEBFF)}
+.pic.c{background:linear-gradient(160deg,#0B1A33,#12306B)}.pic.d{background:linear-gradient(160deg,#EEF6EA,#D9EFD0)}
+.txt{padding:22px 26px 0}
+h2{font:600 27px/1.12 Fraunces;letter-spacing:-.01em}
+.txt p{color:var(--slate);font-size:15.5px;line-height:1.5;margin-top:10px}
+.foot{margin-top:auto;padding:0 22px 26px}
+.dots{display:flex;gap:7px;justify-content:center;margin-bottom:16px}.dots span{width:7px;height:7px;border-radius:9px;background:#CBD5E1}.dots span.on{width:22px;background:var(--orange)}
+.btn{height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px}
+.btn.or{background:var(--orange);color:var(--navy)}.btn.ol{border:1.5px solid var(--navy);color:var(--navy);margin-top:10px}
+.small{text-align:center;font-size:12.5px;color:var(--slate);margin-top:10px}
+.chip{position:absolute;background:#fff;border-radius:12px;padding:9px 12px;font-size:12.5px;font-weight:600;box-shadow:0 10px 22px -10px rgba(11,26,51,.35);display:flex;gap:8px;align-items:center;white-space:nowrap}
+.chip b{font-weight:700}.dot{width:8px;height:8px;border-radius:50%}
+/* slide 1 */
+.paper{position:absolute;left:34px;top:30px;width:270px;transform:rotate(-3deg);border-radius:6px;box-shadow:0 18px 34px -14px rgba(11,26,51,.45);background:#fff;overflow:hidden}
+.paper img{width:100%;display:block}
+/* slide 2 */
+.pay{position:absolute;left:22px;top:196px;width:250px;transform:rotate(-2deg);border-radius:8px;overflow:hidden;box-shadow:0 18px 34px -14px rgba(11,26,51,.4);background:#fff}.pay img{width:100%;display:block}
+.bub{position:absolute;right:18px;top:20px;width:236px;background:#fff;border-radius:16px 16px 4px 16px;padding:12px;box-shadow:0 14px 28px -14px rgba(11,26,51,.4);font-size:12.5px}
+.bub .f{display:flex;gap:10px;align-items:center;background:var(--mist);border-radius:10px;padding:9px}
+.bub .pdf{width:30px;height:36px;border-radius:5px;background:#E2463B;color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center}
+.bub .m{margin-top:8px;color:#334155;line-height:1.4}.bub .t{text-align:right;font-size:10.5px;color:#94A3B8;margin-top:4px}
+/* slide 3 */
+.homecard{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:252px;border-radius:22px;overflow:hidden;border:6px solid #1D3157;background:#F6F8FC}
+.homecard img{width:100%;display:block}
+.pills{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:8px}.pills span{background:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;display:flex;gap:7px;align-items:center}.pills i{width:8px;height:8px;border-radius:50%}
+.homecard{top:18px!important;width:240px!important}
+/* slide 4 */
+.tiles{position:absolute;inset:14px 14px;display:grid;gap:8px;align-content:start}
+.tile{background:#fff;border-radius:14px;padding:9px 12px;display:flex;gap:14px;align-items:center;box-shadow:0 10px 22px -14px rgba(11,26,51,.35)}
+.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.tile b{display:block;font-size:14px;line-height:1.3}.tile span{font-size:12px;color:var(--slate);line-height:1.3;display:block}
+.tile span.ic{display:grid;place-items:center}.tile span.ok{display:grid}.ok{margin-left:auto;width:24px;height:24px;border-radius:50%;background:#16A34A;color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+</style></head>
+<body>
+<h1>Welcome tour: first time the app is opened</h1>
+<p class="sub">Four screens, swiped left to right. Pictures come from the real app (Malnad Kitchen). Skip is always available.</p>
+<div class="row">
+
+<div><p class="cap">1 of 4</p><div class="ph"><div class="sc">
+  <div class="top"><span class="brand"><i></i>Simplek</span><span class="skip">Skip</span></div>
+  <div class="pic a">
+    <div class="paper"><img src="inv-top.jpg"></div>
+    <div class="chip" style="left:16px;bottom:22px"><span class="dot" style="background:var(--orange)"></span>CGST + SGST worked out</div>
+    <div class="chip" style="right:14px;top:16px">GST or plain invoice</div>
+  </div>
+  <div class="txt"><h2>Make an invoice in a minute</h2><p>GST tax invoices or plain invoices. Prices, taxes and round-off are worked out for you.</p></div>
+  <div class="foot"><div class="dots"><span class="on"></span><span></span><span></span><span></span></div><div class="btn or">Next</div></div>
+</div></div></div>
+
+<div><p class="cap">2 of 4</p><div class="ph"><div class="sc">
+  <div class="top"><span class="brand"><i></i>Simplek</span><span class="skip">Skip</span></div>
+  <div class="pic b">
+    <div class="pay"><img src="inv-pay.jpg"></div>
+    <div class="bub"><div class="f"><span class="pdf">PDF</span><div><b>Hotel_INV-2026-27-24.pdf</b><br><span style="color:#64748B">1 page</span></div></div>
+      <div class="m">Amount due: <b>₹5,600.00</b><br>Please pay using the UPI QR on the invoice.</div><div class="t">10:42 ✓✓</div></div>
+    <div class="chip" style="left:18px;bottom:20px"><span class="dot" style="background:#16A34A"></span>UPI QR with the amount filled in</div>
+  </div>
+  <div class="txt"><h2>Share on WhatsApp, get paid by UPI</h2><p>Send the PDF in one tap. Your customer scans the QR and pays the exact amount.</p></div>
+  <div class="foot"><div class="dots"><span></span><span class="on"></span><span></span><span></span></div><div class="btn or">Next</div></div>
+</div></div></div>
+
+<div><p class="cap">3 of 4</p><div class="ph"><div class="sc">
+  <div class="top"><span class="brand"><i></i>Simplek</span><span class="skip">Skip</span></div>
+  <div class="pic c">
+    <div class="homecard"><img src="home-top.jpg"></div>
+    <div class="pills"><span><i style="background:#16A34A"></i>Paid</span><span><i style="background:var(--orange)"></i>Partial</span><span><i style="background:#DC2626"></i>Overdue</span></div>
+  </div>
+  <div class="txt"><h2>Know who owes you</h2><p>See what's still to collect on the home screen. Record cash, UPI or bank payments in seconds.</p></div>
+  <div class="foot"><div class="dots"><span></span><span></span><span class="on"></span><span></span></div><div class="btn or">Next</div></div>
+</div></div></div>
+
+<div><p class="cap">4 of 4</p><div class="ph"><div class="sc">
+  <div class="top"><span class="brand"><i></i>Simplek</span><span class="skip" style="visibility:hidden">Skip</span></div>
+  <div class="pic d" style="height:318px">
+    <div class="tiles">
+      <div class="tile"><span class="ic" style="background:#E8F5FF;color:#1D6FA3">GST</span><div><b>GSTR-1 report</b><span>B2B and B2C, checked before you file</span></div><span class="ok"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span></div>
+      <div class="tile"><span class="ic" style="background:#FFF1E8;color:#C2410C">TALLY</span><div><b>TallyPrime export</b><span>Sales and receipts, ready to import</span></div><span class="ok"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span></div>
+      <div class="tile"><span class="ic" style="background:#EEF6EA;color:#15803D">XLS</span><div><b>Excel and PDF reports</b><span>Any period, customer or item</span></div><span class="ok"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span></div>
+      <div class="tile"><span class="ic" style="background:#F1F0FF;color:#4C1D95">CA</span><div><b>A login for your accountant</b><span>View-only, remove any time</span></div><span class="ok"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span></div>
+    </div>
+  </div>
+  <div class="txt"><h2>Ready for your accountant</h2><p>Everything your accountant needs, without sharing your password.</p></div>
+  <div class="foot"><div class="dots"><span></span><span></span><span></span><span class="on"></span></div><div class="btn or">Start free</div><div class="btn ol">I already have an account</div><p class="small">First 50 invoices free · No card needed</p></div>
+</div></div></div>
+
+</div>
+<p class="sub" style="margin-top:18px">Optional: a small "Watch a 1-minute tour" link under the Next button on screen 1 (plays the website demo video).</p>
+</body></html>
