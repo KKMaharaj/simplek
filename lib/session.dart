@@ -66,18 +66,32 @@ Future<bool> signOutEverywhereOnThisDevice(
   } catch (_) {
     // Unknown; the log-out still goes ahead if the user confirms.
   }
-  if (confirm || waiting > 0) {
+  // C14 d: an unfinished invoice on this device counts too. It stays here
+  // for the next login to this account.
+  Map<String, dynamic>? unfinished;
+  try {
+    unfinished = await UnfinishedInvoice.load();
+  } catch (_) {}
+  if (confirm || waiting > 0 || unfinished != null) {
     if (!context.mounted) return false;
     final go = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Log out of Simplek?'),
         content: Text(
-          waiting > 0
-              ? "$waiting item${waiting == 1 ? '' : 's'} haven't reached the "
-                    "server yet. Log out anyway? They'll upload next time you "
-                    'log in to this account.'
-              : 'You will need your password to log in again.',
+          [
+            if (waiting > 0)
+              "$waiting item${waiting == 1 ? '' : 's'} haven't reached the "
+                  "server yet. They'll upload next time you log in to this "
+                  'account.',
+            if (unfinished != null)
+              '${UnfinishedInvoice.sentence(unfinished)} It stays on this '
+                  'device for the next time you log in to this account.',
+            if (waiting > 0 || unfinished != null)
+              'Log out anyway?'
+            else
+              'You will need your password to log in again.',
+          ].join(' '),
         ),
         actions: [
           OutlinedButton(
@@ -86,7 +100,9 @@ Future<bool> signOutEverywhereOnThisDevice(
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(waiting > 0 ? 'Log out anyway' : 'Log out'),
+            child: Text(
+              waiting > 0 || unfinished != null ? 'Log out anyway' : 'Log out',
+            ),
           ),
         ],
       ),

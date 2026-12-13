@@ -9569,7 +9569,131 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     );
     if (widget.sourceInvoice != null) _loadSourceInvoice();
     if (_numberFromServer) _suggestNumber();
-    if (widget.sourceInvoice == null) _markClean();
+    if (widget.sourceInvoice == null) {
+      _markClean();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _offerUnfinished());
+    }
+    // C14 c: a new invoice is kept on the device every few seconds.
+    if (!_isEditing) {
+      _autosave = Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => _keepOnDevice(),
+      );
+    }
+  }
+
+  Timer? _autosave;
+
+  void _keepOnDevice() {
+    if (_isDirty()) unawaited(UnfinishedInvoice.save(_formJson()));
+  }
+
+  /// Stops keeping this invoice on the device and forgets the copy: it was
+  /// saved, or the user chose Discard.
+  Future<void> _forgetUnfinished() async {
+    _autosave?.cancel();
+    _autosave = null;
+    await UnfinishedInvoice.clear();
+  }
+
+  Map<String, dynamic> _formJson() => {
+    'number': _keptSuggestion ? '' : _numberController.text.trim(),
+    'customer': _customerController.text,
+    'customerSubtitle': _customerSubtitle,
+    'customerAddress': _customerAddress,
+    'gstin': _customerGstinController.text,
+    'placeOfSupply': _placeOfSupplyController.text,
+    'phone': _customerPhoneController.text,
+    'email': _customerEmailController.text,
+    'invoiceDate': _invoiceDate.toIso8601String(),
+    'dueDate': _dueDate?.toIso8601String(),
+    'items': [
+      for (final item in _items)
+        {
+          'productId': item.productId,
+          'uqc': item.uqcCode,
+          'hsn': item.hsn,
+          'type': item.productType,
+          'name': item.productController.text,
+          'quantity': item.quantityController.text,
+          'rate': item.rateController.text,
+          'gst': item.gstRateController.text,
+        },
+    ],
+    'description': _descriptionController.text,
+    'terms': _termsController.text,
+    'savedAt': DateTime.now().toIso8601String(),
+  };
+
+  /// "You have an unfinished invoice for {customer} ({n} items)."
+  Future<void> _offerUnfinished() async {
+    final form = await UnfinishedInvoice.load();
+    if (form == null || !mounted) return;
+    final carryOn = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Unfinished invoice'),
+        content: Text(UnfinishedInvoice.sentence(form)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Discard'),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (carryOn == true) {
+      _restore(form);
+    } else {
+      await UnfinishedInvoice.clear();
+    }
+  }
+
+  void _restore(Map<String, dynamic> form) {
+    String text(String key) => form[key]?.toString() ?? '';
+    setState(() {
+      if (text('number').isNotEmpty) _numberController.text = text('number');
+      _customerController.text = text('customer');
+      _customerSubtitle = text('customerSubtitle');
+      _customerAddress = text('customerAddress');
+      _customerGstinController.text = text('gstin');
+      if (text('placeOfSupply').isNotEmpty) {
+        _placeOfSupplyController.text = text('placeOfSupply');
+      }
+      _customerPhoneController.text = text('phone');
+      _customerEmailController.text = text('email');
+      _invoiceDate = DateTime.tryParse(text('invoiceDate')) ?? _invoiceDate;
+      _dueDate = DateTime.tryParse(text('dueDate')) ?? _dueDate;
+      final rows = (form['items'] as List? ?? const []).cast<Map>();
+      if (rows.isNotEmpty) {
+        for (final item in _items) {
+          item.dispose();
+        }
+        _items
+          ..clear()
+          ..addAll([
+            for (final row in rows)
+              _newItem()
+                ..productId = row['productId']?.toString()
+                ..uqcCode = row['uqc']?.toString()
+                ..hsn = row['hsn']?.toString() ?? ''
+                ..productType = row['type']?.toString()
+                ..productController.text = row['name']?.toString() ?? ''
+                ..quantityController.text = row['quantity']?.toString() ?? '1'
+                ..rateController.text = row['rate']?.toString() ?? ''
+                ..gstRateController.text = row['gst']?.toString() ?? '0',
+          ]);
+      }
+      _descriptionController.text = text('description');
+      if (form.containsKey('terms')) _termsController.text = text('terms');
+    });
   }
 
   /// C14 a: the form as it was when it opened, to tell whether anything
@@ -9801,6 +9925,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
 
   @override
   void dispose() {
+    _autosave?.cancel();
     _numberController.dispose();
     _customerController.dispose();
     _customerPhoneController.dispose();
@@ -9949,6 +10074,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       );
       saved = true;
       savedNumber = invoiceNumber;
+      if (!_isEditing) unawaited(_forgetUnfinished());
     } catch (e) {
       if (_isOfflineError(e)) {
         if (mounted) {
@@ -10085,6 +10211,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     onSaveDraft: !_isEditing || _isDraft
         ? () => _saveDraft(openPreview: false, asDraft: true)
         : null,
+    onDiscard: _isEditing ? null : _forgetUnfinished,
     child: _page(context),
   );
 

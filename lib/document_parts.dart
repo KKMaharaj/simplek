@@ -708,9 +708,13 @@ class UnsavedChangesGuard extends StatelessWidget {
     required this.isDirty,
     required this.child,
     this.onSaveDraft,
+    this.onDiscard,
   });
   final bool Function() isDirty;
   final Future<void> Function()? onSaveDraft;
+
+  /// Runs when the user chooses Discard (forgets the copy on the device).
+  final Future<void> Function()? onDiscard;
   final Widget child;
 
   @override
@@ -729,6 +733,7 @@ class UnsavedChangesGuard extends StatelessWidget {
       );
       switch (choice) {
         case LeaveChoice.discard:
+          await onDiscard?.call();
           navigator.pop(result);
         case LeaveChoice.saveDraft:
           await onSaveDraft?.call();
@@ -738,4 +743,55 @@ class UnsavedChangesGuard extends StatelessWidget {
     },
     child: child,
   );
+}
+
+/// C14 c: the new invoice being made, kept on this device every few
+/// seconds so a crash or a closed app doesn't lose it. One per account.
+abstract final class UnfinishedInvoice {
+  static String _key() {
+    String? user;
+    try {
+      user = Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {
+      user = null; // tests, or before start-up
+    }
+    return 'unfinished_invoice_${user ?? 'signed-out'}';
+  }
+
+  static Future<Map<String, dynamic>?> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final text = prefs.getString(_key());
+    if (text == null) return null;
+    try {
+      return Map<String, dynamic>.from(jsonDecode(text) as Map);
+    } catch (_) {
+      await prefs.remove(_key());
+      return null;
+    }
+  }
+
+  static Future<void> save(Map<String, dynamic> form) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key(), jsonEncode(form));
+  }
+
+  static Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key());
+  }
+
+  /// "You have an unfinished invoice for Kiran Stores (3 items)." for the
+  /// offer and the log-out warning.
+  static String sentence(Map<String, dynamic> form) {
+    final customer = form['customer']?.toString().trim() ?? '';
+    final items = (form['items'] as List? ?? const [])
+        .where((item) => '${(item as Map)['name'] ?? ''}'.trim().isNotEmpty)
+        .length;
+    return [
+      'You have an unfinished invoice',
+      if (customer.isNotEmpty) ' for $customer',
+      if (items > 0) ' ($items item${items == 1 ? '' : 's'})',
+      '.',
+    ].join();
+  }
 }

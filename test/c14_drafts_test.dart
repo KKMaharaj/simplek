@@ -51,6 +51,7 @@ void main() {
   });
 
   group('leave without saving', leaveTests);
+  group('unfinished invoice on the device', unfinishedTests);
 
   group('Save as draft button', () {
     for (final width in [320.0, 360.0, 390.0, 1280.0]) {
@@ -198,5 +199,87 @@ void leaveTests() {
     await tester.pumpAndSettle();
     expect(find.text('Leave without saving?'), findsOneWidget);
     expect(find.text('Save as draft'), findsNothing);
+  });
+}
+
+void unfinishedTests() {
+  test('how an unfinished invoice is described', () {
+    expect(
+      UnfinishedInvoice.sentence({
+        'customer': 'Kiran Stores',
+        'items': [
+          {'name': 'Husli'},
+          {'name': 'Lunch'},
+          {'name': ''},
+        ],
+      }),
+      'You have an unfinished invoice for Kiran Stores (2 items).',
+    );
+    expect(
+      UnfinishedInvoice.sentence({
+        'items': [
+          {'name': 'Husli'},
+        ],
+      }),
+      'You have an unfinished invoice (1 item).',
+    );
+    expect(UnfinishedInvoice.sentence({}), 'You have an unfinished invoice.');
+  });
+
+  testWidgets('kept every few seconds, offered back, Continue restores', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: simplekTheme(Brightness.light),
+        home: const InvoiceBuilderPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'MY-12');
+    await tester.pump(const Duration(seconds: 6));
+    final saved = await UnfinishedInvoice.load();
+    expect(saved?['number'], 'MY-12');
+
+    // The app closed; a new invoice is opened later.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: simplekTheme(Brightness.light),
+        home: const InvoiceBuilderPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Unfinished invoice'), findsOneWidget);
+    expect(find.text('You have an unfinished invoice.'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'MY-12',
+    );
+  });
+
+  testWidgets('Discard forgets it', (tester) async {
+    await UnfinishedInvoice.save({
+      'customer': 'Kiran Stores',
+      'items': [
+        {'name': 'Husli'},
+      ],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: simplekTheme(Brightness.light),
+        home: const InvoiceBuilderPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('You have an unfinished invoice for Kiran Stores (1 item).'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(await UnfinishedInvoice.load(), isNull);
   });
 }
