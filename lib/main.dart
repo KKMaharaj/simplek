@@ -1498,23 +1498,23 @@ class _MorePage extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          RowGroup(
-            children: [
-              for (final entry
-                  in <(IconData, String, String, TileTone, Widget)>[
+          // Settings rule 1 (11 Dec 2026): two titled groups, not one long
+          // list. Every row opens a screen, so every row has an arrow.
+          for (final (title, rows)
+              in <(String, List<(IconData, String, String, Widget)>)>[
+                (
+                  'Your business',
+                  [
                     (
                       Icons.description_outlined,
                       'Quotations',
                       'Send prices before you bill',
-                      TileTone.sky,
                       const QuotationsPage(),
                     ),
                     (
                       Icons.account_balance_wallet_outlined,
                       'Payments',
                       'Record money you received',
-                      TileTone.orange,
                       const PaymentsPage(),
                     ),
                     (
@@ -1523,49 +1523,61 @@ class _MorePage extends StatelessWidget {
                       BusinessSettings.isGstRegistered.value
                           ? 'Sales, dues, GSTR-1, Tally'
                           : 'Sales, dues, Tally',
-                      TileTone.navy,
                       const ReportsPage(),
                     ),
                     (
                       Icons.search,
                       'Search everything',
                       'Customers, items, invoices',
-                      TileTone.sky,
                       const GlobalSearchPage(),
                     ),
+                  ],
+                ),
+                (
+                  'Account',
+                  [
+                    if (!BusinessAccess.readOnly)
+                      (
+                        Icons.settings_outlined,
+                        'Business settings',
+                        'Profile, branding, app preferences',
+                        const BusinessSettingsPage(),
+                      ),
                     (
                       Icons.supervisor_account_outlined,
                       'Accountant access',
                       'Give a view-only login',
-                      TileTone.orange,
                       const AccountantAccessPage(),
                     ),
                     (
                       Icons.cloud_done_outlined,
                       'Sync and backup',
                       'Everything is on the server',
-                      TileTone.navy,
                       const SyncCenterPage(),
                     ),
-                    if (!BusinessAccess.readOnly)
-                      (
-                        Icons.settings_outlined,
-                        'Business settings',
-                        'Profile, branding, app preferences',
-                        TileTone.sky,
-                        const BusinessSettingsPage(),
-                      ),
-                  ])
-                ListRowTile(
-                  leading: IconTile(entry.$1, tone: entry.$4, size: 40),
-                  title: entry.$2,
-                  subtitle: entry.$3,
-                  showChevron: true,
-                  onTap: () => _openPage(context, entry.$5),
+                  ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 14),
+              ]) ...[
+            const SizedBox(height: 20),
+            SectionLabel(title),
+            RowGroup(
+              children: [
+                for (final entry in rows)
+                  ListRowTile(
+                    // One tone for every menu icon; orange is kept for
+                    // buttons and warnings (pricing rule 4, 11 Dec 2026).
+                    leading: IconTile(entry.$1, tone: TileTone.sky, size: 40),
+                    title: entry.$2,
+                    subtitle: entry.$3,
+                    showChevron: true,
+                    onTap: () => _openPage(context, entry.$4),
+                  ),
+              ],
+            ),
+          ],
+          // Log out is an action, not a screen: no arrow, on its own under
+          // the lists (settings rule 3).
+          const SizedBox(height: 20),
           OutlinedButton.icon(
             onPressed: () => _confirmLogout(context),
             style: OutlinedButton.styleFrom(
@@ -6073,6 +6085,7 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                       ListRowTile(
                         leading: const IconTile(
                           Icons.lock_reset_outlined,
+                          tone: TileTone.sky,
                           size: 40,
                         ),
                         title: 'Change password',
@@ -6097,6 +6110,7 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                       ListRowTile(
                         leading: const IconTile(
                           Icons.account_balance_outlined,
+                          tone: TileTone.sky,
                           size: 40,
                         ),
                         title: 'Tally settings',
@@ -6118,6 +6132,7 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                       ListRowTile(
                         leading: const IconTile(
                           Icons.privacy_tip_outlined,
+                          tone: TileTone.sky,
                           size: 40,
                         ),
                         title: 'Your data and privacy',

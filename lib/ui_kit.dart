@@ -418,6 +418,62 @@ class RowGroup extends StatelessWidget {
   );
 }
 
+/// A risky action such as "Delete my account": on its own card, last on
+/// the screen, in red, with no arrow (settings rule 4, 11 Dec 2026). [note]
+/// is a short line under it, e.g. how long there is to change your mind.
+class DangerAction extends StatelessWidget {
+  const DangerAction({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.note,
+  });
+  final String label;
+  final VoidCallback? onTap;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colour = onTap == null
+        ? SimplekColors.danger.withValues(alpha: 0.5)
+        : SimplekColors.danger;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Pressable(
+          onTap: onTap,
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: inter(15.5, FontWeight.w600, colour),
+            ),
+          ),
+        ),
+        if (note != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            note!,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// The 44 px square outline icon button used in top bars.
 class SquareIconButton extends StatelessWidget {
   const SquareIconButton({

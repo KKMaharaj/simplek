@@ -446,14 +446,19 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
             RowGroup(
               children: [
                 ListRowTile(
-                  leading: const IconTile(Icons.download_outlined, size: 40),
+                  leading: const IconTile(
+                    Icons.download_outlined,
+                    tone: TileTone.sky,
+                    size: 40,
+                  ),
                   title: 'Download my data',
                   subtitle:
                       _progress ??
                       (last == null
                           ? 'Excel, JSON and every invoice as a PDF, in a ZIP'
                           : 'Last downloaded on this device ${screenDate(last)}'),
-                  showChevron: _progress == null,
+                  // Starts the download here; it opens no screen, so no arrow
+                  // (settings rule 3, 11 Dec 2026).
                   trailing: _progress == null
                       ? null
                       : const SizedBox.square(
@@ -552,32 +557,22 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            const SectionLabel('Delete my account'),
-            RowGroup(
-              children: [
-                ListRowTile(
-                  leading: const IconTile(
-                    Icons.delete_outline,
-                    tone: TileTone.orange,
-                    size: 40,
-                  ),
-                  title: 'Delete my account',
-                  subtitle:
-                      'Also withdraws your consent. 30 days to change your mind',
-                  showChevron: true,
-                  onTap: BusinessAccess.readOnly
-                      ? null
-                      : () => _openPage(
-                          context,
-                          DeleteAccountPage(onDownload: _download),
-                        ),
-                ),
-              ],
-            ),
             const SizedBox(height: 16),
             const PrivacyLinks(),
             Text(PrivacyInfo.noticeLabel, style: theme.textTheme.bodySmall),
+            // Risky, so last on the screen, on its own and in red (settings
+            // rule 4, 11 Dec 2026).
+            const SizedBox(height: 28),
+            DangerAction(
+              label: 'Delete my account',
+              note: 'Also withdraws your consent. 30 days to change your mind.',
+              onTap: BusinessAccess.readOnly
+                  ? null
+                  : () => _openPage(
+                      context,
+                      DeleteAccountPage(onDownload: _download),
+                    ),
+            ),
           ],
         ),
       ),
