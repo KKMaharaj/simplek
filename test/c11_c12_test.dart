@@ -8,6 +8,7 @@ import 'package:simplek/modern_ui.dart';
 import 'package:simplek/money.dart';
 
 void main() {
+  greetingTests();
   group('C11 view invoices for this item', () {
     test('the summary line', () {
       expect(
@@ -85,5 +86,32 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+}
+
+void greetingTests() {
+  test('C12 greeting boundaries', () {
+    String at(int hour, int minute) =>
+        greetingFor(DateTime(2026, 12, 13, hour, minute));
+    expect(at(4, 59), 'Welcome back');
+    expect(at(5, 0), 'Good morning');
+    expect(at(11, 59), 'Good morning');
+    expect(at(12, 0), 'Good afternoon');
+    expect(at(16, 59), 'Good afternoon');
+    expect(at(17, 0), 'Good evening');
+    expect(at(18, 59), 'Good evening');
+    expect(at(19, 0), 'Welcome back');
+    expect(at(0, 6), 'Welcome back');
+  });
+
+  testWidgets('C12 the greeting changes while the screen is open', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 12, 13, 11, 59, 30);
+    await tester.pumpWidget(MaterialApp(home: TimeGreeting(clock: () => now)));
+    expect(find.text('Good morning'), findsOneWidget);
+    now = DateTime(2026, 12, 13, 12, 0, 30);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.text('Good afternoon'), findsOneWidget);
   });
 }

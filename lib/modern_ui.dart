@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
@@ -511,15 +513,6 @@ class ModernOverview extends StatelessWidget {
   final String? collected;
   final int? partlyPaidCount;
 
-  static String _greeting() {
-    final hour = DateTime.now().hour;
-    return hour < 12
-        ? 'Good morning'
-        : hour < 17
-        ? 'Good afternoon'
-        : 'Good evening';
-  }
-
   bool get _blank => loading && recent.isEmpty;
   String _figure(String value) => _blank ? '—' : value;
 
@@ -546,7 +539,7 @@ class ModernOverview extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_greeting(), style: theme.textTheme.bodySmall),
+              TimeGreeting(style: theme.textTheme.bodySmall),
               const SizedBox(height: 2),
               Text(
                 businessName.isEmpty ? 'Your business today' : businessName,
@@ -1112,4 +1105,56 @@ class _ActionTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// C12 (13 Dec 2026): the Home greeting by the device's local time.
+/// 5:00–11:59 Good morning, 12:00–4:59 pm Good afternoon, 5:00–6:59 pm
+/// Good evening, 7:00 pm–4:59 am Welcome back (the owner's choice).
+String greetingFor(DateTime time) {
+  final hour = time.hour;
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  if (hour >= 17 && hour < 19) return 'Good evening';
+  return 'Welcome back';
+}
+
+/// The greeting, kept current: checked every minute while the screen is
+/// open and again when the app comes back to the front.
+class TimeGreeting extends StatefulWidget {
+  const TimeGreeting({super.key, this.style, this.clock = DateTime.now});
+  final TextStyle? style;
+
+  /// The time now; tests give their own.
+  final DateTime Function() clock;
+
+  @override
+  State<TimeGreeting> createState() => _TimeGreetingState();
+}
+
+class _TimeGreetingState extends State<TimeGreeting> {
+  late String _text = greetingFor(widget.clock());
+  Timer? _timer;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _update());
+    _lifecycle = AppLifecycleListener(onResume: _update);
+  }
+
+  void _update() {
+    final text = greetingFor(widget.clock());
+    if (mounted && text != _text) setState(() => _text = text);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(_text, style: widget.style);
 }
