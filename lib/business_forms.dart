@@ -679,3 +679,107 @@ Future<bool> ensureBusinessPan(BuildContext context) async {
     controller.dispose();
   }
 }
+
+// C6 (13 Dec 2026): "Set up later". -------------------------------------
+
+/// True when this account has no business profile yet (set up later) and
+/// works in its own business, not one shared with it.
+bool get businessNotSetUp =>
+    !BusinessAccess.readOnly &&
+    BusinessAccess.viewing.value == null &&
+    (BusinessSettings.profile.value['name'] ?? '').trim().isEmpty &&
+    Supabase.instance.client.auth.currentUser != null;
+
+BusinessOnboardingPage _setUpPage({
+  required bool minimal,
+  required Future<void> Function() onFinished,
+}) {
+  final meta =
+      Supabase.instance.client.auth.currentUser?.userMetadata ?? const {};
+  return BusinessOnboardingPage(
+    ownerName: meta['full_name']?.toString() ?? '',
+    businessName: meta['business_name']?.toString() ?? '',
+    mobile: meta['mobile']?.toString() ?? '',
+    minimal: minimal,
+    onFinished: onFinished,
+  );
+}
+
+/// C6: before a first invoice or quotation, only the minimum: business
+/// name, PAN, GST and address. True when the business is set up.
+Future<bool> ensureBusinessSetUp(BuildContext context) async {
+  bool notSetUp;
+  try {
+    notSetUp = businessNotSetUp;
+  } catch (_) {
+    return true; // no server (tests)
+  }
+  if (!notSetUp) return true;
+  final done = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (route) => _setUpPage(
+        minimal: true,
+        onFinished: () async {
+          await BusinessSettings.syncFromCloud();
+          if (route.mounted) Navigator.of(route).pop(true);
+        },
+      ),
+    ),
+  );
+  return done == true;
+}
+
+/// C6: "Finish setting up your business to make invoices" on Home after
+/// "Set up later".
+class SetUpLaterBanner extends StatelessWidget {
+  const SetUpLaterBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: BusinessSettings.profile,
+    builder: (context, _, _) {
+      bool show;
+      try {
+        show = businessNotSetUp;
+      } catch (_) {
+        show = false;
+      }
+      if (!show) return const SizedBox.shrink();
+      return Material(
+        color: SimplekColors.orange.withValues(alpha: 0.12),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: Row(
+              children: [
+                const Icon(Icons.storefront_outlined),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Finish setting up your business to make invoices',
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('finish-set-up'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (route) => _setUpPage(
+                        minimal: false,
+                        onFinished: () async {
+                          await BusinessSettings.syncFromCloud();
+                          if (route.mounted) Navigator.of(route).pop();
+                        },
+                      ),
+                    ),
+                  ),
+                  child: const Text('Finish set-up'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}

@@ -162,10 +162,12 @@ bool isExistingAccount({
 
 /// Login fixes L3: "Set up your business" for an owner account without a
 /// profile; never for an accountant who works in businesses shared with it.
+/// C6: not after "Set up later" (Home then shows a banner instead).
 bool needsBusinessSetup({
   required bool hasProfile,
   required int sharedBusinesses,
-}) => !hasProfile && sharedBusinesses == 0;
+  bool setUpLater = false,
+}) => !hasProfile && sharedBusinesses == 0 && !setUpLater;
 
 /// The sign-up email error in plain words (L5); the full error goes to the
 /// debug log.

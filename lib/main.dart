@@ -760,7 +760,11 @@ class _AuthGateState extends State<AuthGate> {
       needsSetup =
           pendingSignup == null &&
           hasProfile != null &&
-          needsBusinessSetup(hasProfile: hasProfile, sharedBusinesses: shared);
+          needsBusinessSetup(
+            hasProfile: hasProfile,
+            sharedBusinesses: shared,
+            setUpLater: user.userMetadata?['setup_later'] == true,
+          );
     } else {
       BusinessAccess.viewing.value = null;
       // Signed out: a sign-up waiting for its email link stays, but isn't
@@ -870,6 +874,24 @@ class _AuthGateState extends State<AuthGate> {
         businessName: meta['business_name']?.toString() ?? '',
         mobile: meta['mobile']?.toString() ?? '',
         onFinished: _refresh,
+        onSetUpLater: () async {
+          try {
+            await Supabase.instance.client.auth.updateUser(
+              UserAttributes(data: {'setup_later': true}),
+            );
+          } catch (error) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  _connectionMessage(error, fallback: 'Please try again.'),
+                ),
+              ),
+            );
+            return;
+          }
+          await _refresh();
+        },
       );
     }
     return AppLockGate(
@@ -882,6 +904,7 @@ class _AuthGateState extends State<AuthGate> {
       },
       child: const Column(
         children: [
+          SetUpLaterBanner(),
           NoticeBanner(),
           Expanded(child: _ModernHome()),
         ],
@@ -3032,6 +3055,8 @@ class BusinessOnboardingPage extends StatefulWidget {
     required this.businessName,
     required this.mobile,
     this.onFinished,
+    this.onSetUpLater,
+    this.minimal = false,
   });
 
   final String ownerName;
@@ -3040,6 +3065,14 @@ class BusinessOnboardingPage extends StatefulWidget {
 
   /// Called when set-up is done (AuthGate then opens Home).
   final Future<void> Function()? onFinished;
+
+  /// C6: "Set up later" for a normal sign-up (AuthGate only).
+  final Future<void> Function()? onSetUpLater;
+
+  /// C6: only the minimum before a first invoice or quotation: business
+  /// name, PAN, GST and address, in one step. Terms, logo, bank and UPI
+  /// keep their defaults and can be added in Settings.
+  final bool minimal;
 
   @override
   State<BusinessOnboardingPage> createState() => _BusinessOnboardingPageState();
@@ -3296,13 +3329,17 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
         return;
       }
       if (!mounted) return;
+      if (widget.minimal) {
+        await _finish();
+        return;
+      }
     }
     if (_step == 1 && !_termsKey.currentState!.validate()) return;
     setState(() => _step++);
   }
 
   Future<void> _finish() async {
-    if (!_brandingKey.currentState!.validate()) return;
+    if (_brandingKey.currentState?.validate() == false) return;
     setState(() => _saving = true);
     try {
       // L3: never overwrite a saved business profile from set-up. If the
@@ -3419,68 +3456,91 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Set up your business',
+                            widget.minimal
+                                ? 'Your business details'
+                                : 'Set up your business',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.headlineSmall,
                           ),
                           Text(
-                            'Step ${_step + 1} of 3 · takes about a minute',
+                            widget.minimal
+                                ? 'Needed before your first invoice or quotation.'
+                                : 'Step ${_step + 1} of 3 · takes about a minute',
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
-                    // L3: there is always a way out.
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => signOutEverywhereOnThisDevice(context),
-                      child: const Text('Log out'),
-                    ),
-                  ],
-                ),
-              ),
-              // Step bar: orange for done and current steps.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < 3; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: i <= _step
-                                    ? SimplekColors.orange
-                                    : theme.colorScheme.outlineVariant,
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${i + 1}. ${_stepNames[i]}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: inter(
-                                12,
-                                i == _step ? FontWeight.w700 : FontWeight.w500,
-                                i == _step
-                                    ? theme.colorScheme.onSurface
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                    if (widget.minimal)
+                      SquareIconButton(
+                        icon: Icons.close,
+                        tooltip: 'Not now',
+                        onPressed: _saving
+                            ? null
+                            : () => Navigator.of(context).maybePop(false),
+                      )
+                    else ...[
+                      if (widget.onSetUpLater != null && _step == 0)
+                        TextButton(
+                          key: const ValueKey('set-up-later'),
+                          onPressed: _saving ? null : widget.onSetUpLater,
+                          child: const Text('Set up later'),
                         ),
+                      // L3: there is always a way out.
+                      TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => signOutEverywhereOnThisDevice(context),
+                        child: const Text('Log out'),
                       ),
                     ],
                   ],
                 ),
               ),
+              // Step bar: orange for done and current steps.
+              if (!widget.minimal)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 3; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: i <= _step
+                                      ? SimplekColors.orange
+                                      : theme.colorScheme.outlineVariant,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${i + 1}. ${_stepNames[i]}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: inter(
+                                  12,
+                                  i == _step
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  i == _step
+                                      ? theme.colorScheme.onSurface
+                                      : theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
@@ -3522,7 +3582,7 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                     child: FilledButton(
                       onPressed: _step == 2
                           ? (_saving ? null : _finish)
-                          : _continue,
+                          : (_saving ? null : _continue),
                       child: _saving
                           ? const Row(
                               mainAxisSize: MainAxisSize.min,
@@ -3538,7 +3598,13 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
                                 Text('Saving…'),
                               ],
                             )
-                          : Text(_step == 2 ? 'Finish setup' : 'Continue'),
+                          : Text(
+                              widget.minimal
+                                  ? 'Save and continue'
+                                  : _step == 2
+                                  ? 'Finish setup'
+                                  : 'Continue',
+                            ),
                     ),
                   ),
                 ],
@@ -8354,7 +8420,15 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
     );
     if (widget.quotation != null) _loadExistingQuotation();
     if (!_isEditing) _suggestNumber();
-    if (widget.quotation == null) _markClean();
+    if (widget.quotation == null) {
+      _markClean();
+      // C6: a business set up later gives the minimum first.
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!await ensureBusinessSetUp(context) && mounted) {
+          Navigator.of(context).pop();
+        }
+      });
+    }
   }
 
   /// C14 a: the form as it was when it opened, to tell whether anything
@@ -9693,6 +9767,12 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     if (widget.sourceInvoice == null) {
       _markClean();
       WidgetsBinding.instance.addPostFrameCallback((_) async {
+        // C6: a business set up later gives the minimum first.
+        if (!await ensureBusinessSetUp(context)) {
+          if (mounted) Navigator.of(context).pop();
+          return;
+        }
+        if (!mounted) return;
         // C10: a business without a PAN adds it before a new invoice.
         if (!await ensureBusinessPan(context) && mounted) {
           Navigator.of(context).pop();
