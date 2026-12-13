@@ -32,21 +32,29 @@ Future<void> _loadFonts() async {
       );
     await loader.load();
   }
+  // The Material icon font next to flutter_tester. Its file name's case
+  // differs between machines (the deploy machine is Linux), so match it
+  // ignoring case, as test/layout_overflow_test.dart does.
   var dir = File(Platform.resolvedExecutable).parent;
-  while (!Directory('${dir.path}/artifacts/material_fonts').existsSync()) {
-    if (dir.parent.path == dir.path) return; // not found: test fonts
-    dir = dir.parent;
+  File? font;
+  while (font == null) {
+    final fonts = Directory('${dir.path}/artifacts/material_fonts');
+    if (fonts.existsSync()) {
+      for (final file in fonts.listSync().whereType<File>()) {
+        if (file.uri.pathSegments.last.toLowerCase() ==
+            'materialicons-regular.otf') {
+          font = file;
+        }
+      }
+      if (font == null) return;
+    } else if (dir.parent.path == dir.path) {
+      return; // not found: the test font
+    } else {
+      dir = dir.parent;
+    }
   }
   final icons = FontLoader('MaterialIcons')
-    ..addFont(
-      Future.value(
-        ByteData.sublistView(
-          File(
-            '${dir.path}/artifacts/material_fonts/materialicons-regular.otf',
-          ).readAsBytesSync(),
-        ),
-      ),
-    );
+    ..addFont(Future.value(ByteData.sublistView(font.readAsBytesSync())));
   await icons.load();
 }
 
