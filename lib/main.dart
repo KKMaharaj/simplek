@@ -3145,6 +3145,8 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
       final status = gstinStatusMessage(data['status']);
       setState(() {
         _gstinController.text = data['gstin']?.toString() ?? gstin;
+        _panController.text =
+            panFromGstin(_gstinController.text) ?? _panController.text;
         final legalName = data['legal_name']?.toString().trim() ?? '';
         final tradeName = data['trade_name']?.toString().trim() ?? '';
         if (tradeName.isNotEmpty || legalName.isNotEmpty) {
@@ -3275,8 +3277,12 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
     }
   }
 
-  void _continue() {
+  Future<void> _continue() async {
     if (_step == 0) {
+      if (_gstRegistered == true) {
+        _panController.text =
+            panFromGstin(_gstinController.text) ?? _panController.text;
+      }
       if (!_detailsKey.currentState!.validate()) return;
       if (_gstRegistered == true && !_gstVerified) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3284,6 +3290,12 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
         );
         return;
       }
+      // C10: one PAN = one account.
+      if (!await panAvailable(_panController.text)) {
+        if (mounted) await showPanTaken(context);
+        return;
+      }
+      if (!mounted) return;
     }
     if (_step == 1 && !_termsKey.currentState!.validate()) return;
     setState(() => _step++);
@@ -3353,7 +3365,9 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
       // L3: straight to Home; the password was just set.
       await _done();
     } catch (error) {
-      if (mounted) {
+      if (mounted && isPanTakenError(error)) {
+        await showPanTaken(context);
+      } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Unable to complete setup: $error')),
         );
@@ -3605,9 +3619,10 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
             helper: _gstVerified
                 ? _gstStatusText
                 : 'Verify to fill your registered business name.',
-            onChanged: (_) => setState(() {
+            onChanged: (value) => setState(() {
               _gstVerified = false;
               _gstStatusText = null;
+              _panController.text = panFromGstin(value) ?? '';
             }),
             validator: (value) => gstinError(value, required: true),
           ),
@@ -3630,18 +3645,7 @@ class _BusinessOnboardingPageState extends State<BusinessOnboardingPage> {
           ),
         ],
         const SizedBox(height: 14),
-        _labeledText(
-          _panController,
-          'PAN',
-          optional: true,
-          hint: 'e.g. ABCDE1234F',
-          inputFormatters: upperCaseCodeFormatters(10),
-          validator: (value) =>
-              value.trim().isEmpty ||
-                  RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(value.trim())
-              ? null
-              : 'Enter a valid PAN, e.g. ABCDE1234F',
-        ),
+        _panField(_panController, gst: _gstRegistered == true),
         const SizedBox(height: 14),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -5255,6 +5259,18 @@ class BusinessSettings {
     invoiceTerms.value = DocumentDefaults.resolve('', isQuotation: false);
   }
 
+  /// C10: saves just the PAN (asked before a new invoice).
+  static Future<void> savePan(String pan) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user != null) {
+      await Supabase.instance.client
+          .from('business_profiles')
+          .update({'pan': pan})
+          .eq('user_id', user.id);
+    }
+    await _saveLocalProfile({...profile.value, 'pan': pan});
+  }
+
   static Future<void> _saveLocalProfile(Map<String, String> value) async {
     profile.value = value;
     final preferences = await SharedPreferences.getInstance();
@@ -5421,7 +5437,10 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
     _accountController = TextEditingController(text: profile['bankAccount']);
     _ifscController = TextEditingController(text: profile['ifsc']);
     _upiController = TextEditingController(text: profile['upiId']);
-    _panController = TextEditingController(text: profile['pan']);
+    // C10: a GST business's PAN is the one in its GSTIN.
+    _panController = TextEditingController(
+      text: panFromGstin(profile['gstin'] ?? '') ?? profile['pan'],
+    );
     _invoicePrefixController = TextEditingController(
       text: profile['invoicePrefix'] ?? 'INV',
     );
@@ -5539,6 +5558,18 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
       return false;
     }
     final registered = _gstRegistered == true;
+    if (registered) {
+      _panController.text =
+          panFromGstin(_gstinController.text) ?? _panController.text;
+    }
+    // C10: one PAN = one account. Asked before anything is saved.
+    final pan = _panController.text.trim().toUpperCase();
+    if (pan != (BusinessSettings.profile.value['pan'] ?? '') &&
+        !await panAvailable(pan)) {
+      if (mounted) await showPanTaken(context);
+      return false;
+    }
+    if (!mounted) return false;
     await BusinessSettings.setGstRegistered(registered);
     final phone = _normaliseIndianMobile(_phoneController.text);
     _phoneController.value = TextEditingValue(
@@ -5751,7 +5782,9 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                       helper: _gstinState(_gstinController.text) == null
                           ? null
                           : 'State: ${_gstinState(_gstinController.text)}',
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (value) => setState(
+                        () => _panController.text = panFromGstin(value) ?? '',
+                      ),
                       validator: (value) => gstinError(value, required: true),
                     ),
                     const SizedBox(height: 14),
@@ -5781,20 +5814,7 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  _labeledText(
-                    _panController,
-                    'PAN',
-                    optional: true,
-                    hint: 'e.g. ABCDE1234F',
-                    inputFormatters: upperCaseCodeFormatters(10),
-                    validator: (value) =>
-                        value.trim().isEmpty ||
-                            RegExp(
-                              r'^[A-Z]{5}[0-9]{4}[A-Z]$',
-                            ).hasMatch(value.trim())
-                        ? null
-                        : 'Enter a valid PAN, e.g. ABCDE1234F',
-                  ),
+                  _panField(_panController, gst: _gstRegistered == true),
                   const SizedBox(height: 14),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -9672,7 +9692,14 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     if (_numberFromServer) _suggestNumber();
     if (widget.sourceInvoice == null) {
       _markClean();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _offerUnfinished());
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        // C10: a business without a PAN adds it before a new invoice.
+        if (!await ensureBusinessPan(context) && mounted) {
+          Navigator.of(context).pop();
+          return;
+        }
+        if (mounted) await _offerUnfinished();
+      });
     }
     // C14 c: a new invoice is kept on the device every few seconds.
     if (!_isEditing) {

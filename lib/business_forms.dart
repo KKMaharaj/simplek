@@ -511,3 +511,171 @@ void _fillAddressFromGst(_AddressDraft draft, String address) {
     draft.pincode.text = pin.group(1)!;
   }
 }
+
+// C10 (13 Dec 2026): one PAN = one Simplek account. ----------------------
+
+/// "This PAN is already used in a Simplek account. …" (also the server's).
+const panTakenMessage =
+    'This PAN is already used in a Simplek account. To get back into that '
+    'account, use Forgot password or contact us at support.simplek@gmail.com. '
+    'Or enter a different PAN.';
+
+/// A GST business's PAN: characters 3–12 of its GSTIN, or null.
+String? panFromGstin(String gstin) {
+  final value = gstin.trim().toUpperCase();
+  if (value.length < 12) return null;
+  final pan = value.substring(2, 12);
+  return RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan) ? pan : null;
+}
+
+/// PAN is compulsory: upper-case, AAAAA9999A.
+String? panError(String value) {
+  final pan = value.trim().toUpperCase();
+  if (pan.isEmpty) return 'Enter your PAN';
+  return RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$').hasMatch(pan)
+      ? null
+      : 'Enter a valid PAN, e.g. ABCDE1234F';
+}
+
+/// True when the server refused a PAN that another account uses.
+bool isPanTakenError(Object error) =>
+    error is PostgrestException &&
+    (error.hint == 'PAN_TAKEN' ||
+        error.message.startsWith('This PAN is already used'));
+
+/// Asks the server whether [pan] is free for this account. When it can't
+/// be asked (offline), says yes: the server checks again when saving.
+Future<bool> panAvailable(String pan) async {
+  try {
+    final result = await Supabase.instance.client.rpc(
+      'pan_available',
+      params: {'p_pan': pan.trim().toUpperCase()},
+    );
+    return result != false;
+  } catch (_) {
+    return true;
+  }
+}
+
+/// The "PAN already used" message, with the way back into that account.
+Future<void> showPanTaken(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (dialog) => AlertDialog(
+    title: const Text('PAN already used'),
+    content: const Text(panTakenMessage),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.pop(dialog),
+        child: const Text('OK'),
+      ),
+    ],
+  ),
+);
+
+/// The PAN field for onboarding and Business Settings: compulsory; for a
+/// GST business it is taken from the GSTIN and locked.
+Widget _panField(TextEditingController controller, {required bool gst}) =>
+    _labeledText(
+      controller,
+      'PAN',
+      key: const ValueKey('business-pan'),
+      required: true,
+      hint: 'e.g. ABCDE1234F',
+      helper: gst
+          ? 'Taken from your GSTIN.'
+          : 'One PAN can have only one Simplek account.',
+      readOnly: gst,
+      inputFormatters: upperCaseCodeFormatters(10),
+      validator: panError,
+    );
+
+/// C10: a business set up before PAN was compulsory adds it before its next
+/// new invoice. True when there is a PAN (or nothing to ask: no business
+/// yet, or view-only); false when the user chose not to add it now.
+Future<bool> ensureBusinessPan(BuildContext context) async {
+  final profile = BusinessSettings.profile.value;
+  if (BusinessAccess.readOnly ||
+      (profile['name'] ?? '').trim().isEmpty ||
+      (profile['pan'] ?? '').trim().isNotEmpty) {
+    return true;
+  }
+  final controller = TextEditingController(
+    text: panFromGstin(profile['gstin'] ?? '') ?? '',
+  );
+  final formKey = GlobalKey<FormState>();
+  final gst = panFromGstin(profile['gstin'] ?? '') != null;
+  try {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) {
+        var saving = false;
+        return StatefulBuilder(
+          builder: (dialog, setState) => AlertDialog(
+            title: const Text('Add your PAN'),
+            content: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Your PAN is now needed in your business profile. One PAN '
+                    'can have only one Simplek account.',
+                  ),
+                  const SizedBox(height: 14),
+                  _panField(controller, gst: gst),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialog, false),
+                child: const Text('Not now'),
+              ),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        final pan = controller.text.trim().toUpperCase();
+                        setState(() => saving = true);
+                        try {
+                          if (!await panAvailable(pan)) {
+                            if (dialog.mounted) await showPanTaken(dialog);
+                            return;
+                          }
+                          await BusinessSettings.savePan(pan);
+                          if (dialog.mounted) Navigator.pop(dialog, true);
+                        } catch (error) {
+                          if (!dialog.mounted) return;
+                          if (isPanTakenError(error)) {
+                            await showPanTaken(dialog);
+                          } else {
+                            ScaffoldMessenger.of(dialog).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  _connectionMessage(
+                                    error,
+                                    fallback: 'Unable to save the PAN.',
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        } finally {
+                          if (dialog.mounted) setState(() => saving = false);
+                        }
+                      },
+                child: const Text('Save PAN'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    return saved == true;
+  } finally {
+    controller.dispose();
+  }
+}

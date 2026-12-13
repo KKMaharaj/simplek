@@ -1090,6 +1090,7 @@ class _AdminBusinessesPageState extends State<AdminBusinessesPage> {
             ),
           ],
         ),
+        const _DuplicatePans(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
@@ -3815,3 +3816,70 @@ bool isPlanLimitError(Object error) =>
     '$error'.contains("You've used your") ||
     '$error'.contains("You've used all") ||
     '$error'.contains('PLAN_LIMIT');
+
+/// C10: PANs used by more than one account, for the owner to sort out.
+/// Nothing is blocked automatically; PANs are masked (ABCDE****F).
+class _DuplicatePans extends StatefulWidget {
+  const _DuplicatePans();
+
+  @override
+  State<_DuplicatePans> createState() => _DuplicatePansState();
+}
+
+class _DuplicatePansState extends State<_DuplicatePans> {
+  List<Map<String, dynamic>> _rows = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _adminRpc('admin_duplicate_pans').then((value) {
+      if (!mounted) return;
+      setState(
+        () => _rows = [
+          for (final row in value as List? ?? const [])
+            Map<String, dynamic>.from(row as Map),
+        ],
+      );
+    }, onError: (_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_rows.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: SectionCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'PANs used by more than one account (${_rows.length})',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'These were set up before one PAN = one account. Nothing is '
+              'blocked; sort them out with the owners.',
+              style: theme.textTheme.bodySmall,
+            ),
+            for (final row in _rows) ...[
+              const SizedBox(height: 10),
+              Text(
+                row['pan']?.toString() ?? '',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              for (final business in row['businesses'] as List? ?? const [])
+                Text(
+                  '${(business as Map)['business_name'] ?? '-'} · '
+                  '${business['email'] ?? '-'} · joined '
+                  '${screenDate(parseStoredDate(business['joined']))}',
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

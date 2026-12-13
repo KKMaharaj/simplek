@@ -8,8 +8,8 @@ part of 'main.dart';
 
 abstract final class PrivacyInfo {
   /// Changes when the notice or terms change; everyone accepts it once.
-  static const noticeVersion = '2026-11-26';
-  static const noticeLabel = 'Version 1.0, 26 November 2026';
+  static const noticeVersion = '2026-12-13';
+  static const noticeLabel = 'Version 1.1, 13 December 2026';
 
   // Replace before launch (NOTES.md): the owner's grievance contact.
   static const grievanceName = '[Grievance contact, to be added]';

@@ -18,7 +18,7 @@ Future<void> _load({required int minutesAgo, int? lockAfter}) async {
     'app_lock_last_used_u1': DateTime.now()
         .subtract(Duration(minutes: minutesAgo))
         .millisecondsSinceEpoch,
-    if (lockAfter != null) 'app_lock_after_minutes_u1': lockAfter,
+    'app_lock_after_minutes_u1': ?lockAfter,
   });
   await AppLock.load('u1');
 }
@@ -33,10 +33,12 @@ void main() {
     expect(AppLock.isDue(now, lastUsed: ago(4), lockAfter: 5), isFalse);
     expect(AppLock.isDue(now, lastUsed: ago(59), lockAfter: 60), isFalse);
     expect(AppLock.isDue(now, lastUsed: ago(0), lockAfter: 0), isTrue);
-    expect(
-      AppLock.lockAfterChoices.map((c) => c.$2),
-      ['Immediately', '5 minutes', '30 minutes', '1 hour'],
-    );
+    expect(AppLock.lockAfterChoices.map((c) => c.$2), [
+      'Immediately',
+      '5 minutes',
+      '30 minutes',
+      '1 hour',
+    ]);
     expect(
       appLockSummary(30),
       "Asked when Simplek hasn't been used for 30 minutes.",

@@ -139,7 +139,8 @@ void main() {
         'Nominate a person',
         'Data Protection Board of India',
         'Grievance contact',
-        'Version 1.0',
+        'Version 1.1',
+        'one-way code made from your PAN',
         '18 or older',
       ]) {
         expect(privacy, contains(phrase), reason: phrase);
