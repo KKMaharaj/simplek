@@ -210,3 +210,28 @@ Note: another tool committed the first motion piece (`afbd909`) in this folder a
 | P3 | "Coming soon on Google Play" pill (hero and footer), not a link; "Android app coming soon" | Done (checked at 1440, 900, 390 px) | Website hero and footer |
 | P4 | support.simplek@gmail.com: footer, "How do I get help?", Privacy Notice and Terms; Admin support contact | Done | Website footer and FAQ; legal pages |
 | P5 | Terms section 5: plan facts, billing rules still a placeholder | Done | `/terms` |
+
+### Part 2: sixteen changes C1–C16 (`docs/CHANGE_REQUEST_2026-12-13_ALL.md`)
+
+For version 1.5.4 (build 20261215). Before the push: `flutter analyze` clean, `flutter test` 282 pass (25 skipped: screenshot and opt-in tests), and all SQL tests pass in a rolled-back rehearsal. Each migration was applied live after a backup (`backups/20261213d`–`j`), and its own SQL test was run on the live database.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| C15 | New invoice screen tidy-up: item cards with badge and type, one Qty \| Rate \| GST row, Rate with 2 decimals, small customer pencil, dates in full, no helper lines | Done (tests at 360 px); **Needs hand test** | New invoice; New quotation |
+| C13 | The invoice and quotation number is filled in on a new document; a number taken meanwhile is explained, never changed silently | Done (SQL and widget tests); **Needs hand test** | New invoice |
+| C14 b | Draft invoices | Done; **Needs hand test** | Save as draft; Invoices → Drafts |
+| C14 a | "Leave without saving?" before losing what was typed | Done; **Needs hand test** | Back from a half-filled form |
+| C14 c, d | A new invoice is kept on the device; "Unfinished invoice" offered next time; log-out counts it | Done (tests); **Needs hand test** | Start an invoice, close the app, open it again |
+| C1 | After recording a payment: "Payment of ₹… recorded for INV/…", then back | Done; **Needs hand test** | Record payment |
+| C2 | A clear WhatsApp and email message for invoices (balance due or paid in full) | Done (tests) | Invoice → Share |
+| C3 | Quotation message; quotations valid for 6 days by default (Settings) | Done (migration `20261215000000`) | Settings → Quotations valid for; quotation share |
+| C4 | Shorter PDF names that start with the customer (`Ravi_Invoice_INV-2026-27-28.pdf`) | Done (tests) | Download or share a PDF |
+| C9 | Ten invoice colour themes on white paper; old themes moved to the nearest | Done (contrast tests; migration `20261215000001`); **Needs hand test** (look in the PDF) | Settings → Invoice colours; a PDF |
+| C11 | View invoices (and quotations) for an item, with totals, period, customer and status filters | Done (migration `20261215000002`, SQL test) | Items → ⋮ → View invoices for this item |
+| C12 | Home greeting by the time of day | Done (tests) | Home |
+| C7 | Fingerprint lock only after 30 minutes away (Immediately / 5 / 30 / 60 minutes) | Done (tests); **Needs hand test** (phone) | Settings → App lock |
+| C10 | One PAN = one account: PAN required, from the GSTIN for GST businesses, refused if used; asked before the next invoice when missing; Admin lists shared PANs; Privacy Notice 1.1 | Done (migration `20261215000003`, SQL and widget tests); **Needs hand test** | Settings → Business profile; set-up; Admin → Businesses |
+| C6 | Set up later for the business set-up; Home banner; the minimum before a first invoice or quotation | Done (migration `20261215000004`, tests); **Needs hand test** | Sign up → Set up later |
+| C5 | Accountant invite (email, WhatsApp, SMS), single-use 7-day link, status, Resend, Remove with email; My clients for accountants | Server done (migration `20261215000005`, SQL test); app done (tests). **Not live yet:** the `accountant-invite` Edge Function needs the owner's deploy, and the invite email template (NOTES.md) | More → Accountant access; My clients |
+| C8 | Super admin with email and password only: password step with a 15-minute lock after 5 wrong passwords, every try logged, login alert email; SECURITY.md | Server done (migration `20261215000006`, SQL test); app done. **Alert email not live yet:** the `admin-login-alert` function needs the owner's deploy and Admin → Integrations → Email | `/app/#/admin` |
+| C16 | Welcome tour: four screens before login the first time on a phone; More → Help → Take the tour; the four points beside the web login on wide screens | Done (tests at 360 and 390 px; screenshots); **Needs hand test** (phone, first install) | Fresh install; More → Help |
