@@ -213,7 +213,7 @@ Note: another tool committed the first motion piece (`afbd909`) in this folder a
 
 ### Part 2: sixteen changes C1–C16 (`docs/CHANGE_REQUEST_2026-12-13_ALL.md`)
 
-For version 1.5.4 (build 20261215). Before the push: `flutter analyze` clean, `flutter test` 282 pass (25 skipped: screenshot and opt-in tests), and all SQL tests pass in a rolled-back rehearsal. Each migration was applied live after a backup (`backups/20261213d`–`j`), and its own SQL test was run on the live database.
+**Live in version 1.5.4 (build 20261215), pushed 13 Dec 2026; deploy passed** (version.json checked; the web login shows the tour points). The first two deploy runs stopped at Test because the C15 test could not find the icon font on the Linux build machine; fixed in the test only, and nothing broke for users (1.5.3 stayed live until then). APK: `build/app/outputs/flutter-apk/app-release.apk` (72 MB). Before the push: `flutter analyze` clean, `flutter test` 282 pass (25 skipped: screenshot and opt-in tests), and all SQL tests pass in a rolled-back rehearsal. Each migration was applied live after a backup (`backups/20261213d`–`j`), and its own SQL test was run on the live database.
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
