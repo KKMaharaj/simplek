@@ -234,12 +234,12 @@ class _Layout {
   static const gap = 8.0;
   static const boxPadding = pw.EdgeInsets.fromLTRB(12, 7, 12, 8);
 
+  /// C9: the theme's main colour (name, borders, table header, total bar),
+  /// its accent (title and number) and its light tint (alternate rows and
+  /// the amount in words).
   PdfColor get ink => palette.pdfInk;
-  PdfColor get tint => PdfColor(
-    ink.red * 0.1 + 0.9,
-    ink.green * 0.1 + 0.9,
-    ink.blue * 0.1 + 0.9,
-  );
+  PdfColor get accent => palette.pdfAccent;
+  PdfColor get tint => palette.pdfTint;
   pw.BorderSide get line => pw.BorderSide(color: ink, width: 0.8);
 
   String get businessName {
@@ -260,11 +260,15 @@ class _Layout {
   pw.TextStyle get label =>
       pw.TextStyle(fontWeight: pw.FontWeight.bold, color: ink);
 
-  pw.Widget _box(pw.Widget child, {pw.EdgeInsets? padding}) => pw.Container(
-    padding: padding ?? boxPadding,
-    decoration: pw.BoxDecoration(border: pw.Border.fromBorderSide(line)),
-    child: child,
-  );
+  pw.Widget _box(pw.Widget child, {pw.EdgeInsets? padding, PdfColor? color}) =>
+      pw.Container(
+        padding: padding ?? boxPadding,
+        decoration: pw.BoxDecoration(
+          color: color,
+          border: pw.Border.fromBorderSide(line),
+        ),
+        child: child,
+      );
 
   /// Two halves inside one bordered box, with a divider between them. A
   /// table sizes the row to the taller half and draws the divider itself.
@@ -373,7 +377,7 @@ class _Layout {
                 padding: const pw.EdgeInsets.only(bottom: 4),
                 decoration: pw.BoxDecoration(
                   border: pw.Border(
-                    bottom: pw.BorderSide(color: ink, width: 2),
+                    bottom: pw.BorderSide(color: accent, width: 2),
                   ),
                 ),
                 child: pw.Text(
@@ -381,7 +385,7 @@ class _Layout {
                   style: pw.TextStyle(
                     fontSize: 17,
                     fontWeight: pw.FontWeight.bold,
-                    color: ink,
+                    color: accent,
                     lineSpacing: 1,
                   ),
                 ),
@@ -429,7 +433,20 @@ class _Layout {
       pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Text('$noun no.: ${data.number}'),
+          pw.RichText(
+            text: pw.TextSpan(
+              children: [
+                pw.TextSpan(text: '$noun no.: '),
+                pw.TextSpan(
+                  text: data.number,
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    color: accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
           pw.Text('$noun date: ${displayDate(data.date)}'),
           if (data.secondDate != null)
             pw.Text(
@@ -532,6 +549,7 @@ class _Layout {
         ),
         for (final (index, item) in data.items.indexed)
           pw.TableRow(
+            decoration: index.isOdd ? pw.BoxDecoration(color: tint) : null,
             children: [
               _cell('${index + 1}'),
               _cell(item.description.trim().isEmpty ? '-' : item.description),
@@ -589,14 +607,14 @@ class _Layout {
     String value, {
     String? sub,
     bool bold = false,
-    bool tinted = false,
+    bool bar = false,
   }) {
     final style = pw.TextStyle(
-      fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-      color: bold ? ink : text,
+      fontWeight: bold || bar ? pw.FontWeight.bold : pw.FontWeight.normal,
+      color: bar ? PdfColors.white : (bold ? ink : text),
     );
     return pw.TableRow(
-      decoration: tinted ? pw.BoxDecoration(color: tint) : null,
+      decoration: bar ? pw.BoxDecoration(color: ink) : null,
       verticalAlignment: pw.TableCellVerticalAlignment.middle,
       children: [
         pw.Padding(
@@ -638,8 +656,7 @@ class _Layout {
       _totalRow(
         data.isQuotation ? 'Quotation total' : 'Total payable',
         rupees(data.total),
-        bold: true,
-        tinted: true,
+        bar: true,
       ),
       if (!data.isQuotation && data.paid > 0) ...[
         _totalRow('Amount received', rupees(data.paid)),
@@ -658,6 +675,7 @@ class _Layout {
                 pw.Text(amountInWords(data.total)),
               ],
             ),
+            color: tint,
           ),
         ),
         pw.SizedBox(width: 18),

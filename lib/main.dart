@@ -12628,8 +12628,10 @@ class _HsnSacSelection extends StatelessWidget {
   }
 }
 
-/// One invoice colour scheme as a square: paper colour with an ink swatch,
-/// an orange border and tick when chosen (Settings.png).
+/// One invoice colour theme as a small white invoice (C9): the name bar in
+/// the main colour, the title in the accent, a tinted row and the total
+/// bar, with the theme's name under it; an orange border and tick when
+/// chosen.
 class _ColourSwatch extends StatelessWidget {
   const _ColourSwatch({
     required this.palette,
@@ -12654,9 +12656,8 @@ class _ColourSwatch extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             color: palette.paperColor,
             child: Container(
-              width: 54,
-              height: 54,
-              alignment: Alignment.center,
+              width: 104,
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
@@ -12666,13 +12667,69 @@ class _ColourSwatch extends StatelessWidget {
                   width: selected ? 2.5 : 1,
                 ),
               ),
-              child: Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  color: palette.inkColor,
-                  borderRadius: BorderRadius.circular(7),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: palette.mainColor, width: 1.2),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 26,
+                              height: 4,
+                              color: palette.mainColor,
+                            ),
+                            const Spacer(),
+                            Container(
+                              width: 20,
+                              height: 4,
+                              color: palette.accentColor,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Container(height: 5, color: palette.mainColor),
+                        Container(height: 4, color: Colors.white),
+                        Container(height: 4, color: palette.tintColor),
+                        Container(height: 4, color: Colors.white),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                height: 6,
+                                color: palette.tintColor,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Container(
+                                height: 6,
+                                color: palette.mainColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    palette.label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.2,
+                      color: Color(0xFF1F2430),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
