@@ -16,6 +16,7 @@ import 'signature_pad.dart';
 import 'image_editor.dart';
 
 import 'app_version.dart';
+import 'motion.dart';
 import 'date_presets.dart';
 import 'paging.dart';
 import 'url_state.dart';
@@ -525,8 +526,14 @@ class _AppLaunchSplashState extends State<AppLaunchSplash> {
         PageRouteBuilder<void>(
           pageBuilder: (_, animation, secondaryAnimation) => const AuthGate(),
           transitionsBuilder: (_, animation, secondaryAnimation, child) =>
-              FadeTransition(opacity: animation, child: child),
-          transitionDuration: const Duration(milliseconds: 350),
+              FadeTransition(
+                opacity: CurvedAnimation(
+                  parent: animation,
+                  curve: Motion.easeOut,
+                ),
+                child: child,
+              ),
+          transitionDuration: Motion.slow,
         ),
       );
     });
@@ -4554,6 +4561,7 @@ class _CustomersPageState extends State<CustomersPage>
               ],
             ),
         ],
+              popUpAnimationStyle: Motion.menu,
       ),
     );
   }
@@ -7337,6 +7345,7 @@ class _ReportsPageState extends State<ReportsPage> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: theme.colorScheme.outlineVariant,
+                  popUpAnimationStyle: Motion.menu,
                       ),
                     ),
                     child: _exporting
@@ -8004,6 +8013,7 @@ class _QuotationsPageState extends State<QuotationsPage>
             ),
             PopupMenuDivider(),
             PopupMenuItem(value: 'sent', child: Text('Mark as sent')),
+        popUpAnimationStyle: Motion.menu,
             PopupMenuItem(value: 'accepted', child: Text('Mark as accepted')),
             PopupMenuItem(value: 'rejected', child: Text('Mark as rejected')),
             PopupMenuItem(value: 'expired', child: Text('Mark as expired')),
@@ -9180,6 +9190,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
   }
 
   @override
+        popUpAnimationStyle: Motion.menu,
   Widget build(BuildContext context) {
     final filtered =
         hasSearch || _filter != 'All' || _period.preset != DatePreset.all;
@@ -11174,6 +11185,7 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
                             child: Text('Duplicate invoice'),
                           ),
                         if (view.onRecordPayment != null)
+                      popUpAnimationStyle: Motion.menu,
                           const PopupMenuItem(
                             value: 'payment',
                             child: Text('Record payment'),
@@ -11570,6 +11582,7 @@ class _AddProductPageState extends State<AddProductPage> {
   final _gstRateController = TextEditingController();
   final _hsnSearchController = TextEditingController();
   String _itemType = 'product';
+              popUpAnimationStyle: Motion.menu,
   String? _uqcCode;
   Map<String, dynamic>? _selectedHsnSac;
   List<Map<String, dynamic>> _hsnSacResults = [];

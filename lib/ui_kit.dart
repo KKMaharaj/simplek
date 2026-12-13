@@ -4,20 +4,23 @@
 /// styling each widget by hand.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
+import 'motion.dart';
 
 bool get _isPhone =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS);
 
-/// Every tappable card, row or tile: shrinks to 98% for about 80 ms, flashes
-/// sky tint, shows a 2 px orange outline under keyboard focus, and gives a
-/// light haptic tick on a phone.
+/// Every tappable card, row or tile: shrinks while pressed and springs back
+/// (motion.dart rule 3), flashes sky tint, shows a 2 px orange outline under
+/// keyboard focus, and gives a light haptic tick on a phone.
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
@@ -26,11 +29,16 @@ class Pressable extends StatefulWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
     this.color,
     this.semanticLabel,
+    this.pressedScale = Motion.pressScale,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final BorderRadius borderRadius;
+
+  /// How small it gets while pressed. Full-width list rows use
+  /// [Motion.rowPressScale].
+  final double pressedScale;
 
   /// Background; transparent when null.
   final Color? color;
@@ -55,9 +63,9 @@ class _PressableState extends State<Pressable> {
     return Semantics(
       button: enabled,
       label: widget.semanticLabel,
-      child: AnimatedScale(
-        scale: _pressed ? 0.98 : 1,
-        duration: const Duration(milliseconds: 80),
+      child: PressScale(
+        pressed: _pressed,
+        scale: widget.pressedScale,
         child: Material(
           color: widget.color ?? Colors.transparent,
           borderRadius: widget.borderRadius,
@@ -322,6 +330,7 @@ class ListRowTile extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       borderRadius: BorderRadius.zero,
+      pressedScale: Motion.rowPressScale,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
@@ -384,7 +393,8 @@ class ListRowTile extends StatelessWidget {
   }
 }
 
-/// Rows inside one bordered card, with thin dividers between them.
+/// Rows inside one bordered card, with thin dividers between them. Rows come
+/// in 40 ms apart the first time the list shows (motion.dart rule 2).
 class RowGroup extends StatelessWidget {
   const RowGroup({super.key, required this.children});
   final List<Widget> children;
@@ -396,7 +406,12 @@ class RowGroup extends StatelessWidget {
       children: [
         for (final (index, child) in children.indexed) ...[
           if (index > 0) const Divider(height: 1),
-          child,
+          StaggerIn(
+            // Keeps keyed rows matched to their own animation state.
+            key: child.key == null ? null : ValueKey(child.key),
+            index: index,
+            child: child,
+          ),
         ],
       ],
     ),
