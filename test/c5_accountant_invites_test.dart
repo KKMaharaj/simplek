@@ -97,7 +97,10 @@ void main() {
   testWidgets('no clients yet: says how they appear', (tester) async {
     await tester.pumpWidget(_app(MyClientsPage(loader: () async => [])));
     await tester.pumpAndSettle();
-    expect(find.textContaining('No business has added you yet'), findsOneWidget);
+    expect(
+      find.textContaining('No business has added you yet'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an invited accountant is asked to set a password', (

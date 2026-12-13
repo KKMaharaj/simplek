@@ -305,4 +305,22 @@ void main() {
       );
     });
   }
+
+  // C16: the welcome tour, each screen at phone size.
+  for (var screen = 0; screen < 4; screen++) {
+    testWidgets('welcome tour ${screen + 1}', skip: !_enabled, (tester) async {
+      await _shot(
+        tester,
+        'welcome-tour-${screen + 1}',
+        WelcomeTourPage(onFinished: (_) {}),
+        size: const Size(390, 844),
+        before: (tester) async {
+          for (var i = 0; i < screen; i++) {
+            await tester.tap(find.byKey(const ValueKey('tour-next')));
+            await tester.pumpAndSettle();
+          }
+        },
+      );
+    });
+  }
 }

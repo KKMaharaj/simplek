@@ -436,3 +436,9 @@ tab icons, the 11–12 Dec motion and button work). Added:
   business" is in My clients.
 - **Known small mismatch, not changed:** the server allows a default due day
   of 1–31 while the app offers 0–365 days; left as it was (follow-up).
+- **C16 tour pictures** are drawn in the app (Malnad Kitchen sample, a made-up
+  UPI ID, no bank details) instead of bundled screenshots: they stay sharp on
+  every phone and add nothing to the app's size. `test/screenshots_test.dart`
+  renders the four screens (`welcome-tour-1..4.png`). The optional "Watch a
+  1-minute tour" link is left out until the website demo video exists.
+  Someone already logged in on a phone never sees the tour after the update.

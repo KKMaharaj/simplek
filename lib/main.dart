@@ -41,6 +41,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 part 'accountant_invites.dart';
+part 'welcome_tour.dart';
 part 'business_forms.dart';
 part 'record_picker.dart';
 part 'customer_form.dart';
@@ -645,6 +646,10 @@ class _AuthGateState extends State<AuthGate> {
   bool _suspended = false;
   bool _mustChangePassword = false;
 
+  /// C16: the welcome tour, before login the first time on a phone.
+  bool _tourSeen = true;
+  bool _openSignup = false;
+
   @override
   void initState() {
     super.initState();
@@ -712,6 +717,7 @@ class _AuthGateState extends State<AuthGate> {
     var suspended = false;
     var mustChangePassword = false;
     DateTime? deletionCancelled;
+    var tourSeen = await WelcomeTour.seen();
     String? message;
     Map<String, String>? pendingSignup = await PendingSignup.load();
     if (client.auth.currentSession != null && user != null) {
@@ -721,6 +727,11 @@ class _AuthGateState extends State<AuthGate> {
         await BusinessSettings.clearLocal();
       }
       unawaited(OfflineStore.syncAll());
+      // Someone already logged in on this device never needs the tour.
+      if (!tourSeen) {
+        tourSeen = true;
+        unawaited(WelcomeTour.markSeen());
+      }
       await BusinessAccess.restore();
       // L4: a new account never shows another account's details.
       await BusinessSettings.syncFromCloud(clearIfMissing: true);
@@ -790,6 +801,7 @@ class _AuthGateState extends State<AuthGate> {
         _needsSetup = needsSetup;
         _suspended = suspended;
         _mustChangePassword = mustChangePassword;
+        _tourSeen = tourSeen;
         _loading = false;
       });
       if (message != null) {
@@ -842,7 +854,15 @@ class _AuthGateState extends State<AuthGate> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (Supabase.instance.client.auth.currentSession == null) {
-      return const LoginPage();
+      if (!kIsWeb && !_tourSeen) {
+        return WelcomeTourPage(
+          onFinished: (signup) => setState(() {
+            _tourSeen = true;
+            _openSignup = signup;
+          }),
+        );
+      }
+      return LoginPage(openSignup: _openSignup);
     }
     if (PasswordReset.recovering.value) {
       return ForcedPasswordPage(
@@ -1653,6 +1673,17 @@ class _MorePage extends StatelessWidget {
                     ),
                   ],
                 ),
+                (
+                  'Help',
+                  [
+                    (
+                      Icons.tour_outlined,
+                      'Take the tour',
+                      'What Simplek does, in four screens',
+                      const WelcomeTourPage(),
+                    ),
+                  ],
+                ),
               ]) ...[
             const SizedBox(height: 20),
             SectionLabel(title),
@@ -2343,7 +2374,10 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.openSignup = false});
+
+  /// C16: "Start free" on the welcome tour opens sign-up straight away.
+  final bool openSignup;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -2362,7 +2396,8 @@ class _LoginPageState extends State<LoginPage> {
     super.initState();
     _loadRememberedEmail();
     // The website's "Sign up" button opens the web app with ?signup=1.
-    if (kIsWeb && Uri.base.queryParameters['signup'] == '1') {
+    if (widget.openSignup ||
+        (kIsWeb && Uri.base.queryParameters['signup'] == '1')) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openPage(context, const SignupPage());
       });
@@ -2626,8 +2661,11 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   SafeArea(
                     child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
+                      // C16: the tour's points beside the form on wide web
+                      // screens.
+                      child: _LoginFrame(
+                        wide: kIsWeb && constraints.maxWidth >= 1000,
+                        top: panelHeight,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
                           child: Column(
