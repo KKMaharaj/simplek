@@ -8248,7 +8248,34 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
     _validUntil = DateTime.now().add(const Duration(days: 30));
     if (widget.quotation != null) _loadExistingQuotation();
     if (!_isEditing) _suggestNumber();
+    if (widget.quotation == null) _markClean();
   }
+
+  /// C14 a: the form as it was when it opened, to tell whether anything
+  /// was entered or changed since.
+  String? _baseline;
+
+  void _markClean() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _baseline = _snapshot();
+  });
+
+  String _snapshot() => [
+    _keptSuggestion ? '' : _numberController.text.trim(),
+    _customerController.text,
+    _placeOfSupplyController.text,
+    _quotationDate.toIso8601String(),
+    _validUntil.toIso8601String(),
+    for (final item in _items) ...[
+      item.productController.text,
+      item.quantityController.text,
+      item.rateController.text,
+      item.gstRateController.text,
+    ],
+    _descriptionController.text,
+    _termsController.text,
+  ].join('\u0001');
+
+  bool _isDirty() => _baseline != null && _snapshot() != _baseline;
 
   /// C13: the number the next save will take, shown in the box.
   String? _suggestedNumber;
@@ -8413,7 +8440,10 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _loadingExisting = false);
+      if (mounted) {
+        setState(() => _loadingExisting = false);
+        _markClean();
+      }
     }
   }
 
@@ -8584,7 +8614,14 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => UnsavedChangesGuard(
+    isDirty: _isDirty,
+    // A quotation is saved as a draft quotation.
+    onSaveDraft: () => _save(openPreview: false),
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) => Scaffold(
     appBar: _simplekAppBar(
       context,
       _isEditing ? 'Edit quotation' : 'New quotation',
@@ -9532,7 +9569,37 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     );
     if (widget.sourceInvoice != null) _loadSourceInvoice();
     if (_numberFromServer) _suggestNumber();
+    if (widget.sourceInvoice == null) _markClean();
   }
+
+  /// C14 a: the form as it was when it opened, to tell whether anything
+  /// was entered or changed since.
+  String? _baseline;
+
+  void _markClean() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _baseline = _snapshot();
+  });
+
+  String _snapshot() => [
+    _keptSuggestion ? '' : _numberController.text.trim(),
+    _customerController.text,
+    _customerGstinController.text,
+    _placeOfSupplyController.text,
+    _customerPhoneController.text,
+    _customerEmailController.text,
+    _invoiceDate.toIso8601String(),
+    _dueDate?.toIso8601String() ?? '',
+    for (final item in _items) ...[
+      item.productController.text,
+      item.quantityController.text,
+      item.rateController.text,
+      item.gstRateController.text,
+    ],
+    _descriptionController.text,
+    _termsController.text,
+  ].join('\u0001');
+
+  bool _isDirty() => _baseline != null && _snapshot() != _baseline;
 
   /// C13: the number the next save will take, shown in the box.
   String? _suggestedNumber;
@@ -9720,7 +9787,10 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _loadingSource = false);
+      if (mounted) {
+        setState(() => _loadingSource = false);
+        _markClean();
+      }
     }
   }
 
@@ -10010,7 +10080,15 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedChangesGuard(
+    isDirty: _isDirty,
+    onSaveDraft: !_isEditing || _isDraft
+        ? () => _saveDraft(openPreview: false, asDraft: true)
+        : null,
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       appBar: _simplekAppBar(
         context,
@@ -11730,6 +11808,23 @@ class _AddProductPageState extends State<AddProductPage> {
   @override
   void initState() {
     super.initState();
+    _fill();
+    _baseline = _snapshot();
+  }
+
+  /// C14 a: the form as it opened, to tell whether anything changed.
+  late final String _baseline;
+
+  String _snapshot() => [
+    _nameController.text,
+    _sellingPriceController.text,
+    _gstRateController.text,
+    _itemType,
+    _uqcCode ?? '',
+    '${_selectedHsnSac?['id'] ?? ''}',
+  ].join('\u0001');
+
+  void _fill() {
     final product = widget.product;
     if (product == null) {
       _nameController.text = widget.initialName?.trim() ?? '';
@@ -11935,7 +12030,12 @@ class _AddProductPageState extends State<AddProductPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedChangesGuard(
+    isDirty: () => _snapshot() != _baseline,
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: BusinessSettings.isGstRegistered,
       builder: (context, isGstRegistered, _) {

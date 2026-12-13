@@ -662,3 +662,80 @@ String invoiceNumberOrDraft(Map<String, dynamic> invoice, {DateTime? today}) {
   ).difference(DateTime(made.year, made.month, made.day)).inDays;
   return days > 30 ? 'Draft, $days days old: finish or delete it' : 'Draft';
 }
+
+/// C14 a: what to do with unsaved changes.
+enum LeaveChoice { saveDraft, discard, keepEditing }
+
+/// "Leave without saving?" with Save as draft (invoices and quotations),
+/// Discard and Keep editing, the default. Tapping outside keeps editing.
+Future<LeaveChoice> askLeaveWithoutSaving(
+  BuildContext context, {
+  bool offerDraft = false,
+}) async {
+  final choice = await showDialog<LeaveChoice>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Leave without saving?'),
+      content: const Text('What you entered here is not saved yet.'),
+      actions: [
+        if (offerDraft)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(LeaveChoice.saveDraft),
+            child: const Text('Save as draft'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(LeaveChoice.discard),
+          child: const Text('Discard'),
+        ),
+        FilledButton(
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(LeaveChoice.keepEditing),
+          child: const Text('Keep editing'),
+        ),
+      ],
+    ),
+  );
+  return choice ?? LeaveChoice.keepEditing;
+}
+
+/// C14 a: back, swipe back, the back arrow or Cancel ask "Leave without
+/// saving?" when [isDirty] says something was entered or changed; with
+/// nothing entered it leaves without asking. [onSaveDraft] saves a draft
+/// and leaves the screen itself.
+class UnsavedChangesGuard extends StatelessWidget {
+  const UnsavedChangesGuard({
+    super.key,
+    required this.isDirty,
+    required this.child,
+    this.onSaveDraft,
+  });
+  final bool Function() isDirty;
+  final Future<void> Function()? onSaveDraft;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, result) async {
+      if (didPop) return;
+      final navigator = Navigator.of(context);
+      if (!isDirty()) {
+        navigator.pop(result);
+        return;
+      }
+      final choice = await askLeaveWithoutSaving(
+        context,
+        offerDraft: onSaveDraft != null,
+      );
+      switch (choice) {
+        case LeaveChoice.discard:
+          navigator.pop(result);
+        case LeaveChoice.saveDraft:
+          await onSaveDraft?.call();
+        case LeaveChoice.keepEditing:
+          break;
+      }
+    },
+    child: child,
+  );
+}

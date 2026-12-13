@@ -50,6 +50,8 @@ void main() {
     });
   });
 
+  group('leave without saving', leaveTests);
+
   group('Save as draft button', () {
     for (final width in [320.0, 360.0, 390.0, 1280.0]) {
       testWidgets('fits at $width px', (tester) async {
@@ -106,5 +108,95 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Save as draft'), findsOneWidget);
     });
+  });
+}
+
+/// Opens [page] from a plain first screen, so it can be left.
+Future<void> _openFrom(WidgetTester tester, Widget page) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: simplekTheme(Brightness.light),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => page)),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _back(WidgetTester tester) async {
+  final dynamic state = tester.state(find.byType(Navigator).last);
+  await (state as NavigatorState).maybePop();
+  await tester.pumpAndSettle();
+}
+
+void leaveTests() {
+  // The item form loads its units from the server, so it is in the hand
+  // test; it uses the same guard.
+  final pages = <String, (Widget Function(), bool)>{
+    'new invoice': (() => const InvoiceBuilderPage(), true),
+    'new quotation': (() => const QuotationBuilderPage(), true),
+  };
+  for (final entry in pages.entries) {
+    final (build, offersDraft) = entry.value;
+    testWidgets('${entry.key}: nothing entered, leaves without asking', (
+      tester,
+    ) async {
+      await _openFrom(tester, build());
+      await _back(tester);
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('${entry.key}: something entered, asks first', (tester) async {
+      await _openFrom(tester, build());
+      await tester.enterText(find.byType(TextField).first, 'Something typed');
+      await tester.pump();
+      await _back(tester);
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      expect(
+        find.text('Save as draft'),
+        offersDraft ? findsWidgets : findsNothing,
+      );
+      expect(find.text('Discard'), findsOneWidget);
+      // Keep editing is the default: the form stays.
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('open'), findsNothing);
+      // Discard leaves.
+      await _back(tester);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('open'), findsOneWidget);
+    });
+  }
+
+  testWidgets('customer form: Cancel asks when something was typed', (
+    tester,
+  ) async {
+    await _openFrom(tester, const Scaffold(body: CustomerFormDialog()));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Kiran Stores');
+    await tester.pump();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    expect(find.text('Save as draft'), findsNothing);
   });
 }

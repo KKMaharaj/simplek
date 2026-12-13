@@ -62,6 +62,21 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
     }
   }
 
+  /// C14 a: the form as it opened (set after the first frame, once
+  /// [initState] has filled it), to tell whether anything changed.
+  String? _baseline;
+
+  String _snapshot() => [
+    _nameController.text,
+    _phoneController.text,
+    _emailController.text,
+    _addressController.text,
+    _gstinController.text,
+    '${_customerRegistered ?? ''}',
+  ].join('\u0001');
+
+  bool _isDirty() => _baseline != null && _snapshot() != _baseline;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -263,7 +278,12 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
   ];
 
   @override
-  Widget build(BuildContext context) => _FormDialogFrame(
+  Widget build(BuildContext context) {
+    _baseline ??= _snapshot();
+    return UnsavedChangesGuard(isDirty: _isDirty, child: _frame(context));
+  }
+
+  Widget _frame(BuildContext context) => _FormDialogFrame(
     asSheet: widget.asSheet,
     title: _isEditing ? 'Edit customer' : 'New customer',
     form: Form(
@@ -276,7 +296,8 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
     ),
     actions: [
       TextButton(
-        onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+        // Asks "Leave without saving?" when something was entered.
+        onPressed: _isSaving ? null : () => Navigator.of(context).maybePop(),
         child: const Text('Cancel'),
       ),
       FilledButton(
