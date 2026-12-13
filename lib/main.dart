@@ -6315,10 +6315,31 @@ class _PaymentsPageState extends State<PaymentsPage> {
       );
       if (!mounted) return;
       unawaited(HapticFeedback.mediumImpact());
-      _amountController.clear();
+      // C1: every list, the invoice and Home show the new status and dues.
+      invoiceChanges.value++;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Payment recorded successfully')),
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            paymentRecordedMessage(
+              Paise.parse(params['p_amount']),
+              _selectedInvoice?['invoice_number']?.toString() ?? '',
+            ),
+          ),
+        ),
       );
+      // Back to the screen the user came from; the message stays there.
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop(true);
+        return;
+      }
+      // Opened as the Payments tab: ready for the next payment.
+      _amountController.clear();
+      setState(() {
+        _selected = null;
+        _invoiceId = null;
+      });
       await _load();
     } catch (e) {
       if (_isOfflineError(e)) {

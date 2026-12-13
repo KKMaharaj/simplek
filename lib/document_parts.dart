@@ -795,3 +795,10 @@ abstract final class UnfinishedInvoice {
     ].join();
   }
 }
+
+/// C1: "Payment of ₹5,600.00 recorded for INV/2026-27/24", shown for 2
+/// seconds on the screen the user goes back to.
+String paymentRecordedMessage(Paise amount, String invoiceNumber) =>
+    invoiceNumber.trim().isEmpty
+    ? 'Payment of ${rupees(amount.inRupees)} recorded'
+    : 'Payment of ${rupees(amount.inRupees)} recorded for ${invoiceNumber.trim()}';
