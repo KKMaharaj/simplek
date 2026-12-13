@@ -95,6 +95,17 @@
 
 ## Needs owner's confirmation
 
+- **Website pictures (Part 3): the Malnad Kitchen logo and signature are drawn
+  stand-ins, and the UPI ID is `malnadkitchen@sample`**, a handle no payment
+  app accepts, so nobody can pay a stranger by scanning the QR on the website.
+  The GSTIN is the one already used in the project's samples, and the bank
+  account is masked (XXXXXXXX6049). To show your real logo, signature or UPI
+  ID, change `tool/website_screens/sample_data.dart` (or tell me) and run
+  `dart run tool/website_screens/make.dart`.
+- **Website step "New invoice" (web) caption** says "Customer, items and totals
+  on one screen" instead of "side by side": the web app's New invoice is one
+  column, so "side by side" would not be true.
+
 - **C5 and C8, deploy two new Edge Functions (owner, two commands).**
   `accountant-invite` (C5) and `admin-login-alert` (C8). My deploy was
   blocked by a permission check, so they aren't running yet. Without
@@ -442,3 +453,18 @@ tab icons, the 11–12 Dec motion and button work). Added:
   renders the four screens (`welcome-tour-1..4.png`). The optional "Watch a
   1-minute tour" link is left out until the website demo video exists.
   Someone already logged in on a phone never sees the tour after the update.
+
+### Website part 2, pictures and "See it in action" (Part 3, 13 Dec 2026)
+- **The pictures come from the real app running against a stand-in server**
+  (`tool/website_screens/`), so they always show the current screens. The
+  invoice PDF is the app's real PDF, drawn by pdfium. The dates in the sample
+  data are fixed in Dec 2026; the app's own "today" (the payment date, the
+  greeting) is the day the pictures are made.
+- **"Share on WhatsApp" (phone step 4)** shows Simplek's own WhatsApp sheet with
+  the message, not WhatsApp's or Android's screens.
+- **The web invoice view has no sidebar**: in the app it opens full screen.
+- **The C16 tour keeps its drawn pictures** (decided in Part 2). The website
+  pictures could replace them later, at a cost of about 0.5 MB of app size.
+- **`website/README.md` is deployed with the site** (as /README.md); it holds
+  only the picture command.
+

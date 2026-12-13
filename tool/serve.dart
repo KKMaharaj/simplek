@@ -9,6 +9,8 @@ const _types = {
   'css': 'text/css',
   'json': 'application/json',
   'png': 'image/png',
+  'webp': 'image/webp',
+  'pdf': 'application/pdf',
   'jpg': 'image/jpeg',
   'svg': 'image/svg+xml',
   'ico': 'image/x-icon',

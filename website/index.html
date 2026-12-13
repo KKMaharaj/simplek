@@ -159,6 +159,66 @@
     footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 28px; padding-bottom: 36px; }
     footer a { color: var(--white); }
 
+    .btn-text { color: var(--white); padding: 0 12px; }
+    .btn-text:hover { color: var(--sky); }
+
+    /* See it in action (website change request 29 Nov 2026, D3) */
+    .demo { background: var(--white); }
+    .demo h2:focus { outline: none; }
+    .demo-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 36px; }
+    .demo-head .section-head { margin-bottom: 0; }
+    .eyebrow-dark { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--orange-text); }
+    .toggle { display: inline-flex; padding: 5px; background: var(--mist); border: 1px solid var(--line); border-radius: 999px; }
+    .toggle button { font: 600 15px var(--sans); border: 0; background: transparent; color: var(--slate); padding: 10px 20px; border-radius: 999px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+    .toggle button[aria-selected="true"] { background: var(--navy); color: var(--white); }
+    .toggle svg, .controls svg, .lightbox svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .stage { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 48px; align-items: start; }
+    .stage.web { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .frame { touch-action: pan-y; }
+    .frame .ph { width: 320px; margin: 0 auto; border-radius: 44px; padding: 11px; background: var(--navy); box-shadow: 0 30px 60px -20px rgba(11, 26, 51, .35); }
+    .frame .ph .scr { border-radius: 34px; aspect-ratio: 390 / 844; }
+    .frame .br { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 60px -24px rgba(11, 26, 51, .3); background: var(--white); }
+    .frame .br .bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--mist); border-bottom: 1px solid var(--line); }
+    .frame .br .dot { width: 11px; height: 11px; border-radius: 50%; background: #D5DCE8; flex: none; }
+    .frame .br .url { margin-left: 12px; flex: 0 1 380px; min-width: 0; height: 24px; border-radius: 6px; background: var(--white); border: 1px solid var(--line); font-size: 12px; color: var(--slate); display: flex; align-items: center; padding: 0 10px; }
+    .frame .br .scr { aspect-ratio: 1440 / 900; }
+    .scr { position: relative; overflow: hidden; background: var(--mist); }
+    .scr img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; transition: opacity .45s var(--ease-out); }
+    .scr img.on { opacity: 1; }
+    .dsteps { list-style: none; padding: 0; display: grid; gap: 10px; }
+    .dstep button { width: 100%; text-align: left; font: inherit; color: inherit; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; background: var(--white); position: relative; overflow: hidden; min-height: 44px; }
+    .dstep .n { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--mist); font-weight: 600; color: var(--slate); }
+    .dstep .t { display: block; font-size: 16px; font-weight: 600; line-height: 1.35; margin-bottom: 2px; }
+    .dstep .d { display: block; font-size: 14px; color: var(--slate); line-height: 1.5; }
+    .dstep button[aria-current="step"] { border-color: var(--sky-line); background: var(--sky-tint); }
+    .dstep button[aria-current="step"] .n { background: var(--orange); color: var(--navy); }
+    .dstep .pbar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--orange); width: 0; }
+    .dstep button:focus-visible, .toggle button:focus-visible, .controls button:focus-visible, .print-links button:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+    .stage.web .dsteps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .stage.web .dstep button { grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; }
+    .stage.web .dstep .n { width: 28px; height: 28px; font-size: 13px; border-radius: 8px; }
+    .stage.web .dstep .d { display: none; }
+    .stage.web .side { display: flex; flex-direction: column-reverse; gap: 18px; margin-top: 18px; }
+    .ctrl-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+    .stage.web .ctrl-row { margin-top: 0; }
+    .caption { color: var(--slate); font-size: 14px; }
+    .stage.web .caption { color: var(--navy); font-size: 17px; max-width: 760px; }
+    .controls { display: flex; gap: 8px; }
+    .controls button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--white); cursor: pointer; display: grid; place-items: center; color: var(--navy); }
+    .controls button:hover, .toggle button:hover { border-color: var(--sky-line); }
+
+    /* The printed invoice, under both modes */
+    .printed { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: center; margin-top: 56px; padding: 28px; background: var(--mist); border: 1px solid var(--line); border-radius: 18px; }
+    .printed .paper { background: var(--white); border-radius: 6px; box-shadow: 0 14px 30px -12px rgba(11, 26, 51, .3); overflow: hidden; }
+    .printed p { font-size: 18px; max-width: 520px; }
+    .print-links { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 14px; }
+    .print-links a, .print-links button { font: 600 16px var(--sans); color: var(--orange-text); background: none; border: 0; padding: 10px 0; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .lightbox { border: 0; padding: 0; background: transparent; max-width: min(96vw, 900px); max-height: 96vh; }
+    .lightbox::backdrop { background: rgba(11, 26, 51, .8); }
+    .lightbox img { max-height: 92vh; width: auto; border-radius: 6px; }
+    .lightbox .close { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--white); color: var(--navy); display: grid; place-items: center; cursor: pointer; }
+    .lightbox .close svg { width: 22px; height: 22px; }
+
     /* Motion */
     /* Ease-out, 300 ms, and cards in one row arrive 40 ms apart (--i is set by the script). */
     .reveal { opacity: 0; transform: translateY(14px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); transition-delay: calc(var(--i, 0) * var(--stagger)); }
@@ -192,6 +252,21 @@
       .brand { font-size: 20px; }
       nav .btn { padding: 0 14px; }
     }
+    @media (max-width: 960px) {
+      .stage { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+      .stage.web .dsteps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+      .frame .ph { width: 300px; }
+      .stage.web .dsteps { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+      .stage.web .dstep { flex: 0 0 140px; scroll-snap-align: start; }
+      .printed { grid-template-columns: 1fr; justify-items: start; }
+      .printed .paper { width: 200px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scr img { transition: none; }
+      .dstep .pbar { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -200,6 +275,7 @@
       <a class="brand" href="#top"><img src="icon.png" alt="" width="34" height="34">Simplek</a>
       <div class="menu">
         <a href="#why">Why Simplek</a>
+        <a href="#demo">How it works</a>
         <a href="#features">Features</a>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
@@ -219,6 +295,7 @@
           <div class="cta-row">
             <a class="btn btn-primary" href="app/?signup=1">Start free</a>
             <a class="btn btn-outline" href="app/">Log in</a>
+            <a class="btn btn-text" href="#demo">&#9654;&nbsp; See how it works</a>
           </div>
           <!-- When the app is live: replace each data-play-store element (hero and footer) with the official badge linking to the Play Store page. -->
           <div data-play-store><span class="play-soon" aria-label="Android app coming soon on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.37.37 0 0 0-.64-.37l-1.86 3.22a11.4 11.4 0 0 0-9.88 0L5.2 5.93a.37.37 0 0 0-.64.37L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>Coming soon on Google Play</span></div>
@@ -227,17 +304,68 @@
         <div class="showcase" aria-label="The Simplek app and an invoice made with it">
           <div class="invoice-card">
             <picture>
-              <source srcset="invoice-sample.webp" type="image/webp">
-              <img src="invoice-sample.png" width="1100" height="1556" alt="A sample tax invoice made in Simplek, with GST, round off and amount in words">
+              <source srcset="screens/invoice-page-1.webp" type="image/webp">
+              <img src="screens/invoice-page-1.png" width="1240" height="1605" alt="A Malnad Kitchen tax invoice made in Simplek, with CGST and SGST, bank details, UPI QR and signature">
             </picture>
           </div>
           <div class="phone">
             <picture>
-              <source srcset="app-home.webp" type="image/webp">
-              <img src="app-home.png" width="390" height="844" alt="The Simplek app home screen showing money to collect and quick actions">
+              <source srcset="screens/m-home.webp" type="image/webp">
+              <img src="screens/m-home.png" width="390" height="844" fetchpriority="high" alt="The Simplek phone app home screen for Malnad Kitchen: money to collect, total sales and recent invoices">
             </picture>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="demo" id="demo" aria-labelledby="demo-title">
+      <div class="wrap">
+        <div class="demo-head">
+          <div class="section-head">
+            <p class="eyebrow-dark">See it in action</p>
+            <h2 id="demo-title" tabindex="-1">From new invoice to paid, in a few taps.</h2>
+            <p class="lead">This is the real app, not a drawing. Switch between the phone app and the web app to see each step.</p>
+          </div>
+          <div class="toggle" role="tablist" aria-label="Phone app or web app">
+            <button type="button" role="tab" id="tab-mobile" aria-controls="stage" aria-selected="true" data-mode="mobile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Mobile app</button>
+            <button type="button" role="tab" id="tab-web" aria-controls="stage" aria-selected="false" data-mode="web"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>Web app</button>
+          </div>
+        </div>
+        <div class="stage mobile" id="stage" role="tabpanel" aria-labelledby="tab-mobile" aria-roledescription="slideshow">
+          <div class="frame" id="frame"></div>
+          <div class="side">
+            <ol class="dsteps" id="dsteps"></ol>
+            <div class="ctrl-row">
+              <p class="caption" id="caption" aria-live="polite">Plays like a short video. Tap a step to jump to it.</p>
+              <div class="controls">
+                <button type="button" data-act="prev" aria-label="Previous step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <button type="button" data-act="play" aria-label="Pause" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14 M16 5v14"/></svg></button>
+                <button type="button" data-act="next" aria-label="Next step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <noscript><p class="caption">Turn on JavaScript to step through the app screens.</p></noscript>
+
+        <div class="printed">
+          <div class="paper">
+            <picture>
+              <source srcset="screens/invoice-page-1.webp" type="image/webp">
+              <img src="screens/invoice-page-1.png" width="1240" height="1605" loading="lazy" alt="A printed Malnad Kitchen tax invoice from Simplek">
+            </picture>
+          </div>
+          <div>
+            <p>Bordered, GST-ready invoices with your logo, bank details, UPI QR and signature.</p>
+            <div class="print-links">
+              <button type="button" id="full-size">View full size</button>
+              <a href="sample-invoice.pdf" download>Download a sample invoice (PDF)</a>
+            </div>
+          </div>
+        </div>
+        <dialog class="lightbox" id="lightbox" aria-label="Sample invoice, full size">
+          <button type="button" class="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18"/></svg></button>
+          <img data-src="screens/invoice-page-1.webp" width="1240" height="1605" alt="A Malnad Kitchen tax invoice from Simplek, full size">
+        </dialog>
       </div>
     </section>
 
@@ -465,6 +593,214 @@
         });
       }, { rootMargin: '0px 0px -40px 0px' });
       items.forEach(function (el) { observer.observe(el); });
+    })();
+
+    // See it in action: steps through the real screens (change request D3).
+    (function () {
+      var STEPS = {
+        mobile: [
+          ['m-home', 'Your business at a glance', 'To collect, total sales and recent invoices, as soon as you open the app.', 'Simplek phone app: home screen with money to collect, total sales and recent invoices'],
+          ['m-new-invoice', 'Create an invoice', 'Pick a customer, add items. GST, CGST/SGST or IGST and round-off are worked out for you.', 'Simplek phone app: new invoice with three items and CGST and SGST totals'],
+          ['m-invoice-view', 'Check it before you send', 'See the invoice exactly as your customer will.', 'Simplek phone app: the invoice preview with WhatsApp, Share PDF, Print, Email and Record payment'],
+          ['m-share', 'Share on WhatsApp', 'Send the PDF on WhatsApp or email, or print it.', 'Simplek phone app: sending the invoice to the customer on WhatsApp, with the message ready'],
+          ['m-payment', 'Record the payment', 'Cash, UPI, bank or cheque, in full or in part. Dues update themselves.', 'Simplek phone app: recording a part payment of 25,000 rupees by UPI'],
+          ['m-reports', 'Reports for your accountant', 'Sales, dues, GSTR-1 and a TallyPrime export, for any period.', 'Simplek phone app: reports with sales, collected, outstanding and GSTR-1 ready']
+        ],
+        web: [
+          ['w-dashboard', 'Dashboard', 'What to collect, sales, collected and recent invoices, on a big screen.', 'Simplek web app: dashboard with money to collect, sales, collected and recent invoices'],
+          ['w-invoices', 'Invoices', 'Search, filter by status and date, and see who still owes you.', 'Simplek web app: invoices list with search, status filters and Paid, Partial and Overdue labels'],
+          ['w-new-invoice', 'New invoice', 'Customer, items and totals on one screen, with the GST split shown as you type.', 'Simplek web app: new invoice with three items and CGST and SGST totals'],
+          ['w-invoice-view', 'Invoice', 'Print it, download it or share it, exactly as your customer sees it.', 'Simplek web app: the invoice preview with WhatsApp, Share PDF, Print and Email'],
+          ['w-reports', 'Reports', 'Sales, customer-wise, item-wise and GSTR-1, with Excel, PDF and Tally exports.', 'Simplek web app: reports with sales by week and GSTR-1 ready'],
+          ['w-settings', 'Settings', 'Your business, logo, signature, bank, UPI and invoice terms in one place.', 'Simplek web app: settings with logo, signature, UPI ID and bank details']
+        ]
+      };
+      var DURATION = 4500;
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var section = document.getElementById('demo');
+      var stage = document.getElementById('stage');
+      var frame = document.getElementById('frame');
+      var list = document.getElementById('dsteps');
+      var caption = document.getElementById('caption');
+      var playButton = document.getElementById('play');
+      var tabs = document.querySelectorAll('.toggle button');
+      var mode = window.innerWidth < 1024 ? 'mobile' : 'web';
+      var index = 0, elapsed = 0, last = 0;
+      var userPaused = reduce, hovering = false, focused = false, near = false, visible = false;
+      var images = [];
+
+      function playing() { return !userPaused && !hovering && !focused && visible; }
+
+      function load(img) {
+        if (!img || img.src) return;
+        img.onerror = function () { img.onerror = null; img.src = img.dataset.name + '.png'; };
+        img.src = img.dataset.name + '.webp';
+      }
+
+      function build() {
+        var steps = STEPS[mode];
+        stage.className = 'stage ' + mode;
+        stage.setAttribute('aria-labelledby', 'tab-' + mode);
+        var screen = document.createElement('div');
+        screen.className = 'scr';
+        images = steps.map(function (step) {
+          var img = document.createElement('img');
+          img.dataset.name = 'screens/' + step[0];
+          img.alt = step[3];
+          img.width = mode === 'mobile' ? 390 : 1440;
+          img.height = mode === 'mobile' ? 844 : 900;
+          img.decoding = 'async';
+          img.loading = 'lazy';
+          screen.appendChild(img);
+          return img;
+        });
+        frame.innerHTML = '';
+        if (mode === 'mobile') {
+          var phone = document.createElement('div');
+          phone.className = 'ph';
+          phone.appendChild(screen);
+          frame.appendChild(phone);
+        } else {
+          var browser = document.createElement('div');
+          browser.className = 'br';
+          browser.innerHTML = '<div class="bar" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">simplek.in/app</span></div>';
+          browser.appendChild(screen);
+          frame.appendChild(browser);
+        }
+        list.innerHTML = '';
+        steps.forEach(function (step, k) {
+          var li = document.createElement('li');
+          li.className = 'dstep';
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.dataset.k = k;
+          b.innerHTML = '<span class="n" aria-hidden="true">' + (k + 1) + '</span><span><span class="t"></span><span class="d"></span></span><span class="pbar" aria-hidden="true"></span>';
+          b.querySelector('.t').textContent = step[1];
+          b.querySelector('.d').textContent = step[2];
+          b.setAttribute('aria-label', 'Step ' + (k + 1) + ' of ' + steps.length + ': ' + step[1]);
+          li.appendChild(b);
+          list.appendChild(li);
+        });
+        tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.mode === mode)); });
+      }
+
+      function show(k) {
+        var steps = STEPS[mode];
+        index = (k + steps.length) % steps.length;
+        elapsed = 0;
+        if (near) {
+          load(images[index]);
+          load(images[(index + 1) % steps.length]); // only the next one
+        }
+        images.forEach(function (img, j) { img.classList.toggle('on', j === index); });
+        list.querySelectorAll('button').forEach(function (b, j) {
+          if (j === index) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+          b.querySelector('.pbar').style.width = '0';
+        });
+        if (mode === 'web') {
+          caption.textContent = steps[index][1] + '. ' + steps[index][2];
+          var current = list.children[index];
+          if (current && list.scrollWidth > list.clientWidth) {
+            list.scrollTo({ left: current.offsetLeft - list.offsetLeft, behavior: reduce ? 'auto' : 'smooth' });
+          }
+        } else {
+          caption.textContent = reduce ? 'Tap a step to see it.' : 'Plays like a short video. Tap a step to jump to it.';
+        }
+      }
+
+      function tick(now) {
+        var dt = last ? now - last : 0;
+        last = now;
+        if (playing()) {
+          elapsed += dt;
+          var bar = list.children[index] && list.children[index].querySelector('.pbar');
+          if (bar) bar.style.width = Math.min(100, elapsed / DURATION * 100) + '%';
+          if (elapsed >= DURATION) show(index + 1);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      function setUserPaused(paused) {
+        userPaused = paused;
+        playButton.setAttribute('aria-label', paused ? 'Play' : 'Pause');
+        playButton.innerHTML = paused
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14 M16 5v14"/></svg>';
+      }
+
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (b) show(+b.dataset.k);
+      });
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          if (mode === t.dataset.mode) return;
+          mode = t.dataset.mode;
+          build();
+          show(0);
+        });
+      });
+      document.querySelectorAll('.controls button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (b.dataset.act === 'prev') show(index - 1);
+          else if (b.dataset.act === 'next') show(index + 1);
+          else setUserPaused(!userPaused);
+        });
+      });
+      stage.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight') { e.preventDefault(); show(index + 1); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); show(index - 1); }
+      });
+      stage.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hovering = true; });
+      stage.addEventListener('pointerleave', function () { hovering = false; });
+      stage.addEventListener('focusin', function () { focused = true; });
+      stage.addEventListener('focusout', function (e) { if (!stage.contains(e.relatedTarget)) focused = false; });
+      var startX = null;
+      frame.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; }, { passive: true });
+      frame.addEventListener('touchend', function (e) {
+        if (startX === null) return;
+        var dx = e.changedTouches[0].clientX - startX;
+        startX = null;
+        if (Math.abs(dx) > 40) show(index + (dx < 0 ? 1 : -1));
+      });
+
+      // Pictures load only when the section is within one screen; it plays only while on screen.
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (entries) {
+          if (entries[0].isIntersecting && !near) { near = true; show(index); }
+        }, { rootMargin: '100% 0px' }).observe(section);
+        new IntersectionObserver(function (entries) {
+          visible = entries[0].isIntersecting;
+        }, { threshold: 0.25 }).observe(stage);
+      } else {
+        near = true; visible = true;
+      }
+
+      build();
+      setUserPaused(userPaused);
+      show(0);
+      requestAnimationFrame(tick);
+
+      // "See how it works": scroll to the section and put focus on its heading.
+      document.querySelectorAll('a[href="#demo"]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          var heading = document.getElementById('demo-title');
+          section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+          heading.focus({ preventScroll: true });
+          history.replaceState(null, '', '#demo');
+        });
+      });
+
+      // The printed invoice, full size. Closes with the button or Escape.
+      var box = document.getElementById('lightbox');
+      document.getElementById('full-size').addEventListener('click', function () {
+        var img = box.querySelector('img');
+        if (!img.src) img.src = img.dataset.src;
+        if (box.showModal) box.showModal(); else window.open(img.dataset.src);
+      });
+      box.querySelector('.close').addEventListener('click', function () { box.close(); });
+      box.addEventListener('click', function (e) { if (e.target === box) box.close(); });
     })();
   </script>
 </body>

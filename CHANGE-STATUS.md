@@ -235,3 +235,15 @@ Note: another tool committed the first motion piece (`afbd909`) in this folder a
 | C5 | Accountant invite (email, WhatsApp, SMS), single-use 7-day link, status, Resend, Remove with email; My clients for accountants | Server done (migration `20261215000005`, SQL test); app done (tests). **Not live yet:** the `accountant-invite` Edge Function needs the owner's deploy, and the invite email template (NOTES.md) | More → Accountant access; My clients |
 | C8 | Super admin with email and password only: password step with a 15-minute lock after 5 wrong passwords, every try logged, login alert email; SECURITY.md | Server done (migration `20261215000006`, SQL test); app done. **Alert email not live yet:** the `admin-login-alert` function needs the owner's deploy and Admin → Integrations → Email | `/app/#/admin` |
 | C16 | Welcome tour: four screens before login the first time on a phone; More → Help → Take the tour; the four points beside the web login on wide screens | Done (tests at 360 and 390 px; screenshots); **Needs hand test** (phone, first install) | Fresh install; More → Help |
+
+### Part 3: website part 2, new pictures and "See it in action" (`docs/WEBSITE_CHANGE_REQUEST_2026-11-29_DEMO.md`)
+
+Website only; the app is unchanged (still 1.5.4). Checked locally in Chrome at 1440, 1024, 768 and 390 px: no sideways scrolling, no overlapping text, no console errors. Tested: the toggle, step clicks, arrow keys, Previous/Play/Pause/Next, auto-play every 4.5 s, pause on hover, only the current and next pictures loading, full-size view and the sample PDF. Before the push: `flutter analyze` clean, `flutter test` 282 pass (24 skipped).
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| D1 | One command makes every picture from the real app: `dart run tool/website_screens/make.dart` (in `website/README.md`). Malnad Kitchen sample data only, made-up customers, masked account number, a UPI ID that can't take money. 12 screens + invoice page 1, WebP (each ≤ 120 KB, about 1 MB in all) and PNG; `website/sample-invoice.pdf` (56 KB) | Done | `website/screens/`; run the command again after a UI change |
+| D2 | Hero: the new phone home screen and the new Malnad Kitchen invoice; "▶ See how it works" scrolls to the section and focuses its heading; "How it works" in the top menu | Done | simplek.pages.dev, top of the page |
+| D3 | "See it in action": Mobile app / Web app toggle, six steps each, auto-play, controls, keyboard, swipe, pause on hover, focus and off screen, reduced motion, lazy pictures, printed-invoice strip with full-size view and the PDF download | Done; **Needs hand test** on an Android phone (swipe) and a Lighthouse run (not available on this PC) | simplek.pages.dev → How it works |
+| D4 | Old `app-home.*` and `invoice-sample.*` removed, and the old Malabar Traders sample generator (`test/website_sample_test.dart`) | Done | — |
+| — | Optional 25–30 s MP4 for WhatsApp/Instagram | Not started (optional; no video tools on this PC) | — |
