@@ -8286,7 +8286,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       if (result.record != null) {
         final selected = result.record!;
         item.selectProduct(selected);
-        item.rateController.text = selected['selling_price']?.toString() ?? '';
+        item.rateController.text = rateText(selected['selling_price']);
         item.gstRateController.text = selected['gst_rate']?.toString() ?? '0';
       } else {
         item.useFreeText(result.freeText!);
@@ -8352,7 +8352,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       final rows = await Supabase.instance.client
           .from('quotation_items')
           .select(
-            'product_id, item_name, quantity, uqc_code, unit_price, gst_rate, products(hsn_sac_code)',
+            'product_id, item_name, quantity, uqc_code, unit_price, gst_rate, products(hsn_sac_code, product_type)',
           )
           .eq('quotation_id', quotation['id']);
       if (!widget.duplicate) {
@@ -8373,7 +8373,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
         item.uqcCode = row['uqc_code']?.toString();
         item.productController.text = row['item_name']?.toString() ?? '';
         item.quantityController.text = _asDouble(row['quantity']).toString();
-        item.rateController.text = _asDouble(row['unit_price']).toString();
+        item.rateController.text = rateText(row['unit_price']);
         item.gstRateController.text = _asDouble(row['gst_rate']).toString();
         _items.add(item);
       }
@@ -8553,9 +8553,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
     appBar: _simplekAppBar(
       context,
       _isEditing ? 'Edit quotation' : 'New quotation',
-      subtitle: _isEditing
-          ? _numberController.text
-          : 'Number set automatically unless you type one',
+      subtitle: _isEditing ? _numberController.text : null,
     ),
     bottomNavigationBar: DesignSettings.modern.value && !_loadingExisting
         ? DocumentSaveBar(
@@ -8578,11 +8576,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
                     controller: _numberController,
                     enabled: !_saving,
                     validator: validateDocumentNumber,
-                    decoration: InputDecoration(
-                      helperText:
-                          'Leave blank for automatic numbering for your business.',
-                      errorText: _numberError,
-                    ),
+                    decoration: InputDecoration(errorText: _numberError),
                     onChanged: (_) => setState(() => _numberError = null),
                   ),
                 ),
@@ -8611,25 +8605,17 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _DateField(
-                        label: 'Quotation date',
-                        date: _quotationDate,
-                        onTap: () => _pickDate(false),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _DateField(
-                        label: 'Valid until',
-                        date: _validUntil,
-                        onTap: () => _pickDate(true),
-                      ),
-                    ),
-                  ],
+                _DatePair(
+                  first: _DateField(
+                    label: 'Quotation date',
+                    date: _quotationDate,
+                    onTap: () => _pickDate(false),
+                  ),
+                  second: _DateField(
+                    label: 'Valid until',
+                    date: _validUntil,
+                    onTap: () => _pickDate(true),
+                  ),
                 ),
                 const SizedBox(height: 22),
                 Row(
@@ -8723,6 +8709,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
     final item = _items[index];
     return _LineItemCard(
       item: item,
+      index: index,
       usesGst: _usesGst,
       onPick: () => _pickProduct(item),
       onChanged: () => setState(() {}),
@@ -8767,7 +8754,7 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
             .select(
               'item_name, quantity, uqc_code, unit_price, gst_rate, '
               'taxable_amount, tax_amount, total_amount, '
-              'products(hsn_sac_code)',
+              'products(hsn_sac_code, product_type)',
             )
             .eq('quotation_id', widget.quotation['id']),
         Supabase.instance.client
@@ -9320,15 +9307,30 @@ class InvoiceLineItem {
     : productController = TextEditingController(),
       quantityController = TextEditingController(text: '1'),
       rateController = TextEditingController(),
-      gstRateController = TextEditingController(text: '0');
+      gstRateController = TextEditingController(text: '0') {
+    // "110" becomes "110.00" when the Rate box loses focus (C15 c).
+    rateFocus.addListener(() {
+      if (rateFocus.hasFocus) return;
+      final text = rateController.text.trim();
+      if (text.isNotEmpty &&
+          double.tryParse(text.replaceAll(',', '')) != null) {
+        rateController.text = rateText(text);
+      }
+    });
+  }
 
   final TextEditingController productController;
   final TextEditingController quantityController;
   final TextEditingController rateController;
   final TextEditingController gstRateController;
   final quantityFocus = FocusNode();
+  final rateFocus = FocusNode();
   String? productId;
   String? uqcCode;
+
+  /// 'product' or 'service' for a saved item; null for a name typed for
+  /// this document only. Picks the card's icon and colour (C15 b).
+  String? productType;
 
   /// False for a business not registered under GST: no tax is charged.
   bool gstApplies;
@@ -9353,6 +9355,7 @@ class InvoiceLineItem {
   void readProduct(Map<String, dynamic>? product) {
     if (product == null) return;
     hsn = product['hsn_sac_code']?.toString() ?? '';
+    productType = product['product_type']?.toString() ?? productType;
   }
 
   /// Links this line to a saved product and fills its details.
@@ -9367,6 +9370,7 @@ class InvoiceLineItem {
   void useFreeText(String name) {
     productId = null;
     uqcCode = null;
+    productType = null;
     hsn = '';
     productController.text = name;
   }
@@ -9395,6 +9399,7 @@ class InvoiceLineItem {
 
   void dispose() {
     quantityFocus.dispose();
+    rateFocus.dispose();
     productController.dispose();
     quantityController.dispose();
     rateController.dispose();
@@ -9548,7 +9553,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       item.selectProduct(selected);
       final suggestedPrice = lastSellingPrice ?? catalogPrice;
       if (suggestedPrice != null) {
-        item.rateController.text = suggestedPrice.toString();
+        item.rateController.text = rateText(suggestedPrice);
       }
       if (selected['gst_rate'] != null) {
         item.gstRateController.text = selected['gst_rate'].toString();
@@ -9593,7 +9598,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       final rows = await Supabase.instance.client
           .from('invoice_items')
           .select(
-            'product_id, item_name, quantity, uqc_code, unit_price, gst_rate, products(hsn_sac_code)',
+            'product_id, item_name, quantity, uqc_code, unit_price, gst_rate, products(hsn_sac_code, product_type)',
           )
           .eq('invoice_id', source['id']);
       if (_isEditing) {
@@ -9614,7 +9619,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
         item.uqcCode = row['uqc_code']?.toString();
         item.productController.text = row['item_name']?.toString() ?? '';
         item.quantityController.text = row['quantity']?.toString() ?? '1';
-        item.rateController.text = row['unit_price']?.toString() ?? '';
+        item.rateController.text = rateText(row['unit_price']);
         item.gstRateController.text = row['gst_rate']?.toString() ?? '0';
         _items.add(item);
       }
@@ -9891,9 +9896,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
             : widget.sourceInvoice == null
             ? 'New invoice'
             : 'Duplicate invoice',
-        subtitle: _isEditing
-            ? _numberController.text
-            : 'Number set automatically unless you type one',
+        subtitle: _isEditing ? _numberController.text : null,
       ),
       bottomNavigationBar: DesignSettings.modern.value && !_loadingSource
           ? DocumentSaveBar(
@@ -9916,11 +9919,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                       controller: _numberController,
                       enabled: !_isSavingDraft,
                       validator: validateDocumentNumber,
-                      decoration: InputDecoration(
-                        helperText:
-                            'Leave blank for automatic numbering for your business.',
-                        errorText: _numberError,
-                      ),
+                      decoration: InputDecoration(errorText: _numberError),
                       onChanged: (_) => setState(() => _numberError = null),
                     ),
                   ),
@@ -9949,7 +9948,6 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                       'Customer GSTIN',
                       optional: true,
                       hint: '15 characters',
-                      helper: 'Needed for a B2B sale.',
                       inputFormatters: upperCaseCodeFormatters(15),
                       validator: (value) => gstinError(value),
                       onChanged: (value) {
@@ -9964,8 +9962,6 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                       label: 'Place of supply',
                       required: true,
                       value: _placeOfSupplyController.text,
-                      helperText:
-                          'Compared with your business state to choose CGST + SGST or IGST.',
                       onChanged: (state) => setState(
                         () => _placeOfSupplyController.text = state ?? '',
                       ),
@@ -9976,55 +9972,38 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: LabeledField(
-                          label: 'WhatsApp number',
-                          optional: true,
-                          child: TextFormField(
-                            controller: _customerPhoneController,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: LabeledField(
-                          label: 'Email',
-                          optional: true,
-                          child: TextFormField(
-                            controller: _customerEmailController,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(),
-                          ),
-                        ),
-                      ),
-                    ],
+                  LabeledField(
+                    label: 'WhatsApp number',
+                    optional: true,
+                    child: TextFormField(
+                      controller: _customerPhoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(),
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _DateField(
-                          label: 'Invoice date',
-                          date: _invoiceDate,
-                          onTap: () => _pickDate(isDueDate: false),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _DateField(
-                          label: 'Due date',
-                          date: _dueDate,
-                          emptyText: 'No due date',
-                          onTap: () => _pickDate(isDueDate: true),
-                        ),
-                      ),
-                    ],
+                  LabeledField(
+                    label: 'Email',
+                    optional: true,
+                    child: TextFormField(
+                      controller: _customerEmailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _DatePair(
+                    first: _DateField(
+                      label: 'Invoice date',
+                      date: _invoiceDate,
+                      onTap: () => _pickDate(isDueDate: false),
+                    ),
+                    second: _DateField(
+                      label: 'Due date',
+                      date: _dueDate,
+                      emptyText: 'No due date',
+                      onTap: () => _pickDate(isDueDate: true),
+                    ),
                   ),
                   const SizedBox(height: 22),
                   Row(
@@ -10124,6 +10103,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     final item = _items[index];
     return _LineItemCard(
       item: item,
+      index: index,
       usesGst: _usesGst,
       onPick: () => _pickProduct(item),
       onChanged: () => setState(() {}),
@@ -10255,7 +10235,7 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
             .from('invoice_items')
             .select(
               'product_id, item_name, quantity, uqc_code, unit_price, '
-              'gst_rate, products(hsn_sac_code)',
+              'gst_rate, products(hsn_sac_code, product_type)',
             )
             .eq('invoice_id', widget.invoiceId),
         client
@@ -10272,7 +10252,7 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
             ..readProduct(row['products'] as Map<String, dynamic>?)
             ..productController.text = row['item_name']?.toString() ?? ''
             ..quantityController.text = _num(row['quantity']).toString()
-            ..rateController.text = _num(row['unit_price']).toString()
+            ..rateController.text = rateText(row['unit_price'])
             ..gstRateController.text = _num(row['gst_rate']).toString(),
       ];
       final contacts = List<Map<String, dynamic>>.from(results[1] as List);

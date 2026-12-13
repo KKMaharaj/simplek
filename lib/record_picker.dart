@@ -479,10 +479,24 @@ class _PickedRecordField extends StatelessWidget {
     required this.onPick,
     required this.emptyError,
     this.icon = Icons.inventory_2_outlined,
+    this.leading,
+    this.showLabel = true,
+    this.showChange = true,
   });
 
   final String label;
   final String placeholder;
+
+  /// Shown in place of [icon] once something is chosen (C15: the item's
+  /// product or service tile).
+  final Widget? leading;
+
+  /// False when the card draws the label itself (the item cards).
+  final bool showLabel;
+
+  /// A small pencil to change the choice (C15 d). Item cards leave it out:
+  /// tapping the name changes the item.
+  final bool showChange;
 
   /// The chosen name, or '' when nothing is chosen.
   final String title;
@@ -507,7 +521,7 @@ class _PickedRecordField extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            FieldLabel(label, required: true),
+            if (showLabel) FieldLabel(label, required: true),
             Material(
               color: empty
                   ? theme.inputDecorationTheme.fillColor
@@ -530,10 +544,13 @@ class _PickedRecordField extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          empty ? Icons.search : icon,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        if (!empty && leading != null)
+                          leading!
+                        else
+                          Icon(
+                            empty ? Icons.search : icon,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: empty
@@ -550,9 +567,10 @@ class _PickedRecordField extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    // The full name, on two lines if needed (C15 a, d).
                                     Text(
                                       title,
-                                      maxLines: 1,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         fontSize: 16,
@@ -569,10 +587,18 @@ class _PickedRecordField extends StatelessWidget {
                                   ],
                                 ),
                         ),
-                        if (!empty)
-                          TextButton(
+                        if (!empty && showChange)
+                          IconButton(
                             onPressed: onPick,
-                            child: const Text('Change'),
+                            tooltip: 'Change',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 20,
+                              color: theme.brightness == Brightness.dark
+                                  ? SimplekColors.orange
+                                  : SimplekColors.orangeText,
+                            ),
                           ),
                       ],
                     ),
@@ -739,8 +765,10 @@ class _DescriptionField extends StatelessWidget {
       style: const TextStyle(fontSize: 16),
       textCapitalization: TextCapitalization.sentences,
       decoration: const InputDecoration(
+        // C15 h: no sample text, only a grey hint.
         hintText:
-            'Optional, e.g. Digital signature, valid 2 years, for Mr. Ravi Kumar',
+            'Optional note for your customer, e.g. details of the work, delivery or event.',
+        hintMaxLines: 2,
       ),
     ),
   );

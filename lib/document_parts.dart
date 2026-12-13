@@ -57,7 +57,18 @@ PreferredSizeWidget _simplekAppBar(
   );
 }
 
-/// A labelled date box that opens the date picker ("25 Nov 2026 ▾").
+/// A rate as typed into the Rate box: always 2 decimals ("110.00", C15 c).
+/// Empty stays empty.
+String rateText(Object? amount) {
+  if (amount == null || '$amount'.trim().isEmpty) return '';
+  final paise = Paise.parse(amount).value;
+  final whole = paise.abs() ~/ 100;
+  final cents = (paise.abs() % 100).toString().padLeft(2, '0');
+  return '${paise < 0 ? '-' : ''}$whole.$cents';
+}
+
+/// A labelled date box that opens the date picker: a calendar icon and the
+/// date in full ("13 Dec 2026"), no chevron (C15 f).
 class _DateField extends StatelessWidget {
   const _DateField({
     required this.label,
@@ -79,21 +90,62 @@ class _DateField extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         color: theme.inputDecorationTheme.fillColor,
+        semanticLabel: '$label: ${date == null ? emptyText : screenDate(date)}',
         child: InputDecorator(
           decoration: const InputDecoration(
-            suffixIcon: Icon(Icons.expand_more),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           ),
-          child: Text(
-            date == null ? emptyText : screenDate(date),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  date == null ? emptyText : screenDate(date),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                  style: const TextStyle(fontSize: 15.5),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 }
+
+/// Two date boxes side by side, or one above the other when there isn't
+/// room for both dates in full (C15 f).
+class _DatePair extends StatelessWidget {
+  const _DatePair({required this.first, required this.second});
+  final Widget first, second;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => constraints.maxWidth >= 300
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 12),
+              Expanded(child: second),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 12), second],
+          ),
+  );
+}
+
+/// The height shared by the Qty, Rate and GST boxes, so they line up.
+const double _lineFieldHeight = 48;
 
 /// − [qty] + : whole steps, the field still accepts decimals.
 class _QuantityStepper extends StatelessWidget {
@@ -105,6 +157,9 @@ class _QuantityStepper extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onChanged;
+
+  /// Width of the whole stepper: two 34 px buttons and a 46 px number.
+  static const double width = 116;
 
   void _step(int by) {
     final current = double.tryParse(controller.text.trim()) ?? 0;
@@ -127,14 +182,15 @@ class _QuantityStepper extends StatelessWidget {
         semanticLabel: tooltip,
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(icon, size: 20, color: theme.colorScheme.onSurface),
+          width: 34,
+          height: _lineFieldHeight - 2,
+          child: Icon(icon, size: 18, color: theme.colorScheme.onSurface),
         ),
       ),
     );
     return Container(
-      height: 48,
+      width: width,
+      height: _lineFieldHeight,
       decoration: BoxDecoration(
         color: dark ? SimplekColors.darkField : SimplekColors.skyTint,
         borderRadius: BorderRadius.circular(12),
@@ -143,11 +199,9 @@ class _QuantityStepper extends StatelessWidget {
         ),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           button(Icons.remove, 'Less', () => _step(-1)),
-          SizedBox(
-            width: 56,
+          Expanded(
             child: TextFormField(
               controller: controller,
               focusNode: focusNode,
@@ -161,7 +215,7 @@ class _QuantityStepper extends StatelessWidget {
                 isDense: true,
                 filled: true,
                 fillColor: theme.colorScheme.surface,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: OutlineInputBorder(
@@ -186,17 +240,23 @@ class _QuantityStepper extends StatelessWidget {
   }
 }
 
-/// One item on a document: the chosen product, quantity, rate, GST and the
-/// line amount.
+/// One item on a document (C15): a number badge, the product or service
+/// tile and its full name (tap to change), a small trash icon, then one
+/// aligned row of Qty | Rate | GST % and the line amount. Every other card
+/// has a light background so the items are easy to tell apart.
 class _LineItemCard extends StatelessWidget {
   const _LineItemCard({
     required this.item,
+    required this.index,
     required this.usesGst,
     required this.onPick,
     required this.onChanged,
     this.onRemove,
   });
   final InvoiceLineItem item;
+
+  /// 0-based; the badge shows index + 1.
+  final int index;
   final bool usesGst;
   final VoidCallback onPick;
   final VoidCallback onChanged;
@@ -205,58 +265,122 @@ class _LineItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     Widget numberField(
       TextEditingController controller,
       String label, {
+      FocusNode? focusNode,
       String? prefix,
-      String? suffix,
       required String? Function(double? value) check,
     }) => LabeledField(
       label: label,
       child: TextFormField(
         controller: controller,
+        focusNode: focusNode,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        style: const TextStyle(fontSize: 16),
+        style: const TextStyle(fontSize: 15.5),
         onChanged: (_) => onChanged(),
-        decoration: InputDecoration(prefixText: prefix, suffixText: suffix),
+        decoration: InputDecoration(
+          prefixText: prefix,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 14,
+          ),
+          errorMaxLines: 2,
+        ),
         validator: (value) => check(double.tryParse(value?.trim() ?? '')),
       ),
+    );
+    final service = item.productType == 'service';
+    final badge = Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: dark ? SimplekColors.darkLine : SimplekColors.navyTint,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        '${index + 1}',
+        style: inter(
+          13,
+          FontWeight.w700,
+          dark ? Colors.white : SimplekColors.navy2,
+        ),
+      ),
+    );
+    final rate = numberField(
+      item.rateController,
+      'Rate',
+      focusNode: item.rateFocus,
+      prefix: '₹ ',
+      check: (value) => value == null || value < 0 ? 'Enter the rate' : null,
+    );
+    final gst = numberField(
+      item.gstRateController,
+      'GST %',
+      check: (value) =>
+          value == null || value < 0 || value > 100 ? 'Enter 0 to 100' : null,
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SectionCard(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        color: index.isOdd
+            ? (dark ? SimplekColors.darkField : SimplekColors.page)
+            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Expanded(
-                  child: _PickedRecordField(
-                    label: 'Product or service',
-                    placeholder: 'Choose a product or service',
-                    title: item.productController.text,
-                    subtitle: item.summary,
-                    emptyError: 'Choose a product or service',
-                    onPick: onPick,
+                badge,
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: FieldLabel('Product or service', required: true),
                   ),
                 ),
-                if (onRemove != null) ...[
-                  const SizedBox(width: 8),
-                  SquareIconButton(
-                    icon: Icons.close,
-                    tooltip: 'Remove this item',
-                    onPressed: onRemove,
+                if (onRemove != null)
+                  Transform.translate(
+                    offset: const Offset(6, 0),
+                    child: IconButton(
+                      onPressed: onRemove,
+                      tooltip: 'Remove this item',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                ],
               ],
             ),
+            const SizedBox(height: 4),
+            _PickedRecordField(
+              label: 'Product or service',
+              showLabel: false,
+              showChange: false,
+              placeholder: 'Choose a product or service',
+              title: item.productController.text,
+              subtitle: item.summary,
+              emptyError: 'Choose a product or service',
+              leading: IconTile(
+                service ? Icons.sell_outlined : Icons.inventory_2_outlined,
+                tone: service ? TileTone.sky : TileTone.orange,
+                size: 36,
+              ),
+              onPick: onPick,
+            ),
             const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final qty = SizedBox(
-                  width: 148,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: _QuantityStepper.width,
                   child: LabeledField(
                     label: 'Qty',
                     child: _QuantityStepper(
@@ -265,47 +389,14 @@ class _LineItemCard extends StatelessWidget {
                       onChanged: onChanged,
                     ),
                   ),
-                );
-                final rate = numberField(
-                  item.rateController,
-                  'Rate',
-                  prefix: '₹ ',
-                  check: (value) =>
-                      value == null || value < 0 ? 'Enter the rate' : null,
-                );
-                final gst = numberField(
-                  item.gstRateController,
-                  'GST',
-                  suffix: '%',
-                  check: (value) => value == null || value < 0 || value > 100
-                      ? 'Enter 0 to 100'
-                      : null,
-                );
-                final priceRow = Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 3, child: rate),
-                    if (usesGst) ...[
-                      const SizedBox(width: 10),
-                      Expanded(flex: 2, child: gst),
-                    ],
-                  ],
-                );
-                if (constraints.maxWidth >= 420) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      qty,
-                      const SizedBox(width: 10),
-                      Expanded(child: priceRow),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [qty, const SizedBox(height: 10), priceRow],
-                );
-              },
+                ),
+                const SizedBox(width: 8),
+                Expanded(flex: 3, child: rate),
+                if (usesGst) ...[
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: gst),
+                ],
+              ],
             ),
             const SizedBox(height: 10),
             Row(
@@ -318,6 +409,7 @@ class _LineItemCard extends StatelessWidget {
                 ),
                 Text(
                   rupees(item.total.inRupees),
+                  textAlign: TextAlign.right,
                   style: inter(
                     17,
                     FontWeight.w700,
