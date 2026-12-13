@@ -256,3 +256,73 @@ before vouchers); only the data differs:
   counts (not drafts, cancelled or deleted).
 - The exporter is a Supabase edge function (`tally-export`); the same file
   runs under `node --test` for the tests, so it has no Deno imports.
+
+### Motion (owner's chat request, 11 Dec 2026)
+
+"Cheap → premium, 5 motion fixes", applied to the app and the website.
+Timing lives in one place: `lib/motion.dart` (app) and the `--ease-out`,
+`--dur*` and `--stagger` variables at the top of `website/index.html`.
+- **Easing:** ease-out `cubic-bezier(0.23, 1, 0.32, 1)`, never linear.
+- **Stagger:** rows in every `RowGroup` (all lists) and `.reveal` cards on
+  the website arrive 40 ms apart, the first 8 only, so long lists never wait.
+- **Press:** buttons and tiles shrink to **96%** and spring back. This
+  overrides BUILD-STANDARDS 4 (98%) on the owner's request. Full-width list
+  rows use 98.5% so the card edge doesn't jump.
+- **Duration:** 150 / 250 / 300 ms. The splash fade went from linear 350 ms
+  to ease-out 300 ms.
+- **Origin:** popup menus open just under their button
+  (`PopupMenuPosition.under`) with a 250 ms ease-out.
+- Reduced motion (phone or browser setting) turns the entrances off.
+- **Needs hand test:** `flutter analyze` and `flutter test` were not run when
+  this was written (no Flutter where it was edited). Run both before pushing.
+
+### Settings and pricing screens (owner's chat request, 11 Dec 2026)
+
+Two more videos: "4 steps to a better settings screen" and "4 UI mistakes that
+make a paywall look cheap".
+- **More page:** the seven rows are now two titled groups, "Your business" and
+  "Account". Every row opens a screen, so every row keeps its arrow. Log out
+  stays on its own under them, with no arrow (it is an action).
+- **Your data and privacy:** "Delete my account" is now last on the screen, on
+  its own and in red (`DangerAction` in `ui_kit.dart`), with no arrow. "Download
+  my data" lost its arrow because it starts the download instead of opening a
+  screen.
+- **One icon tone:** menu icons on More, Settings and Your data and privacy are
+  all sky. Orange is kept for buttons and warnings. Customer initials keep their
+  own colours.
+- **Website pricing:** the yearly price now reads "₹1,500 a year: just ₹125 a
+  month · Save 50%" (from ₹250 × 12). When the 29 Nov pricing change
+  (₹99 / ₹999) goes live, update both figures: ₹999 is ₹83 a month, save 16%.
+  Feature icons on the website now use one tile colour.
+- **Needs hand test** with the motion changes above.
+
+### Buttons (owner's chat request, 12 Dec 2026)
+
+From "11 app buttons that don't feel like AI slop", applied where Simplek has
+that kind of button:
+- **Spinner, then check:** "Save business profile" (`ProgressButton` in
+  `ui_kit.dart`). It shows a spinner while saving, then a check and "Saved",
+  then goes back. Nothing shows if a field is wrong.
+- **Shake on a wrong code:** the password-reset code box shakes, the digits turn
+  red and the phone buzzes (`Shake` in `motion.dart`). The red clears when the
+  code is changed or a new one is sent.
+- **"Copied":** the Copy button for a temporary password (super admin) now says
+  "Copied" with a check for a moment (`CopyButton`).
+- **Not used:** hold or slide to confirm (deletes already ask in a dialog), heart
+  pop, button growing into a screen, plus menu (New already opens a sheet),
+  liquid glass, and bouncy switches (Flutter's Material switch has a fixed
+  animation).
+- **Needs hand test** with the changes above.
+
+### App feel (owner's chat request, 13 Dec 2026)
+
+From "How to make your app look and feel 10x better". Most of it was already in
+place (empty states with an icon and an action, skeleton rows, outlined/filled
+tab icons, the 11–12 Dec motion and button work). Added:
+- **Firmer buzz for finished tasks:** saving an invoice, a quotation, a customer,
+  recording a payment and the "Saved" check now give a medium buzz; ordinary taps
+  keep the light one.
+- **Human wording:** Search everything now says "Nothing matches that. Try part
+  of a name, a phone number or an invoice number." instead of "No matching
+  records.", and Reports says "Try a wider date range."
+- **Needs hand test** with the changes above.
