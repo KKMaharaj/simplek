@@ -45,6 +45,7 @@ part 'record_picker.dart';
 part 'customer_form.dart';
 part 'document_parts.dart';
 part 'invoice_delete.dart';
+part 'item_documents.dart';
 part 'server_lists.dart';
 part 'privacy_pages.dart';
 part 'session.dart';
@@ -888,6 +889,14 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 }
+
+/// C11: the invoices and quotations that contain [product].
+Future<void> _viewItemDocuments(
+  BuildContext context,
+  Map<String, dynamic> product,
+) => Navigator.of(context).push(
+  MaterialPageRoute<void>(builder: (_) => ItemDocumentsPage(product: product)),
+);
 
 void _openPage(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -11991,7 +12000,10 @@ class _ProductsPageState extends State<ProductsPage>
       ),
       title: product['name']?.toString() ?? 'Unnamed item',
       subtitle: details,
-      onTap: BusinessAccess.readOnly ? null : () => _editProduct(product),
+      // An accountant (view only) opens the item's invoices instead.
+      onTap: BusinessAccess.readOnly
+          ? () => _viewItemDocuments(context, product)
+          : () => _editProduct(product),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -12009,15 +12021,21 @@ class _ProductsPageState extends State<ProductsPage>
             PopupMenuButton<String>(
               popUpAnimationStyle: Motion.menu,
               tooltip: 'Item actions',
-              onSelected: (value) => value == 'edit'
-                  ? _editProduct(product)
-                  : _removeCatalogEntry(
-                      context,
-                      'products',
-                      product,
-                      rows.refresh,
-                    ),
+              onSelected: (value) => switch (value) {
+                'invoices' => _viewItemDocuments(context, product),
+                'edit' => _editProduct(product),
+                _ => _removeCatalogEntry(
+                  context,
+                  'products',
+                  product,
+                  rows.refresh,
+                ),
+              },
               itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'invoices',
+                  child: Text('View invoices for this item'),
+                ),
                 PopupMenuItem(value: 'edit', child: Text('Edit item')),
                 PopupMenuItem(value: 'delete', child: Text('Delete item')),
               ],
@@ -12294,6 +12312,19 @@ class _AddProductPageState extends State<AddProductPage> {
                     'Item details',
                     'Set up an item once and reuse it in your documents.',
                   ),
+                // C11: the item's invoices, from its own page.
+                if (_isEditing && widget.product!['id'] != null) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          _viewItemDocuments(context, widget.product!),
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: const Text('View invoices for this item'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 LabeledField(
                   label: 'Item Type',
                   child: DropdownButtonFormField<String>(

@@ -15,6 +15,7 @@ enum DatePreset {
   today('Today', 'today'),
   last7Days('Last 7 days', 'last_7_days'),
   thisMonth('This month', 'this_month'),
+  lastMonth('Last month', 'last_month'),
   thisQuarter('This quarter', 'this_quarter'),
   thisYear('This year', 'this_year'),
   custom('Custom', 'custom');
@@ -56,6 +57,14 @@ class DatePeriod {
           span(
             DateTime(day.year, day.month),
             DateTime(day.year, day.month + 1, 0),
+          ),
+        );
+      case DatePreset.lastMonth:
+        return DatePeriod._(
+          preset,
+          span(
+            DateTime(day.year, day.month - 1),
+            DateTime(day.year, day.month, 0),
           ),
         );
       case DatePreset.thisQuarter:
