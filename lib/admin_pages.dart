@@ -566,7 +566,7 @@ class _AdminHeader extends StatelessWidget {
   );
 }
 
-/// "212 / 250" with a bar: sky, orange from 80%, red when over.
+/// "42 / 50" with a bar: sky, orange from 80%, red when over.
 class _UsageBar extends StatelessWidget {
   const _UsageBar({required this.used, required this.allowed});
   final int used;
@@ -3711,7 +3711,7 @@ abstract final class MyPlan {
     }
   }
 
-  /// "212 of 250 invoices used", or null without a limit.
+  /// "42 of 50 free invoices used", or null without a limit.
   static String? usageText(Map<String, dynamic>? plan) {
     final allowed = (plan?['allowed'] as num?)?.toInt();
     if (plan == null || allowed == null) return null;
@@ -3727,7 +3727,7 @@ abstract final class MyPlan {
   }
 }
 
-/// "Your plan: Free · 212 of 250 invoices used" with Upgrade (Settings, Home).
+/// "Your plan: Free · 42 of 50 free invoices used" with Upgrade (Settings, Home).
 class PlanCard extends StatelessWidget {
   const PlanCard({super.key, this.onlyWhenNear = false});
 
@@ -3786,7 +3786,8 @@ class PlanCard extends StatelessWidget {
   );
 }
 
-/// "You've used all 250 free invoices…" with Upgrade / Contact us.
+/// The server's "You've used your 50 free invoices. Upgrade to Unlimited: …" with
+/// Upgrade / Contact us. The numbers come from the plan, never from the app.
 Future<void> showPlanLimitDialog(BuildContext context, String message) =>
     showDialog<void>(
       context: context,
@@ -3811,4 +3812,6 @@ Future<void> showPlanLimitDialog(BuildContext context, String message) =>
 
 /// True for the server's plan-limit refusal.
 bool isPlanLimitError(Object error) =>
-    '$error'.contains("You've used all") || '$error'.contains('PLAN_LIMIT');
+    '$error'.contains("You've used your") ||
+    '$error'.contains("You've used all") ||
+    '$error'.contains('PLAN_LIMIT');

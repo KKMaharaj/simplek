@@ -15,7 +15,8 @@ Widget _app(Widget child) => MaterialApp(
 
 Map<String, dynamic> _plan(
   int used, {
-  int? allowed = 250,
+  // The Free plan of 13 Dec 2026; the app never has its own copy.
+  int? allowed = 50,
   String period = 'lifetime',
 }) => {
   'plan_code': 'free',
@@ -34,47 +35,52 @@ void main() {
 
   group('plan usage', () {
     test('words and the 80% notice', () {
-      expect(MyPlan.usageText(_plan(212)), '212 of 250 free invoices used');
+      expect(MyPlan.usageText(_plan(12)), '12 of 50 free invoices used');
       expect(
         MyPlan.usageText(_plan(12, period: 'monthly')),
-        '12 of 250 free invoices used this month',
+        '12 of 50 free invoices used this month',
       );
       expect(MyPlan.usageText(_plan(640, allowed: null)), isNull);
-      expect(MyPlan.nearLimit(_plan(199)), isFalse);
-      expect(MyPlan.nearLimit(_plan(200)), isTrue);
-      expect(MyPlan.nearLimit(_plan(240)), isTrue);
+      expect(MyPlan.nearLimit(_plan(39)), isFalse);
+      expect(MyPlan.nearLimit(_plan(40)), isTrue); // 80% of 50
+      expect(MyPlan.nearLimit(_plan(48)), isTrue);
+      // Another limit works the same way: the 80% comes from the plan.
+      expect(MyPlan.nearLimit(_plan(199, allowed: 250)), isFalse);
+      expect(MyPlan.nearLimit(_plan(200, allowed: 250)), isTrue);
       expect(MyPlan.nearLimit(_plan(999, allowed: null)), isFalse);
     });
 
-    testWidgets('Settings: "Your plan: Free · 212 of 250…" with Upgrade', (
+    testWidgets('Settings: "Your plan: Free · 12 of 50…" with Upgrade', (
       tester,
     ) async {
-      MyPlan.current.value = _plan(212);
+      MyPlan.current.value = _plan(12);
       await tester.pumpWidget(_app(const PlanCard()));
       expect(
-        find.text('Your plan: Free · 212 of 250 free invoices used'),
+        find.text('Your plan: Free · 12 of 50 free invoices used'),
         findsOneWidget,
       );
       expect(find.text('Upgrade'), findsOneWidget);
     });
 
     testWidgets('Home shows the notice only from 80%', (tester) async {
-      MyPlan.current.value = _plan(100);
+      MyPlan.current.value = _plan(39);
       await tester.pumpWidget(_app(const PlanCard(onlyWhenNear: true)));
       expect(find.textContaining('free invoices'), findsNothing);
-      MyPlan.current.value = _plan(200);
+      MyPlan.current.value = _plan(40);
       await tester.pump();
-      expect(
-        find.text("You've used 200 of 250 free invoices."),
-        findsOneWidget,
-      );
+      expect(find.text("You've used 40 of 50 free invoices."), findsOneWidget);
     });
 
     test('the server refusal is recognised', () {
       expect(
         isPlanLimitError(
-          "You've used all 250 free invoices. Upgrade to keep creating invoices.",
+          "You've used your 50 free invoices. Upgrade to Unlimited: ₹99 a "
+          'month or ₹999 a year.',
         ),
+        isTrue,
+      );
+      expect(
+        isPlanLimitError("You've used all 600 invoices in your plan."),
         isTrue,
       );
       expect(isPlanLimitError('PLAN_LIMIT'), isTrue);

@@ -15,6 +15,7 @@ declare
   usage jsonb;
   result jsonb;
   deleted_id uuid := gen_random_uuid();
+  free_limit integer := (select invoice_limit from public.plans where code = 'free');
   header jsonb := '{"customer_name":"SA customer","invoice_date":"2096-05-01",
     "subtotal":100,"tax_amount":0,"total_amount":100}';
   items jsonb := '[{"item_name":"SA item","quantity":1,"unit_price":100,
@@ -110,7 +111,10 @@ begin
   insert into public.invoices (user_id, invoice_number, customer_name, invoice_date, status)
     values (owner_id, 'QSA/DRAFT/1', 'Draft', '2096-05-01', 'draft');
   usage := public.my_plan();
-  if (usage ->> 'used')::int <> 3 or (usage ->> 'allowed')::int <> 250
+  -- The limit is the Free plan's own (50 from 13 Dec 2026), never a number
+  -- written into the test.
+  if (usage ->> 'used')::int <> 3
+     or (usage ->> 'allowed')::int <> free_limit
      or usage ->> 'plan_code' <> 'free' then
     raise exception 'Usage wrong: %', usage;
   end if;
@@ -154,7 +158,7 @@ begin
   begin
     perform public.save_invoice(gen_random_uuid(), header, items, false, 'QSA');
   exception when raise_exception then
-    if sqlerrm not like 'You''ve used all 3 free invoices%' then raise; end if;
+    if sqlerrm not like 'You''ve used your 3 free invoices.%' then raise; end if;
     failed := true;
   end;
   if not failed then raise exception 'The limit was not enforced'; end if;
