@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simplek: GST invoicing made simple</title>
-  <meta name="description" content="Create GST invoices in a minute, share them on WhatsApp and get paid. Free for 30 invoices a month. Android app and web.">
+  <meta name="description" content="Create GST and simple invoices in a minute, share them on WhatsApp and get paid. Your first 50 invoices are free, no card needed.">
   <meta name="theme-color" content="#0B1A33">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -134,6 +134,8 @@
     .plan .btn { margin-top: auto; }
     .plan.featured { background: var(--navy); border-color: var(--navy); color: var(--white); }
     .plan.featured .price small, .plan.featured > p, .plan.featured .ticks li { color: #C9D6EA; }
+    /* Pricing rule (11 Dec 2026): show the yearly price per month and what it saves. */
+    .save { display: inline-block; margin-left: 6px; font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--sky-tint); color: var(--navy); white-space: nowrap; }
     .popular { position: absolute; top: -13px; right: 24px; background: var(--orange); color: var(--navy); font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
 
     /* FAQ */
@@ -207,14 +209,14 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div>
-          <p class="eyebrow">GST billing for Indian businesses</p>
+          <p class="eyebrow">Built for one job: GST invoices</p>
           <h1>Invoices in a minute. <span class="second">No accounting software needed.</span></h1>
           <p class="lead">Create a GST invoice, share it on WhatsApp, and get paid. Your accountant gets GSTR-1 and Tally files, ready to use.</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="app/?signup=1">Start free</a>
             <a class="btn btn-outline" href="app/">Log in</a>
           </div>
-          <p class="assurance"><span>Free for 30 invoices a month</span> · <span>Android app and web</span> · <span>A login for your accountant</span></p>
+          <p class="assurance"><span>First 50 invoices free</span> · <span>No card needed</span> · <span>A login for your accountant</span></p>
         </div>
         <div class="showcase" aria-label="The Simplek app and an invoice made with it">
           <div class="invoice-card">
@@ -354,33 +356,34 @@
       <div class="wrap">
         <div class="section-head reveal">
           <h2>Simple pricing too</h2>
-          <p class="lead">Start free. Pay only if you send more than 30 invoices in a month.</p>
+          <p class="lead">Your first 50 invoices are free. No card, no billing. After that, ₹99 a month.</p>
         </div>
         <div class="plans">
           <div class="plan reveal">
             <h3>Free</h3>
             <div class="price">₹0</div>
-            <p>Up to 30 invoices a month</p>
+            <p>Your first 50 invoices</p>
             <ul class="ticks">
-              <li>GST invoices and quotations</li>
+              <li>GST and non-GST invoices and quotations</li>
               <li>Payments and reports</li>
-              <li>Android app and web</li>
+              <li>No card needed</li>
             </ul>
             <a class="btn btn-outline-dark" href="app/?signup=1">Start free</a>
           </div>
           <div class="plan featured reveal">
             <span class="popular">Most popular</span>
             <h3>Unlimited</h3>
-            <div class="price">₹250 <small>/ month</small></div>
-            <p>or ₹1,500 for a year</p>
+            <div class="price">₹99 <small>/ month</small></div>
+            <p>or ₹999 a year: just ₹83 a month <span class="save">Save 16%</span></p>
             <ul class="ticks">
               <li>Unlimited invoices</li>
               <li>Everything in Free</li>
-              <li>Upgrade whenever you need it</li>
+              <li>Upgrade when you reach 50</li>
             </ul>
             <a class="btn btn-primary" href="app/?signup=1">Start free</a>
           </div>
         </div>
+        <p class="lead" style="margin-top:20px;font-size:15px">Every invoice you create counts toward your 50 free invoices, even if you delete it later. Drafts don't count.</p>
       </div>
     </section>
 
