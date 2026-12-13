@@ -34,6 +34,7 @@ Future<void> _loadFonts() async {
   }
   var dir = File(Platform.resolvedExecutable).parent;
   while (!Directory('${dir.path}/artifacts/material_fonts').existsSync()) {
+    if (dir.parent.path == dir.path) return; // not found: test fonts
     dir = dir.parent;
   }
   final icons = FontLoader('MaterialIcons')
@@ -95,6 +96,8 @@ final _rateBox = find.byWidgetPredicate(
 );
 
 void main() {
+  // The app's fonts (in the repo), so line breaks are measured as in the
+  // app. The Material icon font is only loaded where flutter_tester has it.
   setUpAll(_loadFonts);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
