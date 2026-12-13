@@ -123,6 +123,11 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   bool _codeSent = false;
   bool _busy = false;
   String? _error;
+
+  /// Goes up on each wrong code, to shake the box; [_wrong] keeps the digits
+  /// red until they are changed (button rule 4, 12 Dec 2026).
+  int _shakes = 0;
+  bool _wrong = false;
   int _tries = 0;
   int _wait = 0;
   Timer? _timer;
@@ -163,6 +168,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       setState(() {
         _codeSent = true;
         _tries = 0;
+        _wrong = false;
       });
       _startCountdown();
     } catch (error) {
@@ -175,7 +181,10 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   Future<void> _verify() async {
     final code = cleanResetCode(_code.text);
     if (!validResetCode(code)) {
-      setState(() => _error = 'Enter the whole code from the email.');
+      setState(() {
+        _error = 'Enter the whole code from the email.';
+        _shakes++;
+      });
       return;
     }
     setState(() {
@@ -199,11 +208,13 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       PasswordReset.recovering.value = false;
       if (!mounted) return;
       _tries++;
-      setState(
-        () => _error = _tries >= PasswordReset.maxTries
+      setState(() {
+        _error = _tries >= PasswordReset.maxTries
             ? 'Too many wrong codes. Tap Resend code for a new one.'
-            : resetCodeError(error),
-      );
+            : resetCodeError(error);
+        _shakes++;
+        _wrong = true;
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -217,6 +228,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       _error = null;
       _wait = 0;
       _tries = 0;
+      _wrong = false;
     });
   }
 
@@ -282,31 +294,39 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                     const SizedBox(height: 14),
                     LabeledField(
                       label: 'Code',
-                      child: TextField(
-                        controller: _code,
-                        autofocus: true,
-                        keyboardType: TextInputType.number,
-                        autofillHints: const [AutofillHints.oneTimeCode],
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(10),
-                        ],
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          letterSpacing: 6,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: 'Code from the email',
-                          hintStyle: TextStyle(
-                            fontSize: 16,
-                            letterSpacing: 0,
-                            fontWeight: FontWeight.w400,
+                      // Shakes and turns red on a wrong code (button rule 4).
+                      child: Shake(
+                        trigger: _shakes,
+                        child: TextField(
+                          controller: _code,
+                          autofocus: true,
+                          keyboardType: TextInputType.number,
+                          autofillHints: const [AutofillHints.oneTimeCode],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10),
+                          ],
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 22,
+                            letterSpacing: 6,
+                            fontWeight: FontWeight.w600,
+                            color: _wrong ? SimplekColors.danger : null,
                           ),
+                          decoration: const InputDecoration(
+                            hintText: 'Code from the email',
+                            hintStyle: TextStyle(
+                              fontSize: 16,
+                              letterSpacing: 0,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                          onChanged: (_) {
+                            if (_wrong) setState(() => _wrong = false);
+                          },
+                          onSubmitted: (_) =>
+                              _busy || tooManyTries ? null : _verify(),
                         ),
-                        onSubmitted: (_) =>
-                            _busy || tooManyTries ? null : _verify(),
                       ),
                     ),
                     const SizedBox(height: 16),

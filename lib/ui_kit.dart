@@ -474,6 +474,155 @@ class DangerAction extends StatelessWidget {
   }
 }
 
+/// A filled button that turns into a spinner while [onPressed] runs, then a
+/// check and [doneLabel] for a moment when it returns true (button rule 1,
+/// 12 Dec 2026). When it returns false (say, a field is wrong) it just goes
+/// back to normal.
+class ProgressButton extends StatefulWidget {
+  const ProgressButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.busyLabel = 'Saving…',
+    this.doneLabel = 'Saved',
+  });
+  final String label;
+  final IconData icon;
+  final String busyLabel;
+  final String doneLabel;
+  final Future<bool> Function()? onPressed;
+
+  @override
+  State<ProgressButton> createState() => _ProgressButtonState();
+}
+
+enum _Phase { idle, busy, done }
+
+class _ProgressButtonState extends State<ProgressButton> {
+  _Phase _phase = _Phase.idle;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _run() async {
+    if (_phase == _Phase.busy) return;
+    _reset?.cancel();
+    setState(() => _phase = _Phase.busy);
+    var ok = false;
+    try {
+      ok = await widget.onPressed!();
+    } finally {
+      if (mounted) {
+        setState(() => _phase = ok ? _Phase.done : _Phase.idle);
+        if (ok) {
+          // Firmer than a normal tap: it is a confirmation (app-feel rule 4).
+          unawaited(HapticFeedback.mediumImpact());
+          _reset = Timer(const Duration(milliseconds: 1600), () {
+            if (mounted) setState(() => _phase = _Phase.idle);
+          });
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (_phase) {
+      _Phase.busy => Builder(
+        key: const ValueKey('busy'),
+        builder: (context) => SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: IconTheme.of(context).color,
+          ),
+        ),
+      ),
+      _Phase.done => const Icon(Icons.check_rounded, key: ValueKey('done')),
+      _Phase.idle => Icon(widget.icon, key: const ValueKey('idle')),
+    };
+    final label = switch (_phase) {
+      _Phase.busy => widget.busyLabel,
+      _Phase.done => widget.doneLabel,
+      _Phase.idle => widget.label,
+    };
+    return FilledButton.icon(
+      // Stays coloured while busy; a second press is ignored.
+      onPressed: widget.onPressed == null ? null : _run,
+      icon: AnimatedSwitcher(
+        duration: Motion.base,
+        switchInCurve: Motion.spring,
+        switchOutCurve: Motion.easeOut,
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: animation,
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: icon,
+      ),
+      label: AnimatedSwitcher(
+        duration: Motion.fast,
+        child: Text(label, key: ValueKey(label)),
+      ),
+    );
+  }
+}
+
+/// "Copy" that says "Copied" with a check for a moment, then goes back
+/// (button rule 7, 12 Dec 2026).
+class CopyButton extends StatefulWidget {
+  const CopyButton({super.key, required this.text, this.label = 'Copy'});
+  final String text;
+  final String label;
+
+  @override
+  State<CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends State<CopyButton> {
+  bool _copied = false;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.text));
+    unawaited(HapticFeedback.selectionClick());
+    if (!mounted) return;
+    _reset?.cancel();
+    setState(() => _copied = true);
+    _reset = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: _copy,
+    icon: AnimatedSwitcher(
+      duration: Motion.base,
+      switchInCurve: Motion.spring,
+      transitionBuilder: (child, animation) =>
+          ScaleTransition(scale: animation, child: child),
+      child: Icon(
+        _copied ? Icons.check_rounded : Icons.copy_rounded,
+        key: ValueKey(_copied),
+        size: 18,
+      ),
+    ),
+    label: Text(_copied ? 'Copied' : widget.label),
+  );
+}
+
 /// The 44 px square outline icon button used in top bars.
 class SquareIconButton extends StatelessWidget {
   const SquareIconButton({

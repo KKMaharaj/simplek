@@ -1413,10 +1413,7 @@ class _AdminBusinessPageState extends State<AdminBusinessPage> {
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Clipboard.setData(ClipboardData(text: password)),
-              child: const Text('Copy'),
-            ),
+            CopyButton(text: password),
             FilledButton(
               onPressed: () => Navigator.pop(dialog),
               child: const Text('Done'),

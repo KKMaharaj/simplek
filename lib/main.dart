@@ -5501,12 +5501,13 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
     if (path != null && mounted) setState(() => _signaturePath = path);
   }
 
-  Future<void> _saveProfile() async {
+  /// True when it saved, so the button can show its check.
+  Future<bool> _saveProfile() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Check the fields marked in red.')),
       );
-      return;
+      return false;
     }
     final registered = _gstRegistered == true;
     await BusinessSettings.setGstRegistered(registered);
@@ -5538,7 +5539,7 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
       'invoiceTheme': _invoiceTheme,
     };
     await BusinessSettings.saveProfile(after);
-    if (!mounted) return;
+    if (!mounted) return true;
     final note = profileChangeShowsOnOldInvoices(before, after)
         ? ' ${oldInvoicesNote(gst: registered)}'
         : '';
@@ -5548,6 +5549,7 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
         duration: Duration(seconds: note.isEmpty ? 4 : 8),
       ),
     );
+    return true;
   }
 
   Future<void> _lookupIfsc(String value) async {
@@ -5945,10 +5947,11 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
+                  // Spinner while saving, then a check (button rule 1).
+                  ProgressButton(
                     onPressed: _saveProfile,
-                    icon: const Icon(Icons.save_outlined),
-                    label: const Text('Save business profile'),
+                    icon: Icons.save_outlined,
+                    label: 'Save business profile',
                   ),
                   const SizedBox(height: 20),
                   Card(
