@@ -96,7 +96,7 @@
 ## Needs owner's confirmation
 
 - **C5 and C8, deploy two new Edge Functions (owner, two commands).**
-   (C5) and  (C8). My deploy was
+  `accountant-invite` (C5) and `admin-login-alert` (C8). My deploy was
   blocked by a permission check, so they aren't running yet. Without
   `admin-login-alert` the admin login works but no alert email is sent. Without
   `accountant-invite` the server part of the invite isn't running. Until it is, "Give access" still works as before, Remove
