@@ -73,9 +73,18 @@ abstract final class BusinessAccess {
     );
   }
 
-  static Future<void> invite(String email) => _client
-      .from('business_access')
-      .insert({'accountant_email': email.trim().toLowerCase()});
+  /// Adds an accountant (C5: with an optional mobile); returns the row id.
+  static Future<String> invite(String email, {String mobile = ''}) async {
+    final row = await _client
+        .from('business_access')
+        .insert({
+          'accountant_email': email.trim().toLowerCase(),
+          'accountant_mobile': mobile,
+        })
+        .select('id')
+        .single();
+    return row['id'].toString();
+  }
 
   static Future<void> remove(String id) =>
       _client.from('business_access').delete().eq('id', id);

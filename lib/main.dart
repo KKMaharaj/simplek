@@ -40,6 +40,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
+part 'accountant_invites.dart';
 part 'business_forms.dart';
 part 'record_picker.dart';
 part 'customer_form.dart';
@@ -665,6 +666,13 @@ class _AuthGateState extends State<AuthGate> {
     });
     PasswordReset.recovering.addListener(_onRecoveringChanged);
     _refresh();
+    // C5: an accountant's invite link (?accept=...).
+    final invite = UrlState.read()['accept'];
+    if (invite != null && invite.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openAccountantInvite(context, invite);
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => WebStorageNotice.showIfNeeded(context),
     );
@@ -757,6 +765,10 @@ class _AuthGateState extends State<AuthGate> {
           pendingSignup = null;
         }
       }
+      // C5: an accountant without a business of their own starts on
+      // My clients.
+      MyClients.count.value = shared;
+      MyClients.hasOwnBusiness.value = hasProfile ?? true;
       needsSetup =
           pendingSignup == null &&
           hasProfile != null &&
@@ -848,7 +860,18 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
     if (_mustChangePassword) {
-      return ForcedPasswordPage(onDone: _refresh);
+      final invited =
+          Supabase
+              .instance
+              .client
+              .auth
+              .currentUser
+              ?.userMetadata?['accountant_invite'] ==
+          true;
+      return ForcedPasswordPage(
+        onDone: _refresh,
+        reason: invited ? NewPasswordReason.invited : NewPasswordReason.forced,
+      );
     }
     if (_suspended) return const SuspendedPage();
     if (_needsConsent) {
@@ -902,12 +925,20 @@ class _AuthGateState extends State<AuthGate> {
             Supabase.instance.client.auth.currentUser?.email ?? '';
         return signOutEverywhereOnThisDevice(context, confirm: false);
       },
-      child: const Column(
-        children: [
-          SetUpLaterBanner(),
-          NoticeBanner(),
-          Expanded(child: _ModernHome()),
-        ],
+      child: ValueListenableBuilder(
+        valueListenable: BusinessAccess.viewing,
+        builder: (context, viewing, _) =>
+            viewing == null &&
+                !MyClients.hasOwnBusiness.value &&
+                MyClients.count.value > 0
+            ? MyClientsPage(home: true, onOwnBusinessAdded: _refresh)
+            : const Column(
+                children: [
+                  SetUpLaterBanner(),
+                  NoticeBanner(),
+                  Expanded(child: _ModernHome()),
+                ],
+              ),
       ),
     );
   }
@@ -1338,6 +1369,24 @@ class _Sidebar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 22),
+              // C5: the company switcher, for accountants.
+              if (MyClients.count.value > 0) ...[
+                OutlinedButton.icon(
+                  key: const ValueKey('company-switcher'),
+                  onPressed: () => _go(
+                    context,
+                    () => _openPage(context, const MyClientsPage()),
+                  ),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: Text(
+                    BusinessAccess.viewing.value?.name ??
+                        (business.isEmpty ? 'My clients' : business),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               FilledButton.icon(
                 onPressed: BusinessAccess.readOnly ? null : onCreate,
                 icon: const Icon(Icons.add),
@@ -1361,6 +1410,13 @@ class _Sidebar extends StatelessWidget {
                       false,
                       () => _openPage(context, const GlobalSearchPage()),
                     ),
+                    if (MyClients.count.value > 0)
+                      item(
+                        Icons.business_center_outlined,
+                        'My clients',
+                        false,
+                        () => _openPage(context, const MyClientsPage()),
+                      ),
                     item(
                       Icons.supervisor_account_outlined,
                       'Accountant access',
@@ -1575,6 +1631,13 @@ class _MorePage extends StatelessWidget {
                         'Business settings',
                         'Profile, branding, app preferences',
                         const BusinessSettingsPage(),
+                      ),
+                    if (MyClients.count.value > 0)
+                      (
+                        Icons.business_center_outlined,
+                        'My clients',
+                        'Businesses you are the accountant for',
+                        const MyClientsPage(),
                       ),
                     (
                       Icons.supervisor_account_outlined,
@@ -1882,7 +1945,7 @@ class _ViewingBanner extends StatelessWidget {
               child: Text(
                 BusinessAccess.supportView.value
                     ? 'Admin support view: $name  •  view only'
-                    : 'Viewing $name  •  view only',
+                    : 'Viewing $name (view only)',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -1892,9 +1955,13 @@ class _ViewingBanner extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () => _switchBusiness(context, null),
+              onPressed: BusinessAccess.supportView.value
+                  ? () => _switchBusiness(context, null)
+                  : () => _openPage(context, const MyClientsPage()),
               style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text('Exit'),
+              child: Text(
+                BusinessAccess.supportView.value ? 'Exit' : 'Switch company',
+              ),
             ),
           ],
         ),
@@ -1914,6 +1981,7 @@ class AccountantAccessPage extends StatefulWidget {
 
 class _AccountantAccessPageState extends State<AccountantAccessPage> {
   final _emailController = TextEditingController();
+  final _mobileController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   List<Map<String, dynamic>> _invites = [];
   List<Map<String, dynamic>> _shared = [];
@@ -1930,6 +1998,7 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
   @override
   void dispose() {
     _emailController.dispose();
+    _mobileController.dispose();
     super.dispose();
   }
 
@@ -1938,7 +2007,7 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
       final results = await Future.wait([
         BusinessAccess.readOnly
             ? Future.value(<Map<String, dynamic>>[])
-            : BusinessAccess.invites(),
+            : AccountantInvites.mine(),
         BusinessAccess.sharedWithMe(),
       ]);
       if (!mounted) return;
@@ -1965,11 +2034,25 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final email = _emailController.text.trim().toLowerCase();
+    final mobile = _normaliseIndianMobile(_mobileController.text);
     try {
-      await BusinessAccess.invite(email);
+      final id = await BusinessAccess.invite(email, mobile: mobile);
       _emailController.clear();
+      _mobileController.clear();
+      // C5 a: the invite email goes out straight away.
+      var emailed = false;
+      try {
+        emailed = (await AccountantInvites.send(id))['emailed'] == true;
+      } catch (_) {}
       messenger.showSnackBar(
-        SnackBar(content: Text('$email can now view your business')),
+        SnackBar(
+          content: Text(
+            emailed
+                ? 'Invite emailed to $email.'
+                : '$email can now view your business. The email could not '
+                      'be sent: send the invite on WhatsApp or SMS.',
+          ),
+        ),
       );
       await _load();
     } on PostgrestException catch (error) {
@@ -2001,7 +2084,10 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
       context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Remove access?'),
-        content: Text('$email will no longer be able to view your business.'),
+        content: Text(
+          '$email will no longer be able to view your business. We will '
+          'email them to say so.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
@@ -2017,13 +2103,62 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
     if (confirmed != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await BusinessAccess.remove(invite['id'].toString());
+      await AccountantInvites.remove(invite['id'].toString());
+      messenger.showSnackBar(SnackBar(content: Text('$email removed.')));
       await _load();
     } catch (error) {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
             _connectionMessage(error, fallback: 'Could not remove access.'),
+          ),
+        ),
+      );
+    }
+  }
+
+  /// C5 b/c: the same single-use link by WhatsApp or SMS, or a new email.
+  Future<void> _share(Map<String, dynamic> invite, String how) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final id = invite['id'].toString();
+    final mobile = '${invite['accountant_mobile'] ?? ''}';
+    try {
+      if (how == 'email') {
+        final sent = await AccountantInvites.send(id, resend: true);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              sent['emailed'] == true
+                  ? 'A new invite was emailed to ${invite['accountant_email']}. '
+                        'The old link no longer works.'
+                  : 'The email could not be sent. Send the invite on '
+                        'WhatsApp or SMS.',
+            ),
+          ),
+        );
+        await _load();
+        return;
+      }
+      final made = await AccountantInvites.link(id);
+      final text = accountantInviteMessage(
+        '${made['business_name'] ?? 'my business'}',
+        '${made['link']}',
+      );
+      final number = mobile.isEmpty ? '' : '91$mobile';
+      final uri = how == 'whatsapp'
+          ? Uri.parse('https://wa.me/$number?text=${Uri.encodeComponent(text)}')
+          : Uri.parse(
+              'sms:${mobile.isEmpty ? '' : '+91$mobile'}'
+              '?body=${Uri.encodeComponent(text)}',
+            );
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw StateError('No app to send it');
+      }
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            _connectionMessage(error, fallback: 'Could not send the invite.'),
           ),
         ),
       );
@@ -2064,8 +2199,8 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
                   const SizedBox(height: 6),
                   Text(
                     'Give your accountant view-only access to your invoices, '
-                    'quotations, customers and GST reports. They log in with '
-                    'their own Simplek account and cannot change anything.',
+                    'quotations, customers and GST reports. We email them an '
+                    'invite; they set a password and cannot change anything.',
                     style: TextStyle(color: muted),
                   ),
                   const SizedBox(height: 14),
@@ -2079,12 +2214,30 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
                         autocorrect: false,
                         decoration: const InputDecoration(
                           helperText:
-                              'Use the email they sign up to Simplek with.',
+                              'If they already use Simplek, use that email.',
                           prefixIcon: Icon(Icons.alternate_email),
                         ),
                         validator: _emailValidator,
-                        onFieldSubmitted: (_) => _invite(),
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  LabeledField(
+                    label: "Accountant's mobile (optional)",
+                    child: TextFormField(
+                      key: const ValueKey('accountant-mobile'),
+                      controller: _mobileController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        helperText: 'To send the invite on WhatsApp or SMS.',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                      validator: (value) =>
+                          (value ?? '').trim().isEmpty ||
+                              _normaliseIndianMobile(value!).length == 10
+                          ? null
+                          : 'Enter a 10-digit mobile number',
+                      onFieldSubmitted: (_) => _invite(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2113,11 +2266,38 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
                               title: Text(
                                 invite['accountant_email']?.toString() ?? '',
                               ),
-                              subtitle: const Text('Can view, cannot edit'),
-                              trailing: IconButton(
-                                tooltip: 'Remove access',
-                                onPressed: () => _remove(invite),
-                                icon: const Icon(Icons.person_remove_outlined),
+                              subtitle: Text(
+                                [
+                                  accountantStatus(invite),
+                                  if ('${invite['accountant_mobile'] ?? ''}'
+                                      .isNotEmpty)
+                                    '${invite['accountant_mobile']}',
+                                  'view only',
+                                ].join(' · '),
+                              ),
+                              trailing: PopupMenuButton<String>(
+                                tooltip: 'Invite options',
+                                onSelected: (choice) => choice == 'remove'
+                                    ? _remove(invite)
+                                    : _share(invite, choice),
+                                itemBuilder: (_) => [
+                                  const PopupMenuItem(
+                                    value: 'whatsapp',
+                                    child: Text('Send invite on WhatsApp'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'sms',
+                                    child: Text('Send by SMS'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'email',
+                                    child: Text('Resend invite'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text('Remove'),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -2146,48 +2326,16 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
                   ),
                   const SizedBox(height: 28),
                 ],
-                if (_shared.isNotEmpty) ...[
-                  Text('Shared with you', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 10),
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (final (index, business) in _shared.indexed) ...[
-                          if (index > 0) const Divider(indent: 72),
-                          ListTile(
-                            leading: const TintedIcon(
-                              Icons.storefront_outlined,
-                              color: SimplekColors.violet,
-                            ),
-                            title: Text(
-                              business['business_name']?.toString() ??
-                                  'Business',
-                            ),
-                            subtitle: Text(
-                              business['viewing'] == true
-                                  ? 'Viewing now'
-                                  : 'View only',
-                            ),
-                            trailing: business['viewing'] == true
-                                ? null
-                                : FilledButton.tonal(
-                                    onPressed: () => _switchBusiness(
-                                      context,
-                                      business['owner_id'].toString(),
-                                      name:
-                                          business['business_name']
-                                              ?.toString() ??
-                                          'Business',
-                                    ),
-                                    child: const Text('View'),
-                                  ),
-                          ),
-                        ],
-                      ],
+                if (_shared.isNotEmpty)
+                  ListRowTile(
+                    leading: const TintedIcon(
+                      Icons.business_center_outlined,
+                      color: SimplekColors.violet,
                     ),
+                    title: 'My clients (${_shared.length})',
+                    subtitle: 'Businesses you are the accountant for',
+                    onTap: () => _openPage(context, const MyClientsPage()),
                   ),
-                ],
               ],
             ),
     );

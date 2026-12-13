@@ -3483,6 +3483,9 @@ enum NewPasswordReason {
 
   /// Settings → Change password.
   change,
+
+  /// C5: an accountant who opened an invite link chooses a password.
+  invited,
 }
 
 /// "Set a new password": forced after an admin reset (S3), after a reset
@@ -3522,6 +3525,9 @@ class _ForcedPasswordPageState extends State<ForcedPasswordPage> {
       'Choose a new password for $_email. Your old password will stop '
           'working.',
     NewPasswordReason.change => 'Choose a new password for $_email.',
+    NewPasswordReason.invited =>
+      'Welcome to Simplek. Choose a password for $_email. From now on you '
+          'log in with this email and password.',
   };
 
   @override
@@ -3584,7 +3590,9 @@ class _ForcedPasswordPageState extends State<ForcedPasswordPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Set a new password',
+                      widget.reason == NewPasswordReason.invited
+                          ? 'Set your password'
+                          : 'Set a new password',
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 8),

@@ -95,6 +95,56 @@
 
 ## Needs owner's confirmation
 
+- **C5, deploy the accountant-invite function (owner, one command).** My
+  deploy was blocked by a permission check, so the server part of the invite
+  isn't running yet. Until it is, "Give access" still works as before, Remove
+  still works (without the email), and the WhatsApp/SMS link is made, but
+  opening the link says "Could not open the invite". Run this once in the
+  project folder:
+  `C:\Users\HP\bin\supabase.exe functions deploy accountant-invite --use-api`
+- **C5, the "Invite user" email template (Supabase → Authentication → Email
+  Templates → Invite user).** New accountants get Supabase's invite email.
+  Make its button go to our 7-day, single-use link:
+  - Subject: `You've been added as the accountant for {{ .Data.business_name }} on Simplek`
+  - Body:
+    ```html
+    <h2>You've been added as an accountant on Simplek</h2>
+    <p>{{ .Data.business_name }} has added you as their accountant, so you can view
+    their invoices, GST reports and Tally export.</p>
+    <p><a href="{{ .RedirectTo }}">Open Simplek</a></p>
+    <p>The link works once and expires in 7 days. After that, log in with your email
+    and password.</p>
+    ```
+  - Also add `https://simplek.pages.dev/app/**` under Authentication → URL
+    Configuration → Redirect URLs, or Supabase replaces the link with the
+    site address.
+  - Until the template is changed, the default invite email still works for
+    24 hours (Supabase's own link), and the accountant is still asked to set a
+    password.
+- **C5, email for existing accounts and removals.** These are plain emails
+  sent through Admin → Integrations → Email, which isn't filled in yet. Enter
+  the same SMTP you set up in Supabase (port 465) or a Brevo key. Until then
+  the app says the email couldn't be sent and offers WhatsApp/SMS.
+- **C5, who holds the link can set the password.** The WhatsApp/SMS invite
+  carries the same single-use link as the email, so whoever opens it first
+  chooses the password for that email (only for an email with no Simplek
+  account yet). The real owner of the email can always take it back with
+  Forgot password. Fully automatic WhatsApp/SMS needs a paid provider (later,
+  in Admin → Integrations → WhatsApp).
+- **C10, a paid PAN check later?** Today the PAN is checked for its shape and
+  that no other account uses it. Checking that the PAN really belongs to the
+  business needs a paid service (for example a PAN-verification API); say if
+  you want it.
+- **C10, two live accounts share one PAN** (both "Malnad Kitchen"). They are
+  marked, not blocked, and listed in Admin → Businesses for you to sort out.
+- **C10, Privacy Notice 1.1 (13 Dec 2026)** adds one sentence: after an account
+  is deleted we keep a one-way code made from the PAN with the invoice count,
+  so a new account with the same PAN carries on the free count. Everyone sees
+  "We've updated our Privacy Notice" once. Please include it in the lawyer
+  review.
+- **C9, default invoice colour.** New accounts still start on Royal & Sky (the
+  old default look). Say if Navy & Orange should be the default.
+
 - ~~**Free plan: 250 in total or 250 a month?**~~ *Answered 29 Nov 2026:
   the first 50 invoices in total* (see "Prices and plans").
 - **"Enforce plan limits" is off**: usage is counted and shown (Settings,
@@ -348,3 +398,32 @@ tab icons, the 11–12 Dec motion and button work). Added:
   of a name, a phone number or an invoice number." instead of "No matching
   records.", and Reports says "Try a wider date range."
 - **Needs hand test** with the changes above.
+
+### Change request 13 Dec 2026, Part 2 (C1–C16)
+
+- **C11 item totals** use each line's total including GST (`total_amount`), so
+  "₹61,200.00 from this item" matches what the customers paid for it.
+  Cancelled, draft and deleted invoices are left out.
+- **C9 themes:** paper is always white; the old cream/yellow/white themes are
+  moved to the nearest new one (cream, yellow, white-blue → Royal & Sky;
+  white-green → Forest & Lime; white-red → Maroon & Gold). Five accent colours
+  were darkened slightly so small text on white passes 4.5:1. The live app
+  1.5.3 shows the new theme names as its own default until 1.5.4 is out.
+- **C3:** quotations are valid for 6 days by default (Settings → Quotations
+  valid for). The "SMS" share uses the same text through the phone's share
+  sheet; there is no separate SMS button.
+- **C7:** the fingerprint lock asks after 30 minutes away by default
+  (Immediately, 5 min, 30 min, 1 hour in Settings), and always after a restart
+  that is more than that time since last use.
+- **C10:** login stays email and password only; the PAN is only a rule on the
+  business profile. A GST business's PAN is taken from its GSTIN and locked.
+  Businesses without a PAN are asked for it before their next new invoice.
+- **C6:** "Set up later" is kept in the account (so other devices skip set-up
+  too). The 30-day clean-up of unfinished sign-ups now keeps any account that
+  has customers, items or documents.
+- **C5:** invite links work once and for 7 days; Resend makes a new link and
+  the old one stops working. An accountant without a business of their own
+  starts on My clients and never sees set-up or the PAN question; "Add my own
+  business" is in My clients.
+- **Known small mismatch, not changed:** the server allows a default due day
+  of 1–31 while the app offers 0–365 days; left as it was (follow-up).

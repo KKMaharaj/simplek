@@ -429,3 +429,8 @@ enabled = true
 # does work that is already due (see the function's header).
 [functions.privacy-daily]
 verify_jwt = false
+
+# C5: "accept" is opened by an accountant who isn't signed in yet. The owner
+# actions check the caller's own token in the database.
+[functions.accountant-invite]
+verify_jwt = false

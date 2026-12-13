@@ -18,4 +18,20 @@ abstract final class UrlState {
     if (next == href) return;
     web.window.history.replaceState(web.window.history.state, '', next);
   }
+
+  /// Removes one query value (an invite link's `accept`) from the address.
+  static void drop(String key) {
+    final uri = Uri.parse(web.window.location.href);
+    if (!uri.queryParameters.containsKey(key)) return;
+    final query = Map.of(uri.queryParameters)..remove(key);
+    final next = Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
+      queryParameters: query.isEmpty ? null : query,
+      fragment: uri.fragment.isEmpty ? null : uri.fragment,
+    ).toString();
+    web.window.history.replaceState(web.window.history.state, '', next);
+  }
 }
