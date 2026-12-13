@@ -802,3 +802,13 @@ String paymentRecordedMessage(Paise amount, String invoiceNumber) =>
     invoiceNumber.trim().isEmpty
     ? 'Payment of ${rupees(amount.inRupees)} recorded'
     : 'Payment of ${rupees(amount.inRupees)} recorded for ${invoiceNumber.trim()}';
+
+/// The business name, phone and email used at the end of a message (C2).
+MessageSender businessMessageSender() {
+  final profile = BusinessSettings.profile.value;
+  return MessageSender(
+    name: profile['name'] ?? '',
+    phone: profile['phone'] ?? '',
+    email: profile['email'] ?? '',
+  );
+}

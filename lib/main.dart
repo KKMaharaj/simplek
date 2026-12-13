@@ -3,6 +3,7 @@ import 'document_defaults.dart';
 import 'document_text.dart';
 import 'document_sharing.dart';
 import 'invoice_palette.dart';
+import 'share_text.dart';
 import 'whatsapp_contact.dart';
 import 'modern_ui.dart';
 import 'offline_queue.dart';
@@ -11035,18 +11036,26 @@ class InvoicePdfRenderer {
 class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
   bool _sharing = false;
   String get _invoiceNumber => widget.invoiceNumber;
-  String get _message =>
-      'Hello ${widget.customerName}, here is the invoice ($_invoiceNumber) from '
-      '${BusinessSettings.profile.value['name'] ?? ''}. Please make the payment of '
-      'rupees ${indianNumber(widget.balanceDue)} to the payment details as mentioned '
-      'in the invoice. If you need any further assistance, please contact us '
-      '${BusinessSettings.profile.value['phone'] ?? ''} or '
-      '${BusinessSettings.profile.value['email'] ?? ''}. Thank you';
 
-  String get _emailMessage =>
-      'Hello ${widget.customerName}. Please find attached invoice, $_invoiceNumber '
-      'for your reference. Kindly make the payment to the bank details mentioned '
-      'in the invoice. If you have any queries, please feel free to contact us.';
+  /// C2: each part on its own line, the important parts in WhatsApp bold.
+  /// The share sheet (and so SMS) gets the same text; email drops the marks.
+  String _text({bool forEmail = false}) {
+    final paid = Paise.parse(widget.paid ?? 0);
+    return invoiceMessage(
+      customerName: widget.customerName,
+      number: _invoiceNumber,
+      from: businessMessageSender(),
+      total: widget.total != null
+          ? Paise.parse(widget.total)
+          : Paise.parse(widget.balanceDue) + paid,
+      paid: paid,
+      dueDate: widget.dueDate,
+      forEmail: forEmail,
+    );
+  }
+
+  String get _message => _text();
+  String get _emailMessage => _text(forEmail: true);
 
   Future<void> _sendAttachment(String target, String recipient) async {
     if (_sharing) return;
