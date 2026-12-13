@@ -24,6 +24,10 @@
       --white: #FFFFFF; --mist: #F7F9FC; --slate: #475569; --line: #E2E8F0;
       --serif: "Fraunces", Georgia, "Times New Roman", serif;
       --sans: "Inter", "Segoe UI", Roboto, system-ui, -apple-system, Arial, sans-serif;
+      /* Motion: same rules as the app (lib/motion.dart). */
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --dur-fast: 150ms; --dur: 250ms; --dur-slow: 300ms; --stagger: 40ms;
     }
     * { box-sizing: border-box; margin: 0; }
     html { scroll-behavior: smooth; scroll-padding-top: 72px; }
@@ -40,7 +44,8 @@
     .section-head p { margin-top: 12px; }
 
     /* Buttons */
-    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 10px; font-weight: 600; font-size: 16px; border: 1.5px solid transparent; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 10px; font-weight: 600; font-size: 16px; border: 1.5px solid transparent; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform 380ms var(--ease-spring); -webkit-tap-highlight-color: transparent; }
+    .btn:active { transform: scale(.96); transition-duration: var(--dur-fast), var(--dur-fast), var(--dur-fast), 100ms; transition-timing-function: var(--ease-out); }
     .btn-primary { background: var(--orange); color: var(--navy); }
     .btn-primary:hover { background: #E45F12; }
     .btn-outline { border-color: rgba(255, 255, 255, .55); color: var(--white); }
@@ -50,12 +55,13 @@
     .btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--sky); outline-offset: 3px; }
 
     /* Header */
-    header { position: sticky; top: 0; z-index: 20; background: var(--navy); color: var(--white); border-bottom: 1px solid transparent; transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
+    header { position: sticky; top: 0; z-index: 20; background: var(--navy); color: var(--white); border-bottom: 1px solid transparent; transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out); }
     header.scrolled { background: var(--white); color: var(--navy); border-bottom-color: var(--line); }
     nav { display: flex; align-items: center; gap: 22px; height: 68px; }
     .brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 600; font-size: 22px; margin-right: auto; }
     .brand img { width: 34px; height: 34px; border-radius: 8px; }
     .menu { display: flex; gap: 24px; font-size: 15px; font-weight: 500; opacity: .9; }
+    .menu a { transition: color var(--dur-fast) var(--ease-out); }
     .menu a:hover { color: var(--orange); }
     header.scrolled .menu a:hover { color: var(--orange-text); }
     .login { font-weight: 600; font-size: 15px; padding: 10px 4px; }
@@ -139,6 +145,7 @@
     .faq summary::after { content: "+"; color: var(--orange-text); font-size: 22px; line-height: 1; }
     .faq details[open] summary::after { content: "\2212"; }
     .faq details p { margin-top: 10px; color: var(--slate); }
+    .faq details[open] p { animation: rise var(--dur) var(--ease-out); }
 
     /* Final CTA and footer */
     .final { background: var(--navy); color: var(--white); text-align: center; padding: 96px 0 72px; }
@@ -148,12 +155,16 @@
     footer a { color: var(--white); }
 
     /* Motion */
-    .reveal { opacity: 0; transform: translateY(14px); transition: opacity .5s ease, transform .5s ease; }
+    /* Ease-out, 300 ms, and cards in one row arrive 40 ms apart (--i is set by the script). */
+    .reveal { opacity: 0; transform: translateY(14px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); transition-delay: calc(var(--i, 0) * var(--stagger)); }
     .reveal.shown { opacity: 1; transform: none; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .reveal { opacity: 1; transform: none; transition: none; }
-      header, .btn { transition: none; }
+      header, .btn, .menu a { transition: none; }
+      .btn:active { transform: none; }
+      .faq details[open] p { animation: none; }
     }
 
     /* Layout */
@@ -421,6 +432,12 @@
       onScroll();
 
       var items = document.querySelectorAll('.reveal');
+      // Stagger: each .reveal waits 40 ms per .reveal sibling before it (capped at 8).
+      items.forEach(function (el) {
+        var i = 0, sib = el.previousElementSibling;
+        while (sib) { if (sib.classList.contains('reveal')) i++; sib = sib.previousElementSibling; }
+        if (i) el.style.setProperty('--i', Math.min(i, 8));
+      });
       var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (reduce || !('IntersectionObserver' in window)) {
         items.forEach(function (el) { el.classList.add('shown'); });
