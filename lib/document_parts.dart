@@ -605,3 +605,42 @@ class _WeeklySalesChart extends StatelessWidget {
     );
   }
 }
+
+/// C13: the number the next save of this kind will take ("INV/2026-27/10"),
+/// without using it up. Null when it can't be fetched (offline): the box
+/// then stays empty and the save numbers it automatically, as before.
+Future<String?> previewDocumentNumber(
+  String kind,
+  String prefix,
+  DateTime date,
+) => documentNumberLookup(kind, prefix, date);
+
+/// Where [previewDocumentNumber] asks; tests put a stand-in here.
+@visibleForTesting
+Future<String?> Function(String kind, String prefix, DateTime date)
+documentNumberLookup = _serverDocumentNumber;
+
+Future<String?> _serverDocumentNumber(
+  String kind,
+  String prefix,
+  DateTime date,
+) async {
+  try {
+    final result = await Supabase.instance.client.rpc(
+      'preview_document_number',
+      params: {
+        'p_kind': kind,
+        'p_prefix': prefix,
+        'p_date': date.toIso8601String().substring(0, 10),
+      },
+    );
+    final number = result?.toString().trim() ?? '';
+    return number.isEmpty ? null : number;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// C13: said when the suggested number was taken by another save first.
+String numberTakenMessage(String suggested, String saved, String noun) =>
+    '$suggested was just used, so this $noun is $saved.';

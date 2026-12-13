@@ -8246,6 +8246,33 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
     }
     _validUntil = DateTime.now().add(const Duration(days: 30));
     if (widget.quotation != null) _loadExistingQuotation();
+    if (!_isEditing) _suggestNumber();
+  }
+
+  /// C13: the number the next save will take, shown in the box.
+  String? _suggestedNumber;
+
+  String get _quotationPrefix =>
+      BusinessSettings.profile.value['quotationPrefix'] ?? 'QTN';
+
+  bool get _keptSuggestion =>
+      _suggestedNumber != null &&
+      _numberController.text.trim().toUpperCase() ==
+          _suggestedNumber!.toUpperCase();
+
+  Future<void> _suggestNumber() async {
+    final next = await previewDocumentNumber(
+      'quotation',
+      _quotationPrefix,
+      _quotationDate,
+    );
+    if (!mounted || next == null) return;
+    final current = _numberController.text.trim();
+    if (current.isNotEmpty && !_keptSuggestion) return; // typed by the user
+    setState(() {
+      _numberController.text = next;
+      _suggestedNumber = next;
+    });
   }
 
   Future<void> _pickCustomer() async {
@@ -8408,6 +8435,8 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
           _quotationDate = chosen;
         }
       });
+      // A date in another financial year has its own series.
+      if (!validUntil && !_isEditing) _suggestNumber();
     }
   }
 
@@ -8440,6 +8469,8 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       };
       late final String number;
       late final Map<String, dynamic> quote;
+      var kept = false;
+      final suggested = _suggestedNumber;
       if (_isEditing) {
         number = _numberController.text.trim().isNotEmpty
             ? _numberController.text.trim().toUpperCase()
@@ -8455,7 +8486,8 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
             .delete()
             .eq('quotation_id', quote['id']);
       } else {
-        number = _numberController.text.trim().isNotEmpty
+        kept = _keptSuggestion;
+        number = _numberController.text.trim().isNotEmpty && !kept
             ? _numberController.text.trim().toUpperCase()
             : await Supabase.instance.client.rpc(
                     'next_quotation_number',
@@ -8508,7 +8540,9 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Quotation $number ${_isEditing ? 'updated' : 'saved'} successfully',
+            kept && suggested != null && number != suggested
+                ? numberTakenMessage(suggested, number, 'quotation')
+                : 'Quotation $number ${_isEditing ? 'updated' : 'saved'} successfully',
           ),
         ),
       );
@@ -8571,7 +8605,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
               children: [
                 LabeledField(
                   label: 'Quotation number',
-                  optional: true,
+                  optional: _suggestedNumber == null,
                   child: TextFormField(
                     controller: _numberController,
                     enabled: !_saving,
@@ -9469,6 +9503,33 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       BusinessSettings.defaultDueDay.value,
     );
     if (widget.sourceInvoice != null) _loadSourceInvoice();
+    if (!_isEditing) _suggestNumber();
+  }
+
+  /// C13: the number the next save will take, shown in the box.
+  String? _suggestedNumber;
+
+  String get _invoicePrefix =>
+      BusinessSettings.profile.value['invoicePrefix'] ?? 'INV';
+
+  bool get _keptSuggestion =>
+      _suggestedNumber != null &&
+      _numberController.text.trim().toUpperCase() ==
+          _suggestedNumber!.toUpperCase();
+
+  Future<void> _suggestNumber() async {
+    final next = await previewDocumentNumber(
+      'invoice',
+      _invoicePrefix,
+      _invoiceDate,
+    );
+    if (!mounted || next == null) return;
+    final current = _numberController.text.trim();
+    if (current.isNotEmpty && !_keptSuggestion) return; // typed by the user
+    setState(() {
+      _numberController.text = next;
+      _suggestedNumber = next;
+    });
   }
 
   Future<void> _pickCustomer() async {
@@ -9684,7 +9745,9 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
   /// The fields of this invoice the server accepts. Status, balance and paid
   /// amount are always decided by the server.
   Map<String, dynamic> _invoiceHeaderPayload() => {
-    'invoice_number': _numberController.text.trim().toUpperCase(),
+    'invoice_number': !_isEditing && _keptSuggestion
+        ? ''
+        : _numberController.text.trim().toUpperCase(),
     'customer_name': _customerController.text.trim(),
     'customer_gstin': _usesGst
         ? _customerGstinController.text.trim().toUpperCase()
@@ -9744,6 +9807,8 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     });
     var saved = false;
     String savedNumber = 'Pending sync';
+    final kept = !_isEditing && _keptSuggestion;
+    final suggested = _suggestedNumber;
     try {
       final invoice = Map<String, dynamic>.from(
         await Supabase.instance.client.rpc(
@@ -9772,6 +9837,8 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
           content: Text(
             _isEditing
                 ? 'Invoice $invoiceNumber updated successfully'
+                : kept && suggested != null && invoiceNumber != suggested
+                ? numberTakenMessage(suggested, invoiceNumber, 'invoice')
                 : 'Invoice $invoiceNumber saved successfully',
           ),
         ),
@@ -9797,16 +9864,36 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
           e is PostgrestException ? e.message : '$e',
         );
       } else if (mounted) {
+        String? next;
         if (e is PostgrestException && e.code == '23505') {
           setState(
             () => _numberError =
                 'This invoice number is already used. Please use a different number.',
           );
+          if (!_isEditing) {
+            next = await previewDocumentNumber(
+              'invoice',
+              _invoicePrefix,
+              _invoiceDate,
+            );
+          }
         }
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_numberError ?? 'Unable to save invoice: $e'),
             backgroundColor: _numberError == null ? null : Colors.red.shade800,
+            action: next == null
+                ? null
+                : SnackBarAction(
+                    label: 'Use $next',
+                    textColor: Colors.white,
+                    onPressed: () => setState(() {
+                      _numberController.text = next!;
+                      _suggestedNumber = next;
+                      _numberError = null;
+                    }),
+                  ),
           ),
         );
       }
@@ -9869,6 +9956,8 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
         _invoiceDate = selected;
       }
     });
+    // A date in another financial year has its own series.
+    if (!isDueDate && !_isEditing) _suggestNumber();
   }
 
   Future<void> _addCustomer() async {
@@ -9914,7 +10003,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                 children: [
                   LabeledField(
                     label: 'Invoice number',
-                    optional: true,
+                    optional: _suggestedNumber == null,
                     child: TextFormField(
                       controller: _numberController,
                       enabled: !_isSavingDraft,
