@@ -63,7 +63,7 @@
   Subject: `Your Simplek password reset code`. Until this is done the email
   has only the link; the link still works on the device that asked for it
   (it opens "Set a new password"), but not on another device.
-- **Code length and expiry (owner's choice).** Live: 8-digit codes valid
+- **Code length and expiry: owner chose 6 digits, 10 minutes (14 Dec 2026); owner's step in the dashboard.** Live until changed: 8-digit codes valid
   for 1 hour. BUILD-STANDARDS §3 asks for 6 digits valid 5–10 minutes:
   Authentication → Sign In / Providers → Email → "Email OTP Length" 6 and
   "Email OTP Expiration" 600 seconds. The app accepts 6 to 10 digits, so
@@ -166,18 +166,18 @@
   email needs the function above and Admin → Integrations → Email. The
   authenticator entry on your phone is no longer needed. See
   `docs/SECURITY.md`.
-- **C10, a paid PAN check later?** Today the PAN is checked for its shape and
+- ~~**C10, a paid PAN check later?**~~ *Answered 14 Dec 2026: not now (no affordable service).* Today the PAN is checked for its shape and
   that no other account uses it. Checking that the PAN really belongs to the
   business needs a paid service (for example a PAN-verification API); say if
   you want it.
-- **C10, two live accounts share one PAN** (both "Malnad Kitchen"). They are
+- ~~**C10, two live accounts share one PAN**~~ *Answered 14 Dec 2026: the owner's own; Admin can allow a shared PAN.* (both "Malnad Kitchen"). They are
   marked, not blocked, and listed in Admin → Businesses for you to sort out.
 - **C10, Privacy Notice 1.1 (13 Dec 2026)** adds one sentence: after an account
   is deleted we keep a one-way code made from the PAN with the invoice count,
   so a new account with the same PAN carries on the free count. Everyone sees
   "We've updated our Privacy Notice" once. Please include it in the lawyer
   review.
-- **C9, default invoice colour.** New accounts still start on Royal & Sky (the
+- ~~**C9, default invoice colour.**~~ *Answered 14 Dec 2026: keep Royal & Sky.* New accounts still start on Royal & Sky (the
   old default look). Say if Navy & Orange should be the default.
 
 - ~~**Free plan: 250 in total or 250 a month?**~~ *Answered 29 Nov 2026:
@@ -248,6 +248,32 @@
   converted quotation loses it; not part of this change request.
 
 ## Decisions
+
+### Owner's answers to the open questions (chat, 14 Dec 2026)
+
+1. **Turning GST off:** a business that hasn't made any invoice yet may turn
+   GST off itself in Settings. Once it has an invoice, support does it, as
+   before.
+2. **Default invoice colours** for new accounts stay **Royal & Sky**.
+3. **Paid PAN check: not now.** No affordable PAN-verification service was
+   found, so the PAN is still checked only for its shape and that no other
+   account uses it.
+4. **The two "Malnad Kitchen" accounts sharing one PAN are the owner's own.**
+   Admin gets an "Allow" choice for a shared PAN: allowed PANs leave the
+   warning list, and accounts with that PAN may keep using it.
+5. **Plan limits:** the businesses today are the owner's own. Admin gets a
+   one-step "Unlimited, free" choice on a business (no payment, no end date).
+6. **Login and reset codes: 6 digits, valid 10 minutes.** This is set in the
+   Supabase dashboard (owner's step, below); the app already accepts 6 digits.
+7. **Website sample pictures:** use the owner's real Malnad Kitchen logo. The
+   UPI ID and the signature stay made-up.
+8. **Build background upload** on Android, so changes made offline upload
+   even when Simplek is closed.
+9. **Allow the iPhone back swipe** on the invoice and quotation screens, with
+   "Leave without saving?" when something was typed.
+10. **Quotations keep the customer's GSTIN**, so a converted quotation keeps
+    it on the invoice.
+11. **Start the iOS build again** (it missed a Mac machine on the icon push).
 
 ### Prices and plans (29 Nov 2026, live 13 Dec 2026)
 
