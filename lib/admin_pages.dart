@@ -1425,6 +1425,28 @@ class _AdminBusinessPageState extends State<AdminBusinessPage> {
     if (changed == true) await _load();
   }
 
+  Future<void> _unlimitedFree() async {
+    final reason = await _ask(
+      'Give Unlimited for free?',
+      'Reason',
+      body:
+          'From today, with no end date and no payment. You can change it '
+          'again with Change plan.',
+    );
+    if (reason == null) return;
+    await _run(
+      () => _adminRpc('admin_change_plan', {
+        'p_business': widget.businessId,
+        'p_plan_code': 'unlimited',
+        'p_starts_on': DatePeriod.dbDate(DateUtils.dateOnly(DateTime.now())),
+        'p_ends_on': null,
+        'p_extra': 0,
+        'p_reason': reason,
+      }),
+      'Unlimited, free from today',
+    );
+  }
+
   Future<void> _supportView() async {
     final name = '${_data?['row']?['business_name'] ?? 'Business'}';
     try {
@@ -1737,12 +1759,25 @@ class _AdminBusinessPageState extends State<AdminBusinessPage> {
                   allowed: (plan['allowed'] as num?)?.toInt(),
                 ),
                 const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton(
-                    onPressed: _changePlan,
-                    child: const Text('Change plan'),
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton(
+                      onPressed: _changePlan,
+                      child: const Text('Change plan'),
+                    ),
+                    // Owner's answer of 14 Dec 2026: one step to give a
+                    // business Unlimited without payment.
+                    if (plan['plan_code'] != 'unlimited' ||
+                        plan['ends_on'] != null)
+                      OutlinedButton.icon(
+                        key: const ValueKey('admin-unlimited-free'),
+                        onPressed: _unlimitedFree,
+                        icon: const Icon(Icons.all_inclusive),
+                        label: const Text('Unlimited, free'),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 for (final h in (data['plan_history'] as List?) ?? const [])
@@ -3863,6 +3898,48 @@ class _DuplicatePansState extends State<_DuplicatePans> {
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  /// Owner's answer of 14 Dec 2026: allow a PAN to be shared (or stop).
+  Future<void> _setAllowed(Map<String, dynamic> row, bool allowed) async {
+    final businesses = row['businesses'] as List? ?? const [];
+    if (businesses.isEmpty) return;
+    final go = await showInvoiceWarning(
+      context,
+      title: allowed
+          ? 'Allow this PAN to be shared?'
+          : 'Stop allowing this PAN?',
+      body: allowed
+          ? 'These accounts keep using ${row['pan']}, and a new account '
+                'with it is accepted too. It leaves the warning list.'
+          : 'A new account with ${row['pan']} is refused again. The accounts '
+                'already using it keep working.',
+      confirmLabel: allowed ? 'Allow' : 'Stop allowing',
+    );
+    if (!go || !mounted) return;
+    try {
+      await _adminRpc('admin_allow_shared_pan', {
+        'p_business': (businesses.first as Map)['user_id'],
+        'p_allowed': allowed,
+        'p_note': allowed ? 'Allowed in Admin' : '',
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(allowed ? 'PAN allowed' : 'PAN no longer allowed'),
+        ),
+      );
+      _load();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_connectionMessage(error, fallback: '$error'))),
+      );
+    }
+  }
+
+  void _load() {
     _adminRpc('admin_duplicate_pans').then((value) {
       if (!mounted) return;
       setState(
@@ -3878,6 +3955,41 @@ class _DuplicatePansState extends State<_DuplicatePans> {
   Widget build(BuildContext context) {
     if (_rows.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    final waiting = _rows.where((r) => r['allowed'] != true).toList();
+    final allowed = _rows.where((r) => r['allowed'] == true).toList();
+    Widget group(Map<String, dynamic> row, {required bool isAllowed}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                row['pan']?.toString() ?? '',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (isAllowed)
+              TextButton(
+                onPressed: () => _setAllowed(row, false),
+                child: const Text('Stop allowing'),
+              )
+            else
+              OutlinedButton(
+                onPressed: () => _setAllowed(row, true),
+                child: const Text('Allow'),
+              ),
+          ],
+        ),
+        for (final business in row['businesses'] as List? ?? const [])
+          Text(
+            '${(business as Map)['business_name'] ?? '-'} · '
+            '${business['email'] ?? '-'} · joined '
+            '${screenDate(parseStoredDate(business['joined']))}',
+            style: isAllowed ? theme.textTheme.bodySmall : null,
+          ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: SectionCard(
@@ -3885,28 +3997,26 @@ class _DuplicatePansState extends State<_DuplicatePans> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'PANs used by more than one account (${_rows.length})',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'These were set up before one PAN = one account. Nothing is '
-              'blocked; sort them out with the owners.',
-              style: theme.textTheme.bodySmall,
-            ),
-            for (final row in _rows) ...[
-              const SizedBox(height: 10),
+            if (waiting.isNotEmpty) ...[
               Text(
-                row['pan']?.toString() ?? '',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                'PANs used by more than one account (${waiting.length})',
+                style: theme.textTheme.titleMedium,
               ),
-              for (final business in row['businesses'] as List? ?? const [])
-                Text(
-                  '${(business as Map)['business_name'] ?? '-'} · '
-                  '${business['email'] ?? '-'} · joined '
-                  '${screenDate(parseStoredDate(business['joined']))}',
-                ),
+              const SizedBox(height: 4),
+              Text(
+                'Nothing is blocked. Allow a PAN when the accounts belong to '
+                'the same person, or sort it out with the owners.',
+                style: theme.textTheme.bodySmall,
+              ),
+              for (final row in waiting) group(row, isAllowed: false),
+            ],
+            if (allowed.isNotEmpty) ...[
+              if (waiting.isNotEmpty) const SizedBox(height: 16),
+              Text(
+                'PANs allowed to be shared (${allowed.length})',
+                style: theme.textTheme.titleSmall,
+              ),
+              for (final row in allowed) group(row, isAllowed: true),
             ],
           ],
         ),
