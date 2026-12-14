@@ -1,6 +1,7 @@
 // C14 (13 Dec 2026): never lose a half-made invoice. Drafts: no number
 // until saved as an invoice, "Draft" in lists with a reminder after 30
 // days, and a "Save as draft" button on a new invoice.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -181,6 +182,53 @@ void leaveTests() {
       expect(find.text('open'), findsOneWidget);
     });
   }
+
+  // Owner's answer of 14 Dec 2026: on iPhone the back swipe from the left
+  // edge works, through the same question.
+  Future<void> swipeFromEdge(WidgetTester tester) async {
+    await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
+    await tester.pumpAndSettle();
+  }
+
+  for (final entry in pages.entries) {
+    final (build, _) = entry.value;
+    testWidgets('${entry.key}: iPhone swipe back, nothing entered, leaves', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await _openFrom(tester, build());
+      expect(find.byKey(const ValueKey('edge-swipe-back')), findsOneWidget);
+      await swipeFromEdge(tester);
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets(
+      '${entry.key}: iPhone swipe back asks when something was typed',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await _openFrom(tester, build());
+        await tester.enterText(find.byType(TextField).first, 'Something typed');
+        await tester.pump();
+        await swipeFromEdge(tester);
+        expect(find.text('Leave without saving?'), findsOneWidget);
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
+        expect(find.text('open'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+  }
+
+  testWidgets('Android has no edge strip (its own back gesture asks)', (
+    tester,
+  ) async {
+    await _openFrom(tester, const InvoiceBuilderPage());
+    expect(find.byKey(const ValueKey('edge-swipe-back')), findsNothing);
+  });
 
   testWidgets('customer form: Cancel asks when something was typed', (
     tester,

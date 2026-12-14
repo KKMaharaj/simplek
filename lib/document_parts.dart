@@ -707,6 +707,10 @@ Future<LeaveChoice> askLeaveWithoutSaving(
 /// saving?" when [isDirty] says something was entered or changed; with
 /// nothing entered it leaves without asking. [onSaveDraft] saves a draft
 /// and leaves the screen itself.
+///
+/// On iPhone the system's back swipe can't run behind this guard, so a swipe
+/// from the left edge goes through the same question (owner's answer of
+/// 14 Dec 2026, Part 6).
 class UnsavedChangesGuard extends StatelessWidget {
   const UnsavedChangesGuard({
     super.key,
@@ -746,7 +750,54 @@ class UnsavedChangesGuard extends StatelessWidget {
           break;
       }
     },
-    child: child,
+    child: defaultTargetPlatform == TargetPlatform.iOS
+        ? EdgeSwipeBack(
+            onSwipe: () => Navigator.of(context).maybePop(),
+            child: child,
+          )
+        : child,
+  );
+}
+
+/// A swipe from the left edge to the right, as the iPhone's back swipe.
+/// Taps and vertical scrolls near the edge still reach the screen.
+class EdgeSwipeBack extends StatefulWidget {
+  const EdgeSwipeBack({super.key, required this.onSwipe, required this.child});
+  final VoidCallback onSwipe;
+  final Widget child;
+
+  /// How wide the edge is, as on iOS.
+  static const edgeWidth = 20.0;
+
+  @override
+  State<EdgeSwipeBack> createState() => _EdgeSwipeBackState();
+}
+
+class _EdgeSwipeBackState extends State<EdgeSwipeBack> {
+  double _dragged = 0;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      widget.child,
+      PositionedDirectional(
+        start: 0,
+        top: 0,
+        bottom: 0,
+        width: EdgeSwipeBack.edgeWidth,
+        child: GestureDetector(
+          key: const ValueKey('edge-swipe-back'),
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) => _dragged = 0,
+          onHorizontalDragUpdate: (details) => _dragged += details.delta.dx,
+          onHorizontalDragEnd: (details) {
+            final fast = (details.primaryVelocity ?? 0) > 400;
+            if (_dragged > 60 || (fast && _dragged > 10)) widget.onSwipe();
+            _dragged = 0;
+          },
+        ),
+      ),
+    ],
   );
 }
 

@@ -648,13 +648,13 @@ tab icons, the 11–12 Dec motion and button work). Added:
   online, and Sync and backup says so. Background app refresh is not built
   yet (nor Android's `workmanager`); `UIBackgroundModes` stays out of
   `Info.plist` until it is, because declaring it unused fails App Review.
-- **Back swipe and "Leave without saving?" (C14): not done.** The invoice and
-  quotation screens always hold the back swipe so they can ask first, so on
-  the iPhone the swipe does nothing there; the back arrow works and asks
-  "Leave without saving?" when something changed. Letting the swipe through
-  when nothing changed needs the screens to report every change at once;
-  done wrong, Android's back button would leave without asking, so it is
-  left for a test on a real iPhone. Other screens swipe back as usual.
+- **Back swipe and "Leave without saving?" (C14): done 14 Dec 2026** (owner's
+  answer 9). The invoice, quotation, customer and item screens still hold the
+  system's swipe so they can ask first; on the iPhone a swipe from the left
+  edge (20 points) now goes back through the same check: nothing typed, it
+  leaves; something typed, it asks "Leave without saving?". The screen moves
+  away with the usual animation once the swipe ends, rather than following
+  the finger. Android is unchanged. Needs a hand test on a real iPhone.
 - **Not checked on a real iPhone:** Face ID, sharing, printing, saving to
   Files, the picture picker and the phone database are all plugins that
   support iOS, and the `simplek/document_share` channel is Android-only and
