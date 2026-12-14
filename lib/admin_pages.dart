@@ -1550,6 +1550,31 @@ class _AdminBusinessPageState extends State<AdminBusinessPage> {
                 icon: Icon(suspended ? Icons.play_arrow : Icons.pause),
                 label: Text(suspended ? 'Reactivate' : 'Suspend'),
               ),
+              // Part G3: support switches a business back to plain invoices.
+              if (profile['gst_registered'] == true)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final reason = await _ask(
+                      'Switch back to plain invoices?',
+                      'Reason',
+                      body:
+                          'New invoices will be plain invoices without GST. '
+                          'Invoices already made keep their kind: tax invoices '
+                          'stay tax invoices. The GSTIN is kept in the audit log.',
+                    );
+                    if (reason == null) return;
+                    await _run(
+                      () => _adminRpc('admin_set_gst_registered', {
+                        'p_business': widget.businessId,
+                        'p_registered': false,
+                        'p_reason': reason,
+                      }),
+                      'Switched back to plain invoices',
+                    );
+                  },
+                  icon: const Icon(Icons.undo),
+                  label: const Text('Switch back to plain invoices'),
+                ),
               OutlinedButton.icon(
                 onPressed: _supportView,
                 icon: const Icon(Icons.visibility_outlined),

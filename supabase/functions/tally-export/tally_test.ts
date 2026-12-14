@@ -306,3 +306,17 @@ test('the structure matches the kit samples: same tags, in the same order, same 
   const head = (xml: string) => xml.split('\n').map((l) => l.replace(/<SVCURRENTCOMPANY>[^<]*</, '<SVCURRENTCOMPANY><').slice(0, 120)).filter((l) => !l.startsWith('<TALLYMESSAGE')).join('\n');
   assert.equal(head(tallyExport(gstBusiness()).xml), head(kit));
 });
+
+test('Part G: a business that switched to GST: old plain invoices without tax, new ones with', () => {
+  const data = gstBusiness();
+  const plain = { ...nonGstBusiness().invoices[0], invoice_number: 'INV/2026-27/00A', is_tax_invoice: false };
+  data.invoices = [plain, ...data.invoices.map((i) => ({ ...i, is_tax_invoice: true }))];
+  const { xml } = tallyExport(data, ['sales']);
+  assert.ok(wellFormed(xml));
+  for (const v of vouchers(xml)) assert.equal(v.balance, 0, `${v.type} ${v.number}`);
+  const old = find(xml, 'INV/2026-27/00A');
+  assert.ok(old.text.includes('<LEDGERNAME>Sales</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>300.00</AMOUNT>'));
+  for (const no of ['CGST', 'SGST', 'IGST', '<PLACEOFSUPPLY>']) assert.ok(!old.text.includes(no), no);
+  const taxed = find(xml, 'INV/2026-27/02');
+  assert.ok(taxed.text.includes('Output CGST 9%') && taxed.text.includes('<PLACEOFSUPPLY>'));
+});

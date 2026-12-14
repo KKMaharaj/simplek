@@ -106,16 +106,23 @@ Future<bool> showInvoiceWarning(
   return result ?? false;
 }
 
-/// "Delete invoice INV/2026-27/24?", with the GST line for GST businesses.
-Future<bool> confirmDeleteInvoice(BuildContext context, String number) =>
-    showInvoiceWarning(
-      context,
-      title: 'Delete invoice $number?',
-      body: 'It will be removed from your invoices, totals and reports.',
-      gstLine: BusinessSettings.isGstRegistered.value ? gstDeleteWarning : null,
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
+/// "Delete invoice INV/2026-27/24?", with the GST line for a tax invoice.
+/// [taxInvoice] is the invoice's own flag (Part G); without it, the
+/// business setting decides.
+Future<bool> confirmDeleteInvoice(
+  BuildContext context,
+  String number, {
+  bool? taxInvoice,
+}) => showInvoiceWarning(
+  context,
+  title: 'Delete invoice $number?',
+  body: 'It will be removed from your invoices, totals and reports.',
+  gstLine: (taxInvoice ?? BusinessSettings.isGstRegistered.value)
+      ? gstDeleteWarning
+      : null,
+  confirmLabel: 'Delete',
+  destructive: true,
+);
 
 /// Asked once when Edit is opened on an invoice dated before today, for GST
 /// businesses only. True when the edit may go ahead.
@@ -135,9 +142,11 @@ Future<bool> confirmEditInvoice(
 }
 
 /// True when editing [invoice] needs the GST warning: the business is GST
-/// registered and the invoice is dated before today.
+/// registered, the invoice is a tax invoice (Part G) and it is dated before
+/// today.
 bool editNeedsGstWarning(Map<String, dynamic> invoice, {DateTime? today}) {
   if (!BusinessSettings.isGstRegistered.value) return false;
+  if (invoice['is_tax_invoice'] == false) return false;
   final date = parseStoredDate(invoice['invoice_date']);
   if (date == null) return false;
   final now = today ?? DateTime.now();
@@ -155,6 +164,7 @@ Future<bool> deleteInvoiceWithUndo(
   BuildContext context, {
   required String invoiceId,
   required String number,
+  bool? taxInvoice,
   VoidCallback? onChanged,
 }) async {
   if (BusinessAccess.readOnly) {
@@ -163,7 +173,9 @@ Future<bool> deleteInvoiceWithUndo(
     );
     return false;
   }
-  if (!await confirmDeleteInvoice(context, number)) return false;
+  if (!await confirmDeleteInvoice(context, number, taxInvoice: taxInvoice)) {
+    return false;
+  }
   if (!context.mounted) return false;
   final messenger = ScaffoldMessenger.of(context);
   final client = Supabase.instance.client;

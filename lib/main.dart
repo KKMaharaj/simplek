@@ -54,6 +54,7 @@ part 'session.dart';
 part 'admin_pages.dart';
 part 'tally_pages.dart';
 part 'password_reset.dart';
+part 'gst_switch.dart';
 
 final invoiceChanges = ValueNotifier<int>(0);
 
@@ -116,6 +117,21 @@ String _titleCase(String value) =>
       if (word.length <= 3 && word == word.toUpperCase()) return word;
       return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
     });
+
+/// Part G: whether a saved invoice (or, with [flag] 'is_gst_quotation', a
+/// quotation) is a GST document. Uses the document's own flag, so a switch
+/// to GST never turns old plain invoices into tax invoices; a row without the
+/// flag falls back to the business setting or the tax on it.
+bool savedDocumentIsGst(
+  Map<String, dynamic> row, {
+  String flag = 'is_tax_invoice',
+}) {
+  final saved = row[flag];
+  if (saved is bool) return saved;
+  return BusinessSettings.isGstRegistered.value ||
+      (row['tax_type']?.toString() ?? 'none') != 'none' ||
+      Paise.parse(row['tax_amount']) > Paise.zero;
+}
 
 Future<void> showGstinResult(BuildContext context, String message) async {
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -5801,6 +5817,18 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
     if (path != null && mounted) setState(() => _signaturePath = path);
   }
 
+  /// Part G: the switch is saved; show the GST fields it filled in.
+  void _afterGstSwitch() {
+    final profile = BusinessSettings.profile.value;
+    setState(() {
+      _gstRegistered = BusinessSettings.isGstRegistered.value;
+      _gstinController.text = profile['gstin'] ?? '';
+      _gstRegistrationType = profile['gstRegistrationType'] ?? 'Regular';
+      _panController.text =
+          panFromGstin(profile['gstin'] ?? '') ?? _panController.text;
+    });
+  }
+
   /// True when it saved, so the button can show its check.
   Future<bool> _saveProfile() async {
     if (!_formKey.currentState!.validate()) {
@@ -6011,18 +6039,12 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                   const SizedBox(height: 20),
                   SectionLabel('Tax and numbering'),
                   const SizedBox(height: 12),
-                  const FieldLabel(
-                    'Is your business registered under GST?',
-                    required: true,
-                  ),
-                  YesNoFormField(
-                    key: ValueKey('gst-$_gstRegistered'),
-                    initialValue: _gstRegistered,
-                    yesLabel: 'Yes, registered',
-                    noLabel: 'No, not registered',
-                    onChanged: (value) =>
-                        setState(() => _gstRegistered = value),
-                  ),
+                  // Part G: a plain business switches to GST through its own
+                  // steps; turning GST off is done by support.
+                  if (_gstRegistered == true)
+                    const GstRegisteredNote()
+                  else
+                    GstSwitchCard(onSwitched: _afterGstSwitch),
                   if (_gstRegistered == true) ...[
                     const SizedBox(height: 14),
                     _labeledText(
@@ -7402,10 +7424,12 @@ class _ReportsPageState extends State<ReportsPage> {
         if (_gst) ...[
           client.rpc('report_gstr1_issues', params: _range),
           _counted(_listColumns)
+              .eq('is_tax_invoice', true)
               .neq('customer_gstin', '')
               .order('invoice_date', ascending: false)
               .limit(_preview),
           _counted(_listColumns)
+              .eq('is_tax_invoice', true)
               .eq('customer_gstin', '')
               .order('invoice_date', ascending: false)
               .limit(_preview),
@@ -7450,7 +7474,11 @@ class _ReportsPageState extends State<ReportsPage> {
     const chunk = 1000;
     final all = <Map<String, dynamic>>[];
     for (var from = 0; ; from += chunk) {
-      final page = await _counted(_exportColumns)
+      var query = _counted(_exportColumns);
+      // Part G: GSTR-1 has tax invoices only, never plain invoices made
+      // before the business registered for GST.
+      if (_gst) query = query.eq('is_tax_invoice', true);
+      final page = await query
           .order('invoice_date', ascending: true)
           .order('invoice_number', ascending: true)
           .range(from, from + chunk - 1);
@@ -7476,7 +7504,10 @@ class _ReportsPageState extends State<ReportsPage> {
       _gst ? 'Simplek GSTR-1 report' : 'Simplek sales report',
       'Business: ${BusinessSettings.profile.value['name'] ?? ''}',
       'Dates: ${_period.label}',
-      'Includes: all $count invoices in these dates, except drafts and cancelled invoices',
+      _gst
+          ? 'Includes: all $count tax invoices in these dates, except drafts and cancelled invoices'
+                '${_count('plain_count') > 0 ? '. Plain invoices made before GST registration are left out' : ''}'
+          : 'Includes: all $count invoices in these dates, except drafts and cancelled invoices',
       'Made on: ${screenDate(now)}, $time',
     ];
   }
@@ -8193,7 +8224,7 @@ class _QuotationsPageState extends State<QuotationsPage>
     var query = Supabase.instance.client
         .from('quotations')
         .select(
-          'id, quotation_number, customer_name, quotation_date, valid_until, status, subtotal, tax_amount, total_amount, cgst_amount, sgst_amount, igst_amount, converted_invoice_id, terms, place_of_supply',
+          'id, quotation_number, customer_name, quotation_date, valid_until, status, subtotal, tax_amount, total_amount, cgst_amount, sgst_amount, igst_amount, converted_invoice_id, terms, place_of_supply, is_gst_quotation',
         );
     if (_filter != 'All') {
       // A converted quotation shows as "converted", not its status.
@@ -8777,11 +8808,14 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
           )
           .eq('quotation_id', quotation['id']);
       if (!widget.duplicate) {
-        _usesGst =
-            BusinessSettings.isGstRegistered.value ||
-            List<Map<String, dynamic>>.from(
-              rows,
-            ).any((row) => _asDouble(row['gst_rate']) > 0);
+        // Part G: a quotation keeps the kind it was made as.
+        final saved = quotation['is_gst_quotation'];
+        _usesGst = saved is bool
+            ? saved
+            : BusinessSettings.isGstRegistered.value ||
+                  List<Map<String, dynamic>>.from(
+                    rows,
+                  ).any((row) => _asDouble(row['gst_rate']) > 0);
       }
       for (final item in _items) {
         item.dispose();
@@ -9240,7 +9274,10 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
         ),
     ];
     final hasTax = items.any((item) => item.tax > 0);
-    final gst = BusinessSettings.isGstRegistered.value || hasTax;
+    final saved = quotation['is_gst_quotation'];
+    final gst = saved is bool
+        ? saved
+        : BusinessSettings.isGstRegistered.value || hasTax;
     return buildDocumentPdf(
       PdfDocumentData(
         kind: PdfDocumentKind.quotation,
@@ -9527,7 +9564,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
     PostgrestFilterBuilder<PostgrestList> query = Supabase.instance.client
         .from('invoices')
         .select(
-          'id, invoice_number, customer_name, customer_gstin, invoice_date, due_date, status, total_amount, paid_amount, balance_amount, terms, place_of_supply, created_at',
+          'id, invoice_number, customer_name, customer_gstin, invoice_date, due_date, status, total_amount, paid_amount, balance_amount, terms, place_of_supply, created_at, is_tax_invoice',
         );
     switch (_filter) {
       case 'Unpaid':
@@ -9630,6 +9667,9 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
       context,
       invoiceId: id,
       number: invoice['invoice_number']?.toString() ?? '',
+      taxInvoice: invoice['is_tax_invoice'] is bool
+          ? invoice['is_tax_invoice'] as bool
+          : null,
     );
   }
 
@@ -10276,11 +10316,15 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
           )
           .eq('invoice_id', source['id']);
       if (_isEditing) {
-        _usesGst =
-            BusinessSettings.isGstRegistered.value ||
-            List<Map<String, dynamic>>.from(
-              rows,
-            ).any((row) => (num.tryParse('${row['gst_rate']}') ?? 0) > 0);
+        // Part G: an invoice keeps the kind it was made as; an old plain
+        // invoice stays plain after the business switched to GST.
+        final saved = source['is_tax_invoice'];
+        _usesGst = saved is bool
+            ? saved
+            : BusinessSettings.isGstRegistered.value ||
+                  List<Map<String, dynamic>>.from(
+                    rows,
+                  ).any((row) => (num.tryParse('${row['gst_rate']}') ?? 0) > 0);
       }
       for (final item in _items) {
         item.dispose();
@@ -10639,6 +10683,12 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
               child: ListView(
                 padding: _formPadding(context),
                 children: [
+                  if (_isEditing &&
+                      !_usesGst &&
+                      BusinessSettings.isGstRegistered.value) ...[
+                    const PlainInvoiceNote(),
+                    const SizedBox(height: 12),
+                  ],
                   LabeledField(
                     label: 'Invoice number',
                     optional: _suggestedNumber == null,
@@ -11049,10 +11099,7 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
     final total = _num(invoice['total_amount']);
     final paid = _num(invoice['paid_amount']);
     final readOnly = BusinessAccess.readOnly;
-    final gst =
-        BusinessSettings.isGstRegistered.value ||
-        (invoice['tax_type']?.toString() ?? 'none') != 'none' ||
-        _num(invoice['tax_amount']) > 0;
+    final gst = savedDocumentIsGst(invoice);
     return InvoicePreviewPage(
       key: ValueKey(_version),
       invoiceNumber: invoiceNumberOrDraft(invoice),
@@ -11096,6 +11143,7 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
                   context,
                   invoiceId: widget.invoiceId,
                   number: invoice['invoice_number']?.toString() ?? '',
+                  taxInvoice: gst,
                 );
                 if (deleted && context.mounted) Navigator.of(context).pop();
               },

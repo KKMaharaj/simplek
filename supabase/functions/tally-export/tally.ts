@@ -202,9 +202,14 @@ export interface ExportInvoice {
   place_of_supply: string | null;
   tax_type: string | null;
   total_amount: number | string;
+  /** Part G: false for a plain invoice made before the business registered for GST. */
+  is_tax_invoice?: boolean | null;
   customer: ExportCustomer | null;
   items: ExportItem[];
 }
+
+/** GST applies to this invoice: a GST business's tax invoice (Part G). */
+export const invoiceGst = (gst: boolean, inv: ExportInvoice) => gst && inv.is_tax_invoice !== false;
 
 export interface ExportPayment {
   id: string;
@@ -468,8 +473,10 @@ export function fixedMasters(N: Names, gst: boolean, invoices: ExportInvoice[], 
   const stock: { name: string; xml: string }[] = [];
   const sales: { name: string; xml: string }[] = [];
   const taxes: { name: string; xml: string }[] = [];
+  const businessGst = gst;
   for (const inv of invoices) {
     const intraState = intra(inv);
+    const gst = invoiceGst(businessGst, inv);
     for (const l of invoiceLines(inv, gst, intraState).items) {
       const ledgerName = salesLedgerOf(N, gst, l, intraState);
       sales.push({ name: ledgerName, xml: salesMaster(ledgerName, gst, l.service ? 'Services' : 'Goods') });
@@ -570,7 +577,7 @@ export function tallyExport(data: ExportData, kinds: TallyKind[] = TALLY_KINDS) 
     const p = party(partyOf(i.customer_name, i.customer));
     vouchers.push({
       guid, kind: 'sales', number: i.invoice_number, date: i.invoice_date, party: p, amountPaise: total,
-      xml: itemVoucher(N, gst, stockName, 'Sales', guid, i.invoice_number, i.invoice_date, p, i, intra(i), total, `Invoice ${i.invoice_number}`, { name: i.invoice_number, type: 'New Ref', days: creditDays(i) }),
+      xml: itemVoucher(N, invoiceGst(gst, i), stockName, 'Sales', guid, i.invoice_number, i.invoice_date, p, i, intra(i), total, `Invoice ${i.invoice_number}`, { name: i.invoice_number, type: 'New Ref', days: creditDays(i) }),
     });
   }
   for (const pay of paid) {
@@ -592,7 +599,7 @@ export function tallyExport(data: ExportData, kinds: TallyKind[] = TALLY_KINDS) 
   // The check summary, against Simplek's Reports for the same dates (B2).
   const totals = { taxable: 0, cgst: 0, sgst: 0, igst: 0, total: 0, quantity: 0 };
   for (const i of invs) {
-    const l = invoiceLines(i, gst, intra(i));
+    const l = invoiceLines(i, invoiceGst(gst, i), intra(i));
     totals.taxable += l.items.reduce((a, it) => a + it.amount, 0);
     totals.cgst += l.items.reduce((a, it) => a + it.cgst, 0);
     totals.sgst += l.items.reduce((a, it) => a + it.sgst, 0);

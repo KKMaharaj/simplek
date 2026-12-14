@@ -116,6 +116,21 @@
   project folder:
   `C:\Users\HP\bin\supabase.exe functions deploy accountant-invite --use-api`
   `C:\Users\HP\bin\supabase.exe functions deploy admin-login-alert --use-api`
+- **Part G, deploy the Tally function again (owner, one command).** The Tally
+  file now treats each invoice by its own kind, so a business that switched to
+  GST gets its old plain invoices without tax and its new ones with tax. Until
+  it's deployed, the old function still runs: old plain invoices of a switched
+  business go to the rate-wise GST sales ledgers at 0%, with no tax lines.
+  `C:\Users\HP\bin\supabase.exe functions deploy tally-export --use-api`
+- **Part G, a business that chose "registered under GST" by mistake at sign-up**
+  can no longer turn it off in Settings (G3: "Need to turn GST off? Email
+  support"). You switch it back in Admin → the business → "Switch back to
+  plain invoices". Say if a business with no invoices yet should be allowed to
+  change it itself.
+- **Part G, "Check your items" comes after the switch, not before it.** The
+  item form shows the HSN/SAC and GST rate fields only for a GST business, so
+  the list of items without them is shown on the "Done" screen, with "Add them
+  now" and "Later".
 - **C5, the "Invite user" email template (Supabase → Authentication → Email
   Templates → Invite user).** New accountants get Supabase's invite email.
   Make its button go to our 7-day, single-use link:
@@ -469,6 +484,28 @@ tab icons, the 11–12 Dec motion and button work). Added:
   only the picture command.
 
 
+### Part G, switch to GST later (Part 5, 14 Dec 2026)
+- **Each invoice and quotation remembers its kind** (`invoices.is_tax_invoice`,
+  `quotations.is_gst_quotation`). Existing ones were filled from the business's
+  setting at the time of the migration, or tax on the document, so nothing
+  that printed before changes. The flag is set when the document is first
+  saved and never changes afterwards, also not when the super admin switches a
+  business back.
+- **A draft keeps the kind it was made as.** A draft made before the switch and
+  issued after it stays a plain invoice (rare; delete it and make a new one).
+- **The server checks the GSTIN's format and check digit and the registration
+  date.** The "Active" status comes from the lookup, which the app checks; the
+  server can't repeat the lookup.
+- **The owner can't turn GST off by saving the profile** (also not from an older
+  app); the server refuses with "To turn GST off, email
+  support.simplek@gmail.com." Only `admin_set_gst_registered` (super admin,
+  logged with the old GSTIN) switches back.
+- **Reports:** the GSTR-1 tables, checks, summary and export count tax invoices
+  only. Sales, dues, customer and item reports still count every invoice.
+- **Older app versions** (Android 1.5.4 and before) still decide the title from
+  the business setting, so after a switch they show old plain invoices as TAX
+  INVOICE until the app is updated. The web app updates itself.
+
 ## Website claims
 
 Website part 3 (`docs/WEBSITE_CHANGE_REQUEST_2026-11-29_CONTENT.md`), 14 Dec 2026. Every line was
@@ -477,7 +514,7 @@ does:
 
 | Section | Owner's line | What the website says now | Why |
 |---|---|---|---|
-| 6 GST or not | "Registered for GST later? Switch in Settings…" | Left out | Needs Part G, not live yet (as the request says) |
+| 6 GST or not | "Registered for GST later? Switch in Settings…" | As written, since 1.6.0 (Part G) | Part G is live |
 | 7 Worked example | "Rupees Twenty-Nine Thousand Five Hundred Only" | "Rupees Twenty Nine Thousand Five Hundred Only" | The app writes it without a hyphen; the test takes the words from the app |
 | 8.1 Invoices | "Prices and tax rates are remembered." | "Saved items fill in their price and GST rate." | Says plainly how the app does it: picking a saved item fills in its price and GST rate |
 | 8.4 Customers | "with mobile, WhatsApp number, address and GSTIN" | "with mobile, email, address and GSTIN" | There's no separate WhatsApp number; WhatsApp uses the mobile |
@@ -485,7 +522,8 @@ does:
 | 8.5 Invoice look | Five colour pairs (white and blue, …) | "Choose from 10 invoice colour themes, including Black & Grey for printing." | The app now has 10 themes; the five older names map onto them |
 | 8.5 Invoice look | "UPI QR code with the amount filled in" | "…with the amount due filled in" | The QR carries the balance still due |
 | 8.9 Phone and computer | "Works offline on Android…" | Left out | Needs Part O and the Play Store app (as the request says) |
-| 15 Questions | "Does Simplek work without internet?" and "I registered for GST after I started…" | Left out | Same reasons (Part O, Part G) |
+| 15 Questions | "Does Simplek work without internet?" | Left out | Needs Part O |
+| 15 Questions | "I registered for GST after I started…" | As written, since 1.6.0 (Part G) | Part G is live |
 | 15 Questions | e-invoicing: "Not yet." | "Not yet. Simplek doesn't create e-invoices (IRN) or e-way bills." | Checked: the app has neither |
 | 17 Footer | "Forgot password" | Links to the login page (`app/`) | The app has no direct link to the reset screen; "Forgot password?" is on the login page. Not changed in the app (rule 1) |
 | Old page | "Create invoices by asking (Coming soon)" card, the "Why pay for a full accounting suite" section | Removed | Not in the owner's new text, which replaces the page |

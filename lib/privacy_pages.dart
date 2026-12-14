@@ -1128,10 +1128,7 @@ abstract final class DataExport {
       final contact =
           contactOf['${invoice['customer_name']}'.trim().toLowerCase()] ??
           const {};
-      final gst =
-          BusinessSettings.isGstRegistered.value ||
-          (invoice['tax_type']?.toString() ?? 'none') != 'none' ||
-          Paise.parse(invoice['tax_amount']) > Paise.zero;
+      final gst = savedDocumentIsGst(invoice);
       final bytes = await buildDocumentPdf(
         PdfDocumentData(
           kind: PdfDocumentKind.invoice,
