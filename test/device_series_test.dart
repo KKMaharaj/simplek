@@ -2,7 +2,7 @@
 // series. The server's side is in
 // supabase/tests/20261216_device_series_regressions.sql.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:simplek/main.dart' show documentsIssuedLine;
+import 'package:simplek/main.dart' show documentsIssuedLine, offlineAsOfText;
 import 'package:simplek/offline/device_series.dart';
 
 void main() {
@@ -85,6 +85,18 @@ void main() {
       deviceCounterKey('invoice', 'p1', DateTime(2027, 1, 5)),
       'counter_invoice_P1_2026',
     );
+  });
+
+  test('Offline · as of, in the owner\'s words', () {
+    expect(
+      offlineAsOfText(DateTime(2026, 11, 29, 22, 15)),
+      'Offline · as of 29 Nov, 10:15 pm',
+    );
+    expect(
+      offlineAsOfText(DateTime(2026, 12, 1, 0, 5)),
+      'Offline · as of 1 Dec, 12:05 am',
+    );
+    expect(offlineAsOfText(null), 'Offline');
   });
 
   test('documents issued in words', () {

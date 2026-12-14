@@ -356,14 +356,29 @@ class _Totals {
     DateTime? to,
     String? customer,
   }) async {
-    final result = await Supabase.instance.client.rpc(
-      'dashboard_totals',
-      params: {
-        'p_from': from == null ? null : DatePeriod.dbDate(from),
-        'p_to': to == null ? null : DatePeriod.dbDate(to),
-        'p_customer': customer,
-      },
-    );
-    return _Totals(Map<String, dynamic>.from(result as Map));
+    try {
+      final result = await Supabase.instance.client.rpc(
+        'dashboard_totals',
+        params: {
+          'p_from': from == null ? null : DatePeriod.dbDate(from),
+          'p_to': to == null ? null : DatePeriod.dbDate(to),
+          'p_customer': customer,
+        },
+      );
+      OfflineSync.servedLocally.value = false;
+      return _Totals(Map<String, dynamic>.from(result as Map));
+    } catch (error) {
+      // Part O3: offline, worked out on the phone with the same rules.
+      final copy = OfflineSync.localFor(error);
+      if (copy == null) rethrow;
+      return _Totals(
+        localDashboardTotals(
+          copy.rows('invoices'),
+          from: from,
+          to: to,
+          customer: customer,
+        ),
+      );
+    }
   }
 }

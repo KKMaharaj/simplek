@@ -19,6 +19,19 @@ abstract final class OfflineSync {
   /// Bumped after each download that changed the copy.
   static final changes = ValueNotifier(0);
 
+  /// Part O3: true while the screens show the phone's own copy because the
+  /// server can't be reached ("Offline · as of …").
+  static final servedLocally = ValueNotifier(false);
+
+  /// The copy to read instead, when [error] means "no internet" and this is
+  /// the owner's phone with a full copy; null otherwise (show the error).
+  static OfflineCopy? localFor(Object error) {
+    final open = copy;
+    if (!active || open == null || !_isOfflineError(error)) return null;
+    servedLocally.value = true;
+    return open;
+  }
+
   /// The phone apps keep a copy; the web app doesn't.
   static bool get supported =>
       !kIsWeb &&
@@ -495,4 +508,64 @@ String documentsIssuedLine(Map<String, dynamic> row) {
     if (cancelled > 0) '$cancelled cancelled or deleted',
     if (cancelled > 0) '${total - cancelled} net issued',
   ].join(', ');
+}
+
+/// Part O3: "Offline · as of 29 Nov, 10:15 pm", when the time of the last
+/// download is known.
+String offlineAsOfText(DateTime? pulledAt) {
+  if (pulledAt == null) return 'Offline';
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final local = pulledAt.toLocal();
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  final half = local.hour < 12 ? 'am' : 'pm';
+  return 'Offline · as of ${local.day} ${months[local.month - 1]}, '
+      '$hour:$minute $half';
+}
+
+/// Shown on Home and Reports while they come from the phone's own copy.
+class OfflineAsOfNote extends StatelessWidget {
+  const OfflineAsOfNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: OfflineSync.servedLocally,
+    builder: (context, local, _) {
+      if (!local) return const SizedBox.shrink();
+      final theme = Theme.of(context);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          children: [
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                offlineAsOfText(OfflineSync.copy?.pulledAt),
+                key: const ValueKey('offline-as-of'),
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }

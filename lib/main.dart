@@ -18,6 +18,7 @@ import 'image_editor.dart';
 
 import 'app_version.dart';
 import 'offline/device_series.dart';
+import 'offline/local_queries.dart';
 import 'offline/local_tables.dart';
 import 'offline/offline_copy.dart';
 import 'motion.dart';
@@ -4477,7 +4478,33 @@ class _DashboardPageState extends State<DashboardPage> {
         _recentInvoices = List<Map<String, dynamic>>.from(results[1] as List);
       });
     } catch (error) {
-      if (mounted && request == _summaryRequest) {
+      // Part O3: offline, Home is worked out on the phone.
+      final copy = OfflineSync.localFor(error);
+      if (copy != null && mounted && request == _summaryRequest) {
+        final totals = _Totals(localDashboardTotals(copy.rows('invoices')));
+        final recent = countedInvoices(copy.rows('invoices')).toList()
+          ..sort((a, b) {
+            final day = '${b['invoice_date']}'.compareTo(
+              '${a['invoice_date']}',
+            );
+            return day != 0
+                ? day
+                : '${b['created_at']}'.compareTo('${a['created_at']}');
+          });
+        int active(String table) =>
+            copy.rows(table).where((row) => row['is_active'] != false).length;
+        setState(() {
+          _invoiceCount = totals.count('invoice_count');
+          _customerCount = active('customers');
+          _productCount = active('products');
+          _totalSales = totals.money('total_sales');
+          _outstanding = totals.money('to_collect');
+          _collected = totals.money('collected');
+          _unpaidCount = totals.count('unpaid_count');
+          _partlyPaidCount = totals.count('partly_paid_count');
+          _recentInvoices = recent.take(5).toList();
+        });
+      } else if (mounted && request == _summaryRequest) {
         setState(() => _summaryError = error.toString());
       }
     } finally {
@@ -4496,6 +4523,7 @@ class _DashboardPageState extends State<DashboardPage> {
         child: Column(
           children: [
             const PlanCard(onlyWhenNear: true),
+            const OfflineAsOfNote(),
             Expanded(child: _overview(context)),
           ],
         ),
@@ -4941,7 +4969,25 @@ class _CustomerHistoryPageState extends State<CustomerHistoryPage> {
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      // Part O3: offline, this customer's documents from the phone's copy.
+      final copy = OfflineSync.localFor(error);
+      final name = widget.customer['name']?.toString() ?? '';
+      if (copy != null && mounted) {
+        List<Map<String, dynamic>> newest(String table, String date) =>
+            (copy.rows(table).where((r) => r['customer_name'] == name).toList()
+                  ..sort((a, b) => '${b[date]}'.compareTo('${a[date]}')))
+                .take(_shown)
+                .toList();
+        setState(() {
+          _invoices = newest('invoices', 'invoice_date');
+          _quotations = newest('quotations', 'quotation_date');
+          _totals = _Totals(
+            localDashboardTotals(copy.rows('invoices'), customer: name),
+          );
+        });
+      } else if (mounted) {
+        setState(() => _error = error.toString());
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -7474,8 +7520,49 @@ class _ReportsPageState extends State<ReportsPage> {
         _b2c = _gst ? rows(results[6]) : const [];
         _documents = _gst ? rows(results[7]) : const [];
       });
+      OfflineSync.servedLocally.value = false;
     } catch (error) {
-      if (mounted && request == _request) {
+      // Part O3: offline, the reports are worked out on the phone with the
+      // server's rules. The GSTR-1 checks and documents issued need the server.
+      final copy = OfflineSync.localFor(error);
+      if (copy != null && mounted && request == _request) {
+        final invoices = copy.rows('invoices').toList();
+        final counted = countedInvoices(
+          invoices,
+          from: _period.from,
+          to: _period.to,
+        );
+        int newest(Map<String, dynamic> a, Map<String, dynamic> b) =>
+            '${b['invoice_date']}'.compareTo('${a['invoice_date']}');
+        final tax = counted.where((i) => i['is_tax_invoice'] != false).toList()
+          ..sort(newest);
+        bool hasGstin(Map<String, dynamic> i) =>
+            (i['customer_gstin']?.toString().trim() ?? '').isNotEmpty;
+        setState(() {
+          _summary = localReportSummary(
+            invoices,
+            from: _period.from,
+            to: _period.to,
+          );
+          _customers = localReportCustomers(
+            invoices,
+            from: _period.from,
+            to: _period.to,
+          );
+          _items = localReportItems(
+            invoices,
+            from: _period.from,
+            to: _period.to,
+          );
+          _recent = (List.of(counted)..sort(newest)).take(10).toList();
+          _issues = const [];
+          _documents = const [];
+          _b2b = _gst ? tax.where(hasGstin).take(_preview).toList() : const [];
+          _b2c = _gst
+              ? tax.where((i) => !hasGstin(i)).take(_preview).toList()
+              : const [];
+        });
+      } else if (mounted && request == _request) {
         setState(() => _error = _connectionMessage(error, fallback: '$error'));
       }
     } finally {
@@ -7906,6 +7993,7 @@ class _ReportsPageState extends State<ReportsPage> {
         : const SizedBox.shrink();
 
     return [
+      const OfflineAsOfNote(),
       Row(
         children: [
           Expanded(
@@ -8324,7 +8412,21 @@ class _QuotationsPageState extends State<QuotationsPage>
       },
       from,
       to,
-    );
+    ).catchError((Object error) {
+      // Part O3: offline, the phone's copy with the same filters and order.
+      final copy = OfflineSync.localFor(error);
+      if (copy == null) throw error;
+      final rows = localQuotationList(
+        copy.rows('quotations'),
+        filter: _filter,
+        term: term,
+        sort: _sort,
+      );
+      return PageResult(
+        rows.skip(from).take(to - from + 1).toList(),
+        rows.length,
+      );
+    });
   }
 
   Future<void> _newQuotation() async {
@@ -9324,7 +9426,32 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      // Part O3: offline, the items and customer from the phone's copy.
+      final copy = OfflineSync.localFor(error);
+      final local = copy?.byId('quotations', '${widget.quotation['id']}');
+      if (copy != null && local != null && mounted) {
+        final customer = copy
+            .rows('customers')
+            .where((c) => c['name'] == widget.quotation['customer_name'])
+            .firstOrNull;
+        setState(() {
+          _items = [
+            for (final item in (local['items'] as List? ?? const []))
+              {
+                ...Map<String, dynamic>.from(item as Map),
+                'products': copy.byId('products', '${item['product_id']}'),
+              },
+          ];
+          if (customer != null) {
+            _customerPhone = customer['phone']?.toString() ?? '';
+            _customerEmail = customer['email']?.toString() ?? '';
+            _customerAddress = customer['address']?.toString() ?? '';
+            _customerGstin = customer['gstin']?.toString() ?? '';
+          }
+        });
+      } else if (mounted) {
+        setState(() => _error = error.toString());
+      }
     }
   }
 
@@ -9688,7 +9815,28 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
             .order('invoice_date', ascending: false)
             .order('invoice_number', ascending: false),
     };
-    return _pageOf(ordered, from, to);
+    try {
+      final page = await _pageOf(ordered, from, to);
+      OfflineSync.servedLocally.value = false;
+      return page;
+    } catch (error) {
+      // Part O3: offline, the phone's copy with the same filters and order.
+      final copy = OfflineSync.localFor(error);
+      if (copy == null) rethrow;
+      final rows = localInvoiceList(
+        copy.rows('invoices'),
+        filter: _filter,
+        from: _period.from,
+        to: _period.to,
+        term: term,
+        gst: BusinessSettings.isGstRegistered.value,
+        sort: _sort,
+      );
+      return PageResult(
+        rows.skip(from).take(to - from + 1).toList(),
+        rows.length,
+      );
+    }
   }
 
   Future<void> _newInvoice() async {
@@ -11092,25 +11240,48 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
   Future<void> _load() async {
     final client = Supabase.instance.client;
     try {
-      final invoice = await client
-          .from('invoices')
-          .select()
-          .eq('id', widget.invoiceId)
-          .single();
-      final results = await Future.wait([
-        client
-            .from('invoice_items')
-            .select(
-              'product_id, item_name, quantity, uqc_code, unit_price, '
-              'gst_rate, products(hsn_sac_code, product_type)',
-            )
-            .eq('invoice_id', widget.invoiceId),
-        client
-            .from('customers')
-            .select('phone, email, address')
-            .eq('name', invoice['customer_name'] ?? '')
-            .limit(1),
-      ]);
+      Map<String, dynamic> invoice;
+      List<Object?> results;
+      try {
+        invoice = await client
+            .from('invoices')
+            .select()
+            .eq('id', widget.invoiceId)
+            .single();
+        results = await Future.wait([
+          client
+              .from('invoice_items')
+              .select(
+                'product_id, item_name, quantity, uqc_code, unit_price, '
+                'gst_rate, products(hsn_sac_code, product_type)',
+              )
+              .eq('invoice_id', widget.invoiceId),
+          client
+              .from('customers')
+              .select('phone, email, address')
+              .eq('name', invoice['customer_name'] ?? '')
+              .limit(1),
+        ]);
+      } catch (error) {
+        // Part O3: offline, the invoice from the phone's copy.
+        final copy = OfflineSync.localFor(error);
+        final local = copy?.byId('invoices', widget.invoiceId);
+        if (copy == null || local == null) rethrow;
+        invoice = Map<String, dynamic>.from(local)..remove('items');
+        results = [
+          [
+            for (final item in (local['items'] as List? ?? const []))
+              {
+                ...Map<String, dynamic>.from(item as Map),
+                'products': copy.byId('products', '${item['product_id']}'),
+              },
+          ],
+          [
+            for (final customer in copy.rows('customers'))
+              if (customer['name'] == invoice['customer_name']) customer,
+          ].take(1).toList(),
+        ];
+      }
       final items = [
         for (final row in List<Map<String, dynamic>>.from(results[0] as List))
           InvoiceLineItem()

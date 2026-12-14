@@ -546,6 +546,12 @@ tab icons, the 11–12 Dec motion and button work). Added:
   server's copy is newer, unless `force` ("Use mine").
 - **Converting a quotation** online still takes the main series; offline
   conversion (O4) will use the phone's series.
+- **O3, reads offline:** the phone asks the server first; when there's no
+  internet (and only then) it shows its own copy, worked out with the same
+  rules (`lib/offline/local_queries.dart`, checked against the server by a
+  shared fixture), and says "Offline · as of …" with the time of the last
+  download. Online, the server's numbers are always shown. The GSTR-1 checks,
+  "documents issued" and the exports say they need internet.
 
 ## Website claims
 
