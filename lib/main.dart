@@ -17,6 +17,7 @@ import 'signature_pad.dart';
 import 'image_editor.dart';
 
 import 'app_version.dart';
+import 'offline/device_series.dart';
 import 'offline/local_tables.dart';
 import 'offline/offline_copy.dart';
 import 'motion.dart';
@@ -38,6 +39,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6135,6 +6137,9 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                     _invoicePrefixController,
                     _quotationPrefixController,
                   ]),
+                  // Part O2: the main series and each phone's own series.
+                  const SizedBox(height: 12),
+                  const DeviceSeriesCard(),
                   const SizedBox(height: 20),
                   SectionLabel('Business address'),
                   const SizedBox(height: 8),
@@ -7365,6 +7370,9 @@ class _ReportsPageState extends State<ReportsPage> {
   List<Map<String, dynamic>> _items = const [];
   List<Map<String, dynamic>> _issues = const [];
 
+  /// Part O2: GSTR-1 "documents issued", one line per series.
+  List<Map<String, dynamic>> _documents = const [];
+
   // The first invoices of each GSTR-1 table and the newest ten; the export
   // has all of them.
   List<Map<String, dynamic>> _b2b = const [];
@@ -7450,6 +7458,9 @@ class _ReportsPageState extends State<ReportsPage> {
               .eq('customer_gstin', '')
               .order('invoice_date', ascending: false)
               .limit(_preview),
+          client
+              .rpc('report_documents_issued', params: _range)
+              .then<Object?>((value) => value, onError: (_) => const []),
         ],
       ]).timeout(const Duration(seconds: 30));
       if (!mounted || request != _request) return;
@@ -7461,6 +7472,7 @@ class _ReportsPageState extends State<ReportsPage> {
         _issues = _gst ? rows(results[4]) : const [];
         _b2b = _gst ? rows(results[5]) : const [];
         _b2c = _gst ? rows(results[6]) : const [];
+        _documents = _gst ? rows(results[7]) : const [];
       });
     } catch (error) {
       if (mounted && request == _request) {
@@ -7626,6 +7638,32 @@ class _ReportsPageState extends State<ReportsPage> {
             )
             .toList(),
       );
+    }
+    // Part O2: GSTR-1 "documents issued", each series on its own line.
+    if (_gst && _documents.isNotEmpty) {
+      final documents = workbook['Documents issued'];
+      documents.appendRow(
+        [
+          'Series',
+          'From',
+          'To',
+          'Total',
+          'Cancelled or deleted',
+          'Net issued',
+        ].map((value) => xlsx.TextCellValue(value)).toList(),
+      );
+      for (final row in _documents) {
+        final total = (row['total'] as num?)?.toInt() ?? 0;
+        final cancelled = (row['cancelled'] as num?)?.toInt() ?? 0;
+        documents.appendRow([
+          xlsx.TextCellValue('${row['series'] ?? ''}'),
+          xlsx.TextCellValue('${row['first_number'] ?? ''}'),
+          xlsx.TextCellValue('${row['last_number'] ?? ''}'),
+          xlsx.IntCellValue(total),
+          xlsx.IntCellValue(cancelled),
+          xlsx.IntCellValue(total - cancelled),
+        ]);
+      }
     }
     // createExcel starts with an empty "Sheet1"; keep only the report.
     if (workbook.sheets.length > 1 && workbook.sheets.containsKey('Sheet1')) {
@@ -8035,6 +8073,22 @@ class _ReportsPageState extends State<ReportsPage> {
             children: [for (final invoice in _recent) invoiceTile(invoice)],
           ),
         ),
+      if (_gst && _documents.isNotEmpty) ...[
+        heading('Documents issued'),
+        Card(
+          child: Column(
+            children: [
+              for (final row in _documents)
+                ListTile(
+                  title: Text(
+                    '${row['first_number']} to ${row['last_number']}',
+                  ),
+                  subtitle: Text(documentsIssuedLine(row)),
+                ),
+            ],
+          ),
+        ),
+      ],
       if (_gst) ...[
         heading('GSTR-1 summary'),
         SectionCard(
@@ -8935,7 +8989,10 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
             .eq('quotation_id', quote['id']);
       } else {
         kept = _keptSuggestion;
-        number = _numberController.text.trim().isNotEmpty && !kept
+        // Part O2: a number from this phone's own series is used as shown.
+        number =
+            _numberController.text.trim().isNotEmpty &&
+                (!kept || isDeviceSeriesNumber(suggested))
             ? _numberController.text.trim().toUpperCase()
             : await Supabase.instance.client.rpc(
                     'next_quotation_number',
@@ -8983,6 +9040,8 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
                 )
                 .toList(),
           );
+      unawaited(DeviceSeries.used('quotation', number, _quotationDate));
+      OfflineSync.pullSoon();
       if (!mounted) return;
       unawaited(HapticFeedback.mediumImpact());
       ScaffoldMessenger.of(context).showSnackBar(
@@ -10200,6 +10259,9 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       _numberController.text = next;
       _suggestedNumber = next;
     });
+    if (isDeviceSeriesNumber(next)) {
+      unawaited(DeviceSeries.showNoticeOnce(context, next));
+    }
   }
 
   Future<void> _pickCustomer() async {
@@ -10423,7 +10485,10 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
   /// The fields of this invoice the server accepts. Status, balance and paid
   /// amount are always decided by the server.
   Map<String, dynamic> _invoiceHeaderPayload() => {
-    'invoice_number': _numberFromServer && _keptSuggestion
+    'invoice_number':
+        _numberFromServer &&
+            _keptSuggestion &&
+            !isDeviceSeriesNumber(_suggestedNumber)
         ? ''
         : _numberController.text.trim().toUpperCase(),
     'customer_name': _customerController.text.trim(),
@@ -10510,6 +10575,8 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
             as Map,
       );
       final invoiceNumber = invoice['invoice_number']?.toString() ?? 'Draft';
+      unawaited(DeviceSeries.used('invoice', invoiceNumber, _invoiceDate));
+      OfflineSync.pullSoon();
       invoiceChanges.value++;
       if (!mounted) return;
       // A firmer buzz for a finished task (app-feel rule 4, 13 Dec 2026).
@@ -10556,6 +10623,12 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                 'This invoice number is already used. Please use a different number.',
           );
           if (!_isEditing) {
+            // Part O2: never offer this phone-series number again.
+            await DeviceSeries.used(
+              'invoice',
+              _numberController.text,
+              _invoiceDate,
+            );
             next = await previewDocumentNumber(
               'invoice',
               _invoicePrefix,

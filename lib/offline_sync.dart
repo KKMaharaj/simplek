@@ -55,6 +55,7 @@ abstract final class OfflineSync {
       _account = null;
       return;
     }
+    unawaited(DeviceSeries.start(copy!));
     _lifecycle = AppLifecycleListener(onResume: pullSoon);
     LiveSync.changes.addListener(pullSoon);
   }
@@ -62,6 +63,7 @@ abstract final class OfflineSync {
   /// Closes the copy (another account, or log-out).
   static Future<void> stop() async {
     _soon?.cancel();
+    DeviceSeries.stop();
     _lifecycle?.dispose();
     _lifecycle = null;
     LiveSync.changes.removeListener(pullSoon);
@@ -257,4 +259,240 @@ class _OfflineFirstDownloadPageState extends State<OfflineFirstDownloadPage> {
       ),
     );
   }
+}
+
+// Part O2: each phone has its own invoice series (owner, 29 Nov 2026).
+
+abstract final class DeviceSeries {
+  static const _installKey = 'device_install_id';
+  static const _noticeKey = 'device_series_notice_seen';
+
+  /// This phone's code for the signed-in owner's business (P1, P2, …);
+  /// null on the web, for an accountant viewing another business, or before
+  /// the server first gave one.
+  static String? get code =>
+      OfflineSync.copy != null && BusinessAccess.viewing.value == null
+      ? _code
+      : null;
+  static String? _code;
+
+  /// Remembers the code kept on the phone and asks the server for it
+  /// (online), so the phone can number invoices without internet.
+  static Future<void> start(OfflineCopy copy) async {
+    _code = await copy.tables.meta('device_code');
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      var install = preferences.getString(_installKey);
+      if (install == null || install.isEmpty) {
+        install = const Uuid().v4();
+        await preferences.setString(_installKey, install);
+      }
+      final result = await Supabase.instance.client
+          .rpc(
+            'register_device',
+            params: {
+              'p_install_id': install,
+              'p_device_name': await _deviceName(),
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final given = (result as Map)['code']?.toString();
+      if (given != null && given.isNotEmpty) {
+        _code = given;
+        await copy.tables.setMeta('device_code', given);
+      }
+    } catch (error) {
+      debugPrint('Device series not refreshed: $error');
+    }
+  }
+
+  static void stop() => _code = null;
+
+  static Future<String> _deviceName() async {
+    try {
+      final info = DeviceInfoPlugin();
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        final android = await info.androidInfo;
+        final brand = android.brand.isEmpty
+            ? ''
+            : '${android.brand[0].toUpperCase()}${android.brand.substring(1)} ';
+        return '$brand${android.model}'.trim();
+      }
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final ios = await info.iosInfo;
+        return ios.name.isEmpty ? ios.model : ios.name;
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  static String _numberField(String kind) =>
+      kind == 'invoice' ? 'invoice_number' : 'quotation_number';
+  static String _dateField(String kind) =>
+      kind == 'invoice' ? 'invoice_date' : 'quotation_date';
+
+  /// The next number of this phone's series, worked out on the phone; null
+  /// when this isn't the owner's phone copy (the server then numbers it).
+  static Future<String?> next(String kind, String prefix, DateTime date) async {
+    final series = code;
+    final copy = OfflineSync.copy;
+    if (series == null || copy == null) return null;
+    final stored = int.tryParse(
+      await copy.tables.meta(deviceCounterKey(kind, series, date)) ?? '',
+    );
+    return nextDeviceNumber(
+      prefix: prefix,
+      date: date,
+      code: series,
+      storedCounter: stored ?? 0,
+      documents: [
+        for (final row in copy.rows(
+          kind == 'invoice' ? 'invoices' : 'quotations',
+        ))
+          (
+            number: row[_numberField(kind)]?.toString(),
+            date: parseStoredDate(row[_dateField(kind)]),
+          ),
+      ],
+    );
+  }
+
+  /// After a save (or a "number already used"): this phone never offers
+  /// [number] again.
+  static Future<void> used(String kind, String? number, DateTime date) async {
+    final parsed = parseDeviceNumber(number);
+    final copy = OfflineSync.copy;
+    if (parsed == null || copy == null || parsed.code != code) return;
+    final key = deviceCounterKey(kind, parsed.code, date);
+    final stored = int.tryParse(await copy.tables.meta(key) ?? '') ?? 0;
+    if (parsed.counter > stored) {
+      await copy.tables.setMeta(key, '${parsed.counter}');
+    }
+  }
+
+  /// Shown once on this phone, the first time it numbers an invoice itself.
+  static Future<void> showNoticeOnce(
+    BuildContext context,
+    String number,
+  ) async {
+    final series = code;
+    if (series == null) return;
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_noticeKey) == true) return;
+    await preferences.setBool(_noticeKey, true);
+    if (!context.mounted) return;
+    final first = number.replaceFirst(RegExp(r'-\d+$'), '-01');
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('This phone has its own invoice series, $series'),
+        content: Text(
+          'Invoices made here are numbered $first, $series-02 and so on, '
+          'even without internet. Invoices on the web continue as before.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Settings → Tax and numbering and Admin → Businesses: every series of the
+/// business with its device, last number and when it was last seen.
+class DeviceSeriesCard extends StatefulWidget {
+  const DeviceSeriesCard({super.key, this.businessId});
+
+  /// The business to show (super admin); the signed-in owner's when null.
+  final String? businessId;
+
+  @override
+  State<DeviceSeriesCard> createState() => _DeviceSeriesCardState();
+}
+
+class _DeviceSeriesCardState extends State<DeviceSeriesCard> {
+  List<Map<String, dynamic>>? _series;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final result = await Supabase.instance.client.rpc(
+        'device_series',
+        params: {'p_business': widget.businessId},
+      );
+      if (!mounted) return;
+      setState(
+        () => _series = [
+          for (final row in (result as List? ?? const []))
+            Map<String, dynamic>.from(row as Map),
+        ],
+      );
+    } catch (_) {
+      // Offline or an older server: the card stays hidden.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final series = _series;
+    if (series == null || series.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Invoice series', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            'The web app uses the main series. Each phone numbers its own '
+            'invoices, so it works without internet.',
+            style: theme.textTheme.bodySmall,
+          ),
+          for (final row in series) ...[
+            const Divider(height: 20),
+            Text(
+              [
+                row['code'],
+                if ('${row['device_name'] ?? ''}'.isNotEmpty)
+                  row['device_name'],
+                if (row['code'] == DeviceSeries.code) 'this phone',
+              ].join(', '),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              [
+                row['last_invoice'] == null
+                    ? 'No invoices yet'
+                    : 'Last ${row['last_invoice']}',
+                if (parseStoredDate(row['last_seen_at']) != null)
+                  'last seen ${screenDate(parseStoredDate(row['last_seen_at'])!)}',
+              ].join(', '),
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Part O2: one series of GSTR-1 "documents issued" in words.
+String documentsIssuedLine(Map<String, dynamic> row) {
+  final total = (row['total'] as num?)?.toInt() ?? 0;
+  final cancelled = (row['cancelled'] as num?)?.toInt() ?? 0;
+  return [
+    '$total invoice${total == 1 ? '' : 's'}',
+    if (cancelled > 0) '$cancelled cancelled or deleted',
+    if (cancelled > 0) '${total - cancelled} net issued',
+  ].join(', ');
 }

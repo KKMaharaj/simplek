@@ -529,6 +529,23 @@ tab icons, the 11–12 Dec motion and button work). Added:
   on this install.
 - **`updated_at`** was added to customers, invoices, quotations and payments
   (products had one without a trigger); a trigger keeps it current on all five.
+- **O2, numbers:** the phone works out the next number of its own series from
+  its copy and its own counter (which also remembers deleted numbers), so a
+  number is never used twice. The main series (web) ignores phone numbers.
+  The server refuses a number from a series the business doesn't have, and a
+  duplicate is refused by the existing unique index (never renumbered).
+  `register_device` gives the code; a reinstall gets the next one and the old
+  series simply ends. "Show once" is per install.
+- **Plan limit and phone invoices:** as the change request says, `save_invoice`
+  never refuses an invoice from a phone series for the plan limit (it may
+  already have been shared). The phone's own check at 50 comes with O4. Risk:
+  someone calling the server directly with a phone number could pass the
+  limit; the invoice still counts towards usage, so it shows in Admin.
+- **Edited on two devices (for O4):** `save_invoice` takes `base_updated_at`
+  (when the phone last saw the invoice) and refuses with EDIT_CONFLICT when the
+  server's copy is newer, unless `force` ("Use mine").
+- **Converting a quotation** online still takes the main series; offline
+  conversion (O4) will use the phone's series.
 
 ## Website claims
 

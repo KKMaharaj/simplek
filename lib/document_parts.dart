@@ -609,11 +609,16 @@ class _WeeklySalesChart extends StatelessWidget {
 /// C13: the number the next save of this kind will take ("INV/2026-27/10"),
 /// without using it up. Null when it can't be fetched (offline): the box
 /// then stays empty and the save numbers it automatically, as before.
+///
+/// Part O2: on the owner's phone, the next number of the phone's own series
+/// (INV/2026-27/P1-07), worked out on the phone, online or offline.
 Future<String?> previewDocumentNumber(
   String kind,
   String prefix,
   DateTime date,
-) => documentNumberLookup(kind, prefix, date);
+) async =>
+    await DeviceSeries.next(kind, prefix, date) ??
+    await documentNumberLookup(kind, prefix, date);
 
 /// Where [previewDocumentNumber] asks; tests put a stand-in here.
 @visibleForTesting

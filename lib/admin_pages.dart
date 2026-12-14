@@ -1516,6 +1516,9 @@ class _AdminBusinessPageState extends State<AdminBusinessPage> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          // Part O2: each phone's invoice series, with its last number.
+          DeviceSeriesCard(businessId: widget.businessId),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,

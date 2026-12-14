@@ -283,8 +283,11 @@ For version 1.6.0 (build 20261216). Before the push: `flutter analyze` clean, `f
 
 #### Part O: the phone app works fully offline (pushed in steps)
 
+O2: migration `20261216000002_device_series` applied live after a backup (`backups/20261214_143201_before_device_series_*`); its SQL test was run on the live database.
+
 O1: `flutter analyze` clean, `flutter test` 303 pass (24 skipped), the web build passes, and all 23 SQL tests pass in a rolled-back rehearsal. Migration `20261216000001_offline_copy` was applied live after a backup (`backups/20261214_142603_before_offline_copy_*`), and its SQL test was run on the live database.
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
+| O2 | Each phone has its own invoice series: the server gives each install a code (P1, P2…); the phone numbers invoices INV/2026-27/P1-01… and quotations QTN/2026-27/P1-01… itself, online or offline, starting again at 01 on 1 April; shown once: "This phone has its own invoice series, P1"; the web keeps the main series; the server refuses unknown series and duplicates; phone invoices are never refused for the plan limit; Settings → Tax and numbering and Admin → Businesses list each series with device, last number and last seen; Reports → Documents issued (and its Excel sheet) lists each series from first to last with counts | Done (`test/device_series_test.dart`, `supabase/tests/20261216_device_series_regressions.sql`: two phones P1 and P2, web /01–/03 beside P1-01–P1-02, unknown series, duplicate, plan limit, edit conflict, documents issued); **Needs hand test** on two Android phones and the web | New invoice on the phone; Settings; Admin; Reports |
 | O1 | A real database on the phone: one SQLite database per account with every customer, item, invoice (with items), quotation (with items) and payment; full download after login with a progress bar "Getting your data ready for offline use…", then only what changed (on open, on return to the app, on a change from the server); offline lists and search read the full copy; log-out forgets the copy but keeps what waits to upload | Done (`test/offline_copy_test.dart`, `supabase/tests/20261216_offline_copy_regressions.sql`); **Needs hand test** on an Android phone: first login shows the progress, then airplane mode → Customers and Items still list everything | Android app |
