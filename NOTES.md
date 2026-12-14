@@ -546,6 +546,32 @@ tab icons, the 11–12 Dec motion and button work). Added:
   server's copy is newer, unless `force` ("Use mine").
 - **Converting a quotation** online still takes the main series; offline
   conversion (O4) will use the phone's series.
+- **O4, saves offline:** every save tries the server first; only when there's
+  no internet is it kept on the phone and queued (the outbox in the phone's
+  database). Online saves work exactly as before. A change made offline and
+  changed again before it uploads is sent once, with the latest values.
+- **Upload order:** customers and items, then invoices and quotations, then
+  quotation conversions, then payments, then edits, then deletes. A delete of
+  an invoice made offline uploads after the invoice itself, so its number
+  shows as deleted in the series, never as a gap.
+- **A record still waiting to upload** (say an invoice made offline) is
+  saved to the queue again, even online, never straight to the server, which
+  doesn't have it yet. Its payments and deletes queue behind it.
+- **Sent twice is harmless:** invoices, quotations, customers and items keep
+  the id the phone gave them; payments keep their request id; conversions
+  send the invoice id. A lost answer never makes a second copy.
+- **Plan limit on the phone:** the last plan numbers from the server are kept
+  on the phone; new invoices waiting to upload count too. It blocks only while
+  "Enforce plan limits" is on. Online, a phone-series invoice is checked by
+  the phone first, because the server doesn't refuse those.
+- **Edited on two devices:** only invoices are checked (as the change request
+  says). Customers, items and quotations: the last upload wins.
+- **Not done yet: uploads while the app is closed** (`workmanager`, every 15
+  minutes in the background). Uploads run when the app opens, returns to the
+  screen, the phone comes back online, and every 15 minutes while it is open.
+  The background task needs Supabase and the phone database started in a
+  background isolate and has to be tried on a real phone; it is the next
+  piece after O5.
 - **O3, reads offline:** the phone asks the server first; when there's no
   internet (and only then) it shows its own copy, worked out with the same
   rules (`lib/offline/local_queries.dart`, checked against the server by a

@@ -120,6 +120,7 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
       };
       late final Map<String, dynamic> saved;
       try {
+        if (_isEditing) _queueIfWaiting('${widget.customer!['id']}');
         saved = Map<String, dynamic>.from(
           _isEditing
               ? await Supabase.instance.client
@@ -136,8 +137,17 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
         );
       } catch (error) {
         if (error is PostgrestException || error is AuthException) rethrow;
-        if (_isEditing) rethrow;
-        throw const _NotSavedOffline();
+        // Part O4: offline, saved on the phone and uploaded later.
+        final local = await OfflineWrites.saveRecord(
+          'customers',
+          customer,
+          editingId: _isEditing ? '${widget.customer!['id']}' : null,
+        );
+        if (local == null) {
+          if (_isEditing) rethrow;
+          throw const _NotSavedOffline();
+        }
+        saved = local;
       }
       if (mounted) Navigator.of(context).pop(saved);
       invoiceChanges.value++;

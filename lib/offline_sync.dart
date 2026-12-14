@@ -15,6 +15,49 @@ abstract final class OfflineSync {
   static Future<void>? _pulling;
   static AppLifecycleListener? _lifecycle;
   static Timer? _soon;
+  static Timer? _every;
+  static StreamSubscription<List<ConnectivityResult>>? _connectivity;
+
+  /// Part O4/O5: what waits on this phone to upload, and what the server
+  /// refused (kept on the phone until the user acts).
+  static final outbox = ValueNotifier<List<OutboxItem>>(const []);
+
+  /// Part O5: "All changes uploaded", for 2 seconds after an upload.
+  static final justUploaded = ValueNotifier(false);
+
+  /// Reads the outbox again after a change to it.
+  static void outboxChanged() {
+    final open = copy;
+    if (open == null) {
+      outbox.value = const [];
+      return;
+    }
+    unawaited(
+      open.tables.outbox().then((items) {
+        if (copy == open) outbox.value = items;
+      }),
+    );
+  }
+
+  /// Uploads what waits, then downloads what changed. Errors are kept quiet:
+  /// offline, it simply waits for the next chance.
+  static Future<void> syncNow() async {
+    if (copy == null) return;
+    final hadWaiting = outbox.value.any((item) => !item.rejected);
+    try {
+      final result = await OfflineUploader.upload();
+      if (result.offline) return;
+      await pull();
+      if (hadWaiting &&
+          result.sent > 0 &&
+          !outbox.value.any((i) => !i.rejected)) {
+        justUploaded.value = true;
+        Timer(const Duration(seconds: 2), () => justUploaded.value = false);
+      }
+    } catch (error) {
+      debugPrint('Offline sync waits: $error');
+    }
+  }
 
   /// Bumped after each download that changed the copy.
   static final changes = ValueNotifier(0);
@@ -69,13 +112,26 @@ abstract final class OfflineSync {
       return;
     }
     unawaited(DeviceSeries.start(copy!));
+    outboxChanged();
     _lifecycle = AppLifecycleListener(onResume: pullSoon);
     LiveSync.changes.addListener(pullSoon);
+    // Part O4: upload when the phone comes back online, and every 15
+    // minutes while the app is open.
+    _connectivity = Connectivity().onConnectivityChanged.listen((results) {
+      if (results.any((r) => r != ConnectivityResult.none)) pullSoon();
+    });
+    _every = Timer.periodic(const Duration(minutes: 15), (_) => pullSoon());
+    pullSoon();
   }
 
   /// Closes the copy (another account, or log-out).
   static Future<void> stop() async {
     _soon?.cancel();
+    _every?.cancel();
+    _every = null;
+    unawaited(_connectivity?.cancel());
+    _connectivity = null;
+    outbox.value = const [];
     DeviceSeries.stop();
     _lifecycle?.dispose();
     _lifecycle = null;
@@ -131,6 +187,10 @@ abstract final class OfflineSync {
       try {
         final before = open.version;
         await open.pull(_fetch, full: full, onProgress: onProgress);
+        // Part O4: the plan's last numbers, for the limit check offline.
+        await MyPlan.load();
+        final plan = MyPlan.current.value;
+        if (plan != null) await open.tables.setMeta('plan', jsonEncode(plan));
         if (open.version != before) {
           changes.value++;
           invoiceChanges.value++;
@@ -146,13 +206,7 @@ abstract final class OfflineSync {
   static void pullSoon() {
     if (copy == null) return;
     _soon?.cancel();
-    _soon = Timer(const Duration(seconds: 2), () async {
-      try {
-        await pull();
-      } catch (error) {
-        debugPrint('Offline copy not updated: $error');
-      }
-    });
+    _soon = Timer(const Duration(seconds: 2), syncNow);
   }
 }
 

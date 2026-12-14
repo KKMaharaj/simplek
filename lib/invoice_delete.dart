@@ -179,9 +179,24 @@ Future<bool> deleteInvoiceWithUndo(
   if (!context.mounted) return false;
   final messenger = ScaffoldMessenger.of(context);
   final client = Supabase.instance.client;
+  var onPhone = false;
   try {
+    _queueIfWaiting(invoiceId);
     await client.rpc('delete_invoice', params: {'p_invoice_id': invoiceId});
   } catch (error) {
+    // Part O4: offline, deleted on the phone; the delete uploads later.
+    onPhone =
+        _keepOnPhone(error) && await OfflineWrites.deleteInvoice(invoiceId);
+    if (onPhone) {
+      invoiceChanges.value++;
+      onChanged?.call();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Invoice $number deleted. $savedOnPhoneMessage'),
+        ),
+      );
+      return true;
+    }
     messenger.showSnackBar(
       SnackBar(
         content: Text(

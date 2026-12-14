@@ -144,9 +144,16 @@ class OfflineCopy {
     version++;
   }
 
-  /// Saves a row changed on this phone (marked `_pending` until uploaded).
-  Future<void> saveLocal(String table, Map<String, dynamic> row) async {
-    final saved = {...row, '_pending': true};
+  /// Saves a row changed on this phone (marked `_pending` until uploaded,
+  /// unless [pending] is false: a figure the server works out again, such as
+  /// an invoice's paid amount after a payment).
+  Future<void> saveLocal(
+    String table,
+    Map<String, dynamic> row, {
+    bool pending = true,
+  }) async {
+    final saved = {...row, '_pending': pending}
+      ..removeWhere((key, value) => key == '_pending' && value == false);
     _data.putIfAbsent(table, () => {})['${row['id']}'] = saved;
     await tables.upsert(table, [saved]);
     version++;

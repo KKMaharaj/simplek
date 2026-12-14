@@ -20,6 +20,7 @@ import 'app_version.dart';
 import 'offline/device_series.dart';
 import 'offline/local_queries.dart';
 import 'offline/local_tables.dart';
+import 'offline/outbox_order.dart';
 import 'offline/offline_copy.dart';
 import 'motion.dart';
 import 'date_presets.dart';
@@ -41,6 +42,7 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -61,6 +63,7 @@ part 'tally_pages.dart';
 part 'password_reset.dart';
 part 'gst_switch.dart';
 part 'offline_sync.dart';
+part 'offline_writes.dart';
 
 final invoiceChanges = ValueNotifier<int>(0);
 
@@ -96,13 +99,25 @@ Future<void> _removeCatalogEntry(
       throw const AuthException('Please sign in again.');
     }
     // Archive, never cascade-delete historical documents or their references.
-    await Supabase.instance.client
-        .from(table)
-        .update({'is_active': false})
-        .eq('id', record['id'])
-        .eq('user_id', user.id)
-        .select('id')
-        .single();
+    try {
+      _queueIfWaiting('${record['id']}');
+      await Supabase.instance.client
+          .from(table)
+          .update({'is_active': false})
+          .eq('id', record['id'])
+          .eq('user_id', user.id)
+          .select('id')
+          .single();
+    } catch (error) {
+      // Part O4: offline, archived on the phone and uploaded later.
+      if (!_keepOnPhone(error) ||
+          await OfflineWrites.saveRecord(table, {
+                'is_active': false,
+              }, editingId: '${record['id']}') ==
+              null) {
+        rethrow;
+      }
+    }
     final cached = await OfflineStore.readList(table);
     cached.removeWhere((row) => row['id'] == record['id']);
     await OfflineStore.writeList(table, cached);
@@ -6711,7 +6726,20 @@ class _PaymentsPageState extends State<PaymentsPage> {
         }
       }
     } catch (e) {
-      if (mounted) {
+      // Part O4: offline, the unpaid invoices on the phone.
+      final copy = OfflineSync.localFor(e);
+      if (copy != null && mounted) {
+        final unpaid = localInvoiceList(
+          copy.rows('invoices'),
+          filter: 'Unpaid',
+        );
+        final wanted = _invoiceId ?? widget.initialInvoiceId;
+        setState(() {
+          _unpaidCount = unpaid.length;
+          _selected = unpaid.where((i) => i['id'] == wanted).firstOrNull;
+          _invoiceId = _selected?['id']?.toString();
+        });
+      } else if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Unable to load invoices: $e')));
@@ -6734,10 +6762,19 @@ class _PaymentsPageState extends State<PaymentsPage> {
       'p_client_request_id': const Uuid().v4(),
     };
     try {
-      await Supabase.instance.client.rpc(
-        'record_invoice_payment',
-        params: params,
-      );
+      var onPhone = false;
+      try {
+        _queueIfWaiting('${params['p_invoice_id']}');
+        await Supabase.instance.client.rpc(
+          'record_invoice_payment',
+          params: params,
+        );
+      } catch (error) {
+        // Part O4: offline, recorded on the phone and uploaded later.
+        onPhone =
+            _keepOnPhone(error) && await OfflineWrites.recordPayment(params);
+        if (!onPhone) rethrow;
+      }
       if (!mounted) return;
       unawaited(HapticFeedback.mediumImpact());
       // C1: every list, the invoice and Home show the new status and dues.
@@ -6746,10 +6783,13 @@ class _PaymentsPageState extends State<PaymentsPage> {
         SnackBar(
           duration: const Duration(seconds: 2),
           content: Text(
-            paymentRecordedMessage(
-              Paise.parse(params['p_amount']),
-              _selectedInvoice?['invoice_number']?.toString() ?? '',
-            ),
+            [
+              paymentRecordedMessage(
+                Paise.parse(params['p_amount']),
+                _selectedInvoice?['invoice_number']?.toString() ?? '',
+              ),
+              if (onPhone) savedOnPhoneMessage,
+            ].join(' '),
           ),
         ),
       );
@@ -7220,7 +7260,23 @@ class _UnpaidInvoicePickerState extends State<_UnpaidInvoicePicker> {
           .order('invoice_number', ascending: false),
       from,
       to,
-    );
+    ).catchError((Object error) {
+      // Part O4: offline, the unpaid invoices on the phone.
+      final copy = OfflineSync.localFor(error);
+      if (copy == null) throw error;
+      final rows = [
+        for (final row in localInvoiceList(
+          copy.rows('invoices'),
+          filter: 'Unpaid',
+          term: term,
+        ))
+          if (row['invoice_number'] != null) row,
+      ];
+      return PageResult(
+        rows.skip(from).take(to - from + 1).toList(),
+        rows.length,
+      );
+    });
   }
 
   @override
@@ -8508,27 +8564,51 @@ class _QuotationsPageState extends State<QuotationsPage>
       return;
     }
     try {
-      final invoice = Map<String, dynamic>.from(
-        await Supabase.instance.client.rpc(
-              'convert_quotation_to_invoice',
-              params: {
-                'p_quotation_id': quotation['id'],
-                'p_invoice_date': DateTime.now().toIso8601String().substring(
-                  0,
-                  10,
-                ),
-                'p_number_prefix':
-                    BusinessSettings.profile.value['invoicePrefix'] ?? 'INV',
-              },
-            )
-            as Map,
-      );
+      final today = DateTime.now();
+      final prefix = BusinessSettings.profile.value['invoicePrefix'] ?? 'INV';
+      // Part O2/O4: on the owner's phone, the invoice takes the phone's own
+      // series and an id of its own, online or offline.
+      final phoneNumber = await DeviceSeries.next('invoice', prefix, today);
+      final params = <String, dynamic>{
+        'p_quotation_id': quotation['id'],
+        'p_invoice_date': today.toIso8601String().substring(0, 10),
+        'p_number_prefix': prefix,
+        if (phoneNumber != null) ...{
+          'p_invoice_number': phoneNumber,
+          'p_invoice_id': const Uuid().v4(),
+        },
+      };
+      Map<String, dynamic> invoice;
+      var onPhone = false;
+      try {
+        _queueIfWaiting('${quotation['id']}');
+        if (phoneNumber != null) await checkPlanLimitBeforePhoneInvoice();
+        invoice = Map<String, dynamic>.from(
+          await Supabase.instance.client.rpc(
+                'convert_quotation_to_invoice',
+                params: params,
+              )
+              as Map,
+        );
+        unawaited(
+          DeviceSeries.used('invoice', '${invoice['invoice_number']}', today),
+        );
+        OfflineSync.pullSoon();
+      } catch (error) {
+        final local = _keepOnPhone(error)
+            ? await OfflineWrites.convertQuotation(params)
+            : null;
+        if (local == null) rethrow;
+        invoice = local;
+        onPhone = true;
+      }
       final invoiceNumber = invoice['invoice_number'];
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Quotation accepted and converted to invoice $invoiceNumber',
+            'Quotation accepted and converted to invoice $invoiceNumber'
+            '${onPhone ? '. $savedOnPhoneMessage' : ''}',
           ),
         ),
       );
@@ -8770,6 +8850,8 @@ class QuotationBuilderPage extends StatefulWidget {
 }
 
 class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
+  /// A new quotation's id, the same for every try (Part O4).
+  final _newQuotationId = const Uuid().v4();
   final _numberController = TextEditingController();
   String? _numberError;
   final _formKey = GlobalKey<FormState>();
@@ -8974,12 +9056,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       _validUntil = widget.duplicate
           ? _quotationDate.add(originalValidUntil.difference(originalDate))
           : originalValidUntil;
-      final rows = await Supabase.instance.client
-          .from('quotation_items')
-          .select(
-            'product_id, item_name, quantity, uqc_code, unit_price, gst_rate, products(hsn_sac_code, product_type)',
-          )
-          .eq('quotation_id', quotation['id']);
+      final rows = await documentItems('quotations', '${quotation['id']}');
       if (!widget.duplicate) {
         // Part G: a quotation keeps the kind it was made as.
         final saved = quotation['is_gst_quotation'];
@@ -9074,21 +9151,13 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       late final String number;
       late final Map<String, dynamic> quote;
       var kept = false;
+      var onPhone = false;
       final suggested = _suggestedNumber;
+      final id = _isEditing ? '${widget.quotation!['id']}' : _newQuotationId;
       if (_isEditing) {
         number = _numberController.text.trim().isNotEmpty
             ? _numberController.text.trim().toUpperCase()
             : widget.quotation!['quotation_number'].toString();
-        quote = await Supabase.instance.client
-            .from('quotations')
-            .update({...data, 'quotation_number': number})
-            .eq('id', widget.quotation!['id'])
-            .select('*')
-            .single();
-        await Supabase.instance.client
-            .from('quotation_items')
-            .delete()
-            .eq('quotation_id', quote['id']);
       } else {
         kept = _keptSuggestion;
         // Part O2: a number from this phone's own series is used as shown.
@@ -9107,41 +9176,50 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
                     },
                   )
                   as String;
-        quote = await Supabase.instance.client
-            .from('quotations')
-            .insert({...data, 'quotation_number': number, 'status': 'draft'})
-            .select('*')
-            .single();
       }
-      await Supabase.instance.client
-          .from('quotation_items')
-          .insert(
-            _items
-                .map(
-                  (item) => {
-                    'quotation_id': quote['id'],
-                    'product_id': item.productId,
-                    'item_name': item.productController.text.trim(),
-                    'quantity': item.quantity,
-                    'uqc_code': item.uqcCode,
-                    'unit_price': item.rate.inRupees,
-                    'taxable_amount': item.taxableAmount.inRupees,
-                    'gst_rate': item.gstRate,
-                    'tax_amount': item.taxAmount.inRupees,
-                    'cgst_amount': item.money
-                        .cgst(intraState: _isIntraState)
-                        .inRupees,
-                    'sgst_amount': item.money
-                        .sgst(intraState: _isIntraState)
-                        .inRupees,
-                    'igst_amount': item.money
-                        .igst(intraState: _isIntraState)
-                        .inRupees,
-                    'total_amount': item.total.inRupees,
-                  },
-                )
-                .toList(),
-          );
+      final items = <Map<String, dynamic>>[
+        ..._items.map(
+          (item) => {
+            'quotation_id': quote['id'],
+            'product_id': item.productId,
+            'item_name': item.productController.text.trim(),
+            'quantity': item.quantity,
+            'uqc_code': item.uqcCode,
+            'unit_price': item.rate.inRupees,
+            'taxable_amount': item.taxableAmount.inRupees,
+            'gst_rate': item.gstRate,
+            'tax_amount': item.taxAmount.inRupees,
+            'cgst_amount': item.money.cgst(intraState: _isIntraState).inRupees,
+            'sgst_amount': item.money.sgst(intraState: _isIntraState).inRupees,
+            'igst_amount': item.money.igst(intraState: _isIntraState).inRupees,
+            'total_amount': item.total.inRupees,
+          },
+        ),
+      ];
+      try {
+        _queueIfWaiting(id);
+        quote = await saveQuotationOnServer(
+          id: id,
+          isEditing: _isEditing,
+          data: data,
+          number: number,
+          items: items,
+        );
+      } catch (error) {
+        // Part O4: offline, saved on the phone and uploaded later.
+        final local = _keepOnPhone(error)
+            ? await OfflineWrites.saveQuotation(
+                id: id,
+                isEditing: _isEditing,
+                data: data,
+                number: number,
+                items: items,
+              )
+            : null;
+        if (local == null) rethrow;
+        quote = local;
+        onPhone = true;
+      }
       unawaited(DeviceSeries.used('quotation', number, _quotationDate));
       OfflineSync.pullSoon();
       if (!mounted) return;
@@ -9149,7 +9227,10 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            kept && suggested != null && number != suggested
+            onPhone
+                ? 'Quotation $number saved on this phone. '
+                      "It uploads by itself when you're back online."
+                : kept && suggested != null && number != suggested
                 ? numberTakenMessage(suggested, number, 'quotation')
                 : 'Quotation $number ${_isEditing ? 'updated' : 'saved'} successfully',
           ),
@@ -10536,12 +10617,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
             _invoiceDate;
         _dueDate = DateTime.tryParse(source['due_date']?.toString() ?? '');
       }
-      final rows = await Supabase.instance.client
-          .from('invoice_items')
-          .select(
-            'product_id, item_name, quantity, uqc_code, unit_price, gst_rate, products(hsn_sac_code, product_type)',
-          )
-          .eq('invoice_id', source['id']);
+      final rows = await documentItems('invoices', '${source['id']}');
       if (_isEditing) {
         // Part G: an invoice keeps the kind it was made as; an old plain
         // invoice stays plain after the business switched to GST.
@@ -10703,25 +10779,57 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     String savedNumber = 'Pending sync';
     final kept = _numberFromServer && _keptSuggestion;
     final suggested = _suggestedNumber;
+    final invoiceId =
+        '${_isEditing ? widget.sourceInvoice!['id'] : _newInvoiceId}';
+    final header = _invoiceHeaderPayload();
+    final items = _invoiceItemsPayload();
+    final prefix = BusinessSettings.profile.value['invoicePrefix'] ?? 'INV';
+    final description = _descriptionController.text.trim();
     try {
-      final invoice = Map<String, dynamic>.from(
-        await Supabase.instance.client.rpc(
-              'save_invoice',
-              params: {
-                'p_invoice_id': _isEditing
-                    ? widget.sourceInvoice!['id']
-                    : _newInvoiceId,
-                'p_header': _invoiceHeaderPayload(),
-                'p_items': _invoiceItemsPayload(),
-                'p_is_edit': _isEditing,
-                'p_number_prefix':
-                    BusinessSettings.profile.value['invoicePrefix'] ?? 'INV',
-                'p_description': _descriptionController.text.trim(),
-                if (asDraft) 'p_as_draft': true,
-              },
-            )
-            as Map,
-      );
+      Map<String, dynamic> invoice;
+      var onPhone = false;
+      try {
+        _queueIfWaiting(invoiceId);
+        if (!asDraft &&
+            (!_isEditing || _isDraft) &&
+            isDeviceSeriesNumber(header['invoice_number']?.toString())) {
+          await checkPlanLimitBeforePhoneInvoice();
+        }
+        invoice = Map<String, dynamic>.from(
+          await Supabase.instance.client.rpc(
+                'save_invoice',
+                params: {
+                  'p_invoice_id': invoiceId,
+                  'p_header': header,
+                  'p_items': items,
+                  'p_is_edit': _isEditing,
+                  'p_number_prefix': prefix,
+                  'p_description': description,
+                  if (asDraft) 'p_as_draft': true,
+                },
+              )
+              as Map,
+        );
+      } catch (error) {
+        // Part O4: offline, saved on the phone with its own number and
+        // uploaded later.
+        final local = _keepOnPhone(error)
+            ? await OfflineWrites.saveInvoice(
+                id: invoiceId,
+                header: header,
+                items: [
+                  for (final item in items) Map<String, dynamic>.from(item),
+                ],
+                isEdit: _isEditing,
+                prefix: prefix,
+                description: description,
+                asDraft: asDraft,
+              )
+            : null;
+        if (local == null) rethrow;
+        invoice = local;
+        onPhone = true;
+      }
       final invoiceNumber = invoice['invoice_number']?.toString() ?? 'Draft';
       unawaited(DeviceSeries.used('invoice', invoiceNumber, _invoiceDate));
       OfflineSync.pullSoon();
@@ -10732,7 +10840,10 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            asDraft
+            onPhone
+                ? '${asDraft ? 'Draft' : 'Invoice ${invoice['invoice_number'] ?? ''}'} saved on this phone. '
+                      "It uploads by itself when you're back online."
+                : asDraft
                 ? 'Draft saved. It gets its number when you save it as an invoice.'
                 : _isEditing && !_isDraft
                 ? 'Invoice $invoiceNumber updated successfully'
@@ -12843,6 +12954,7 @@ class _AddProductPageState extends State<AddProductPage> {
       };
       late final Map<String, dynamic> saved;
       try {
+        if (_isEditing) _queueIfWaiting('${widget.product!['id']}');
         // Return the saved row, with its id, so a document can link to it.
         saved = Map<String, dynamic>.from(
           _isEditing
@@ -12860,8 +12972,16 @@ class _AddProductPageState extends State<AddProductPage> {
         );
       } catch (error) {
         if (error is PostgrestException || error is AuthException) rethrow;
-        if (_isEditing) rethrow;
-        throw const _NotSavedOffline();
+        // Part O4: offline, saved on the phone and uploaded later.
+        final local = await OfflineWrites.saveRecord('products', {
+          ...product,
+          if (!_isEditing) 'id': const Uuid().v4(),
+        }, editingId: _isEditing ? '${widget.product!['id']}' : null);
+        if (local == null) {
+          if (_isEditing) rethrow;
+          throw const _NotSavedOffline();
+        }
+        saved = local;
       }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
