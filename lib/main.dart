@@ -12,6 +12,7 @@ import 'money.dart';
 import 'live_sync.dart';
 import 'app_lock.dart';
 import 'business_access.dart';
+import 'platform/background_upload.dart';
 import 'platform/local_files.dart';
 import 'signature_pad.dart';
 import 'image_editor.dart';
@@ -522,12 +523,17 @@ Future<String?> _pickAndEditImage(
   );
 }
 
+const supabaseUrl = 'https://vvzaoxhygzhentywnlwr.supabase.co';
+const supabasePublishableKey = 'sb_publishable_E3AJ4JWTv4yL656X9P5JuQ_H6Iwm1aY';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Android: a background upload leaves the work to the running app.
+  markAppRunning();
 
   await Supabase.initialize(
-    url: 'https://vvzaoxhygzhentywnlwr.supabase.co',
-    publishableKey: 'sb_publishable_E3AJ4JWTv4yL656X9P5JuQ_H6Iwm1aY',
+    url: supabaseUrl,
+    publishableKey: supabasePublishableKey,
   );
 
   await BusinessSettings.load();

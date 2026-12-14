@@ -31,6 +31,7 @@ abstract final class LastAccount {
 Future<void> clearLocalAccountData() async {
   LiveSync.stop();
   await OfflineSync.forget();
+  await stopBackgroundUpload();
   BusinessAccess.viewing.value = null;
   await BusinessSettings.clearLocal();
   await ListPrefs.load(null);

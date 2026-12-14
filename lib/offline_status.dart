@@ -1,5 +1,11 @@
 part of 'main.dart';
 
+/// Sync and backup on Android, where changes upload in the background
+/// (owner's answer of 14 Dec 2026).
+const backgroundUploadNote =
+    'Changes upload by themselves as soon as the phone is online, even when '
+    'Simplek is closed.';
+
 // Part O5 (change request 29 Nov 2026): showing the state.
 // - A small banner while offline: "Offline · 3 invoices, 1 payment waiting
 //   to upload". Tap it for More → Sync and backup.
@@ -246,10 +252,12 @@ class _PhoneQueueCardState extends State<PhoneQueueCard> {
                       ? 'Nothing is waiting to upload.'
                       : '${sentence[0].toUpperCase()}${sentence.substring(1)}.',
                 ),
-                // Part 6 (I1): said plainly, for Android and iPhone alike.
+                // Part 6 (I1), and Android's background upload (14 Dec 2026).
                 Text(
-                  'Changes upload by themselves while Simplek is open: when '
-                  'you open it, come back to it, or get back online.',
+                  backgroundUploadSupported
+                      ? backgroundUploadNote
+                      : 'Changes upload by themselves while Simplek is open: '
+                            'when you open it, come back to it, or get back online.',
                   style: theme.textTheme.bodySmall,
                 ),
                 if (OfflineSync.copy?.pulledAt != null)

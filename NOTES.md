@@ -96,7 +96,8 @@
 ## Needs owner's confirmation
 
 - **Website pictures (Part 3): the logo is the owner's real Malnad Kitchen
-  logo (14 Dec 2026, ); the signature is a drawn
+  logo (14 Dec 2026, `tool/website_screens/malnad-kitchen-logo.png`); the
+  signature is a drawn
   stand-in, and the UPI ID is `malnadkitchen@sample`**, a handle no payment
   app accepts, so nobody can pay a stranger by scanning the QR on the website.
   The GSTIN is the one already used in the project's samples, and the bank
@@ -593,12 +594,19 @@ tab icons, the 11–12 Dec motion and button work). Added:
   the phone first, because the server doesn't refuse those.
 - **Edited on two devices:** only invoices are checked (as the change request
   says). Customers, items and quotations: the last upload wins.
-- **Not done yet: uploads while the app is closed** (`workmanager`, every 15
-  minutes in the background). Uploads run when the app opens, returns to the
-  screen, the phone comes back online, and every 15 minutes while it is open.
-  The background task needs Supabase and the phone database started in a
-  background isolate and has to be tried on a real phone; it is the next
-  piece after O5.
+- **Uploads while the app is closed (Android): done 14 Dec 2026** (owner's
+  answer 8; `lib/platform/background_upload_io.dart`). Android's WorkManager
+  runs a small task when the phone is online: once as soon as it is back
+  online after a change was kept on the phone, and about every 15 minutes as
+  a safety net. The task opens the saved login and this account's phone
+  database and sends what waits with the app's own uploader. While the app
+  itself runs (open or in the background) the task does nothing, so the two
+  never share the database or refresh the login at the same time. If the
+  saved login can't be renewed (for example after a long time away), the
+  upload waits for the next time the app is opened. Log-out stops the task.
+  Android may run it later than 15 minutes when the battery saver is on.
+  **Needs a hand test on a real phone.** Adding the package raised the
+  iPhone minimum to iOS 14 (its iPhone half needs it; iOS 13 phones are rare).
 - **O5, showing the state:** the banner sits just above the bottom bar (not at
   the top, so it never pushes the screen's own title down). It also shows
   when something waits while online ("2 invoices waiting to upload") and when
@@ -647,8 +655,9 @@ tab icons, the 11–12 Dec motion and button work). Added:
 - **Uploads on the iPhone:** iOS doesn't allow a 15-minute background job.
   Changes upload when the app opens, comes back to the screen or gets back
   online, and Sync and backup says so. Background app refresh is not built
-  yet (nor Android's `workmanager`); `UIBackgroundModes` stays out of
-  `Info.plist` until it is, because declaring it unused fails App Review.
+  on the iPhone (Android has it since 14 Dec 2026); `UIBackgroundModes`
+  stays out of `Info.plist` until it is, because declaring it unused fails
+  App Review.
 - **Back swipe and "Leave without saving?" (C14): done 14 Dec 2026** (owner's
   answer 9). The invoice, quotation, customer and item screens still hold the
   system's swipe so they can ask first; on the iPhone a swipe from the left

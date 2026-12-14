@@ -39,6 +39,9 @@ abstract final class OfflineSync {
     unawaited(
       open.tables.outbox().then((items) {
         if (copy == open) outbox.value = items;
+        // Android: uploads as soon as the phone is online, even if Simplek
+        // is closed by then (owner's answer of 14 Dec 2026).
+        if (items.any((item) => !item.rejected)) unawaited(uploadWhenOnline());
       }),
     );
   }
@@ -124,6 +127,7 @@ abstract final class OfflineSync {
       return;
     }
     unawaited(DeviceSeries.start(copy!));
+    unawaited(startBackgroundUpload());
     outboxChanged();
     _lifecycle = AppLifecycleListener(onResume: pullSoon);
     LiveSync.changes.addListener(pullSoon);
