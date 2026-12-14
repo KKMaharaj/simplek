@@ -22,6 +22,10 @@ abstract final class OfflineSync {
   /// refused (kept on the phone until the user acts).
   static final outbox = ValueNotifier<List<OutboxItem>>(const []);
 
+  /// Part O5: true while the phone has no internet (the banner says
+  /// "Offline"). Set by the connection, and by any call that fails offline.
+  static final offline = ValueNotifier(false);
+
   /// Part O5: "All changes uploaded", for 2 seconds after an upload.
   static final justUploaded = ValueNotifier(false);
 
@@ -46,11 +50,18 @@ abstract final class OfflineSync {
     final hadWaiting = outbox.value.any((item) => !item.rejected);
     try {
       final result = await OfflineUploader.upload();
-      if (result.offline) return;
+      if (result.offline) {
+        offline.value = true;
+        return;
+      }
       await pull();
-      if (hadWaiting &&
-          result.sent > 0 &&
-          !outbox.value.any((i) => !i.rejected)) {
+      offline.value = false;
+      servedLocally.value = false;
+      final open = copy;
+      if (open == null) return;
+      final left = await open.tables.outbox();
+      outbox.value = left;
+      if (hadWaiting && result.sent > 0 && !left.any((i) => !i.rejected)) {
         justUploaded.value = true;
         Timer(const Duration(seconds: 2), () => justUploaded.value = false);
       }
@@ -72,6 +83,7 @@ abstract final class OfflineSync {
     final open = copy;
     if (!active || open == null || !_isOfflineError(error)) return null;
     servedLocally.value = true;
+    offline.value = true;
     return open;
   }
 
@@ -118,8 +130,20 @@ abstract final class OfflineSync {
     // Part O4: upload when the phone comes back online, and every 15
     // minutes while the app is open.
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {
-      if (results.any((r) => r != ConnectivityResult.none)) pullSoon();
+      final none = results.every((r) => r == ConnectivityResult.none);
+      if (none) {
+        offline.value = true;
+      } else {
+        pullSoon();
+      }
     });
+    unawaited(
+      Connectivity().checkConnectivity().then((results) {
+        if (results.every((r) => r == ConnectivityResult.none)) {
+          offline.value = true;
+        }
+      }),
+    );
     _every = Timer.periodic(const Duration(minutes: 15), (_) => pullSoon());
     pullSoon();
   }
@@ -132,6 +156,7 @@ abstract final class OfflineSync {
     unawaited(_connectivity?.cancel());
     _connectivity = null;
     outbox.value = const [];
+    offline.value = false;
     DeviceSeries.stop();
     _lifecycle?.dispose();
     _lifecycle = null;

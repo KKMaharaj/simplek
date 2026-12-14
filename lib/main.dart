@@ -64,6 +64,7 @@ part 'password_reset.dart';
 part 'gst_switch.dart';
 part 'offline_sync.dart';
 part 'offline_writes.dart';
+part 'offline_status.dart';
 
 final invoiceChanges = ValueNotifier<int>(0);
 
@@ -1189,7 +1190,13 @@ class _ModernHome extends StatelessWidget {
           );
         } else {
           frame = Scaffold(
-            body: page,
+            // Part O5: "Offline · 3 invoices waiting to upload", above the bar.
+            body: Column(
+              children: [
+                Expanded(child: page),
+                const OfflineBanner(),
+              ],
+            ),
             bottomNavigationBar: DecoratedBox(
               decoration: BoxDecoration(
                 border: Border(
@@ -1240,7 +1247,14 @@ class _ModernHome extends StatelessWidget {
           onPopInvokedWithResult: (didPop, result) {
             if (!didPop) DesignSettings.destination.value = 0;
           },
-          child: frame,
+          child: phone
+              ? frame
+              : Column(
+                  children: [
+                    Expanded(child: frame),
+                    const SafeArea(top: false, child: OfflineBanner()),
+                  ],
+                ),
         );
       },
     ),
@@ -1867,6 +1881,11 @@ class _SyncCenterPageState extends State<SyncCenterPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
+                // Part O5: what waits on this phone, and what was refused.
+                if (OfflineSync.copy != null) ...[
+                  const PhoneQueueCard(),
+                  const SizedBox(height: 14),
+                ],
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -8652,6 +8671,7 @@ class _QuotationsPageState extends State<QuotationsPage>
       date: null,
       amount: Paise.parse(quote['total_amount']).inRupees,
       status: _statusOf(quote),
+      waitingId: '${quote['id']}',
       onTap: () => _openPreview(quote),
       menu: PopupMenuButton<String>(
         popUpAnimationStyle: Motion.menu,
@@ -9987,6 +10007,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
       date: parseStoredDate(invoice['invoice_date']),
       amount: Paise.parse(invoice['total_amount']).inRupees,
       status: status,
+      waitingId: '${invoice['id']}',
       onTap: () => _openInvoice(invoice),
       menu: PopupMenuButton<String>(
         popUpAnimationStyle: Motion.menu,
@@ -11540,7 +11561,11 @@ class _DocumentRow extends StatelessWidget {
     required this.status,
     required this.onTap,
     required this.menu,
+    this.waitingId,
   });
+
+  /// Part O5: the document's id, for the "Waiting" mark until it uploads.
+  final String? waitingId;
   final String title;
   final String number;
   final DateTime? date;
@@ -11576,6 +11601,7 @@ class _DocumentRow extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               StatusChip(status),
+              if (waitingId != null) WaitingFor(waitingId!),
             ],
           ),
           menu,
@@ -11854,6 +11880,8 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
     setState(() => _sharing = true);
     try {
       final bytes = await _generatePdf(PdfPageFormat.a4);
+      // Part O5: said once on this phone when sharing offline.
+      if (mounted) await tellOfflineShareOnce(context);
       await sharePdfAttachment(
         bytes: bytes,
         number: _invoiceNumber,

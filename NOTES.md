@@ -572,6 +572,15 @@ tab icons, the 11–12 Dec motion and button work). Added:
   The background task needs Supabase and the phone database started in a
   background isolate and has to be tried on a real phone; it is the next
   piece after O5.
+- **O5, showing the state:** the banner sits just above the bottom bar (not at
+  the top, so it never pushes the screen's own title down). It also shows
+  when something waits while online ("2 invoices waiting to upload") and when
+  the server refused something ("1 change needs your attention"). The web app
+  keeps no copy, so it never shows the banner.
+- **Refused by the server:** the change stays on the phone, marked refused,
+  and stops the queue for nothing else. "Edit and retry" opens it in its
+  editor; saving puts it back in the queue. A refused payment, delete or
+  conversion has no editor, so "Edit and retry" sends it again as it was.
 - **O3, reads offline:** the phone asks the server first; when there's no
   internet (and only then) it shows its own copy, worked out with the same
   rules (`lib/offline/local_queries.dart`, checked against the server by a
