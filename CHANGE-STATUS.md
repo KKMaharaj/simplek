@@ -283,6 +283,8 @@ For version 1.6.0 (build 20261216). Before the push: `flutter analyze` clean, `f
 
 #### Part O: the phone app works fully offline (pushed in steps)
 
+Version 1.7.0 (build 20261217) carries O1–O6. Before each push: `flutter analyze` clean and `flutter test` passing (325 pass, 24 skipped, at O5); the web build works. The APK is `build/app/outputs/flutter-apk/app-release.apk`. **Not done:** uploading while the app is closed (Android `workmanager`); see `NOTES.md`. **Needs hand test** on a real Android phone (change request O7): airplane mode on a fresh day, 3 invoices, a customer, a payment and a shared PDF, then back online; and two devices (the phone offline makes `P1-01` to `P1-03` while the web app makes `/24` and `/25`).
+
 O4: migration `20261216000003_offline_convert` applied live after a backup (`backups/20261214_145411_before_offline_convert_*`); all 25 SQL tests pass in a rolled-back rehearsal, and its SQL test was run on the live database.
 
 O2: migration `20261216000002_device_series` applied live after a backup (`backups/20261214_143201_before_device_series_*`); its SQL test was run on the live database.
