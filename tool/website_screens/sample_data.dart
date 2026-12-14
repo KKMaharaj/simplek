@@ -5,6 +5,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 abstract final class Sample {
+  static const _terms =
+      '1. Payment due within 7 days of the invoice date.\n'
+      '2. Please quote the invoice number when you pay.\n'
+      '3. Subject to Shivamogga jurisdiction.';
+  static const _description =
+      'Wedding reception at Sahyadri Hall on 12 Dec: veg lunch for 120 guests, '
+      'outdoor service, and filter coffee in the evening.';
+
   static const unknown = Object();
 
   /// "Today" in every picture, so they don't change when remade.
@@ -98,7 +106,7 @@ abstract final class Sample {
     'default_due_day': 7,
     'quote_valid_days': 6,
     'quotation_terms': null,
-    'invoice_terms': null,
+    'invoice_terms': _terms,
   };
 
   // --- Customers (made up) ------------------------------------------------
@@ -351,8 +359,8 @@ abstract final class Sample {
       'paid_amount': paidAmount,
       'balance_amount': _r(total - paidAmount),
       'notes': '',
-      'description': '',
-      'terms': null,
+      'description': number == 24 ? _description : '',
+      'terms': _terms,
       'deleted_at': null,
       'created_at': '${date(day)}T10:00:00Z',
       'updated_at': '${date(day)}T10:00:00Z',
