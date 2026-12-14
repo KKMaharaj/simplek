@@ -27,6 +27,7 @@ Future<OfflineCopy> _phoneCopy() async {
             'sgst_amount': 9,
             'igst_amount': 0,
             'is_gst_quotation': true,
+            'customer_gstin': '29AABCU9603R1ZM',
             'items': [
               {
                 'id': 'qi1',
@@ -222,6 +223,8 @@ void main() {
       expect(invoice['subtotal'], 100.0);
       expect(invoice['tax_amount'], 18.0);
       expect(invoice['is_tax_invoice'], isTrue);
+      // Owner's answer of 14 Dec 2026: the quotation's customer GSTIN is kept.
+      expect(invoice['customer_gstin'], '29AABCU9603R1ZM');
       expect((invoice['items'] as List).single['item_name'], 'Tea');
       expect(copy.byId('quotations', 'q1')!['converted_invoice_id'], 'i5');
       expect(

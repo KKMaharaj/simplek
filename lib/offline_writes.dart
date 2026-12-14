@@ -424,7 +424,9 @@ abstract final class OfflineWrites {
       'sgst_amount': quotation['sgst_amount'],
       'igst_amount': quotation['igst_amount'],
       'description': quotation['description'],
-      'customer_gstin': '',
+      'customer_gstin': quotation['is_gst_quotation'] == true
+          ? quotation['customer_gstin']?.toString() ?? ''
+          : '',
       'is_tax_invoice': quotation['is_gst_quotation'] ?? false,
       'created_at': _now(),
       'deleted_at': null,

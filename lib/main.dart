@@ -8898,6 +8898,10 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
   bool _loadingExisting = false;
   String _customerSubtitle = '';
 
+  /// The customer's GSTIN, kept on the quotation so a converted invoice
+  /// keeps it (owner's answer of 14 Dec 2026).
+  String _customerGstin = '';
+
   bool get _isEditing => widget.quotation != null && !widget.duplicate;
 
   @override
@@ -8985,6 +8989,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       setState(() {
         _customerController.text = result.freeText!;
         _customerSubtitle = 'Not saved in Customers';
+        _customerGstin = '';
       });
     }
   }
@@ -8993,6 +8998,9 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
     setState(() {
       _customerController.text = selected['name']?.toString() ?? '';
       _customerSubtitle = _customerDetails(selected);
+      _customerGstin = _usesGst
+          ? (selected['gstin']?.toString() ?? '').trim().toUpperCase()
+          : '';
       if (_usesGst) {
         _placeOfSupplyController.text = placeOfSupplyFor(
           customerGstin: selected['gstin']?.toString() ?? '',
@@ -9061,6 +9069,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
     try {
       final quotation = widget.quotation!;
       _customerController.text = quotation['customer_name']?.toString() ?? '';
+      _customerGstin = quotation['customer_gstin']?.toString() ?? '';
       _termsController.text = quotation['terms']?.toString() ?? '';
       _descriptionController.text = quotation['description']?.toString() ?? '';
       _placeOfSupplyController.text =
@@ -9162,6 +9171,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
             ? null
             : _descriptionController.text.trim(),
         'place_of_supply': _usesGst ? _placeOfSupplyController.text.trim() : '',
+        'customer_gstin': _usesGst ? _customerGstin.trim().toUpperCase() : '',
         'tax_type': _tax.isZero
             ? 'none'
             : (_isIntraState ? 'cgst_sgst' : 'igst'),
@@ -9491,6 +9501,8 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
   String _customerEmail = '';
   String _customerAddress = '';
   String _customerGstin = '';
+  String get _savedGstin =>
+      widget.quotation['customer_gstin']?.toString().trim() ?? '';
 
   @override
   void initState() {
@@ -9523,7 +9535,9 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
             _customerPhone = contacts.first['phone']?.toString() ?? '';
             _customerEmail = contacts.first['email']?.toString() ?? '';
             _customerAddress = contacts.first['address']?.toString() ?? '';
-            _customerGstin = contacts.first['gstin']?.toString() ?? '';
+            _customerGstin = _savedGstin.isNotEmpty
+                ? _savedGstin
+                : contacts.first['gstin']?.toString() ?? '';
           }
         });
       }
@@ -9548,7 +9562,9 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
             _customerPhone = customer['phone']?.toString() ?? '';
             _customerEmail = customer['email']?.toString() ?? '';
             _customerAddress = customer['address']?.toString() ?? '';
-            _customerGstin = customer['gstin']?.toString() ?? '';
+            _customerGstin = _savedGstin.isNotEmpty
+                ? _savedGstin
+                : customer['gstin']?.toString() ?? '';
           }
         });
       } else if (mounted) {
