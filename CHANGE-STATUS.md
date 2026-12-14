@@ -247,3 +247,22 @@ Website only; the app is unchanged (still 1.5.4). Checked locally in Chrome at 1
 | D3 | "See it in action": Mobile app / Web app toggle, six steps each, auto-play, controls, keyboard, swipe, pause on hover, focus and off screen, reduced motion, lazy pictures, printed-invoice strip with full-size view and the PDF download | Done; **Needs hand test** on an Android phone (swipe) and a Lighthouse run (not available on this PC) | simplek.pages.dev → How it works |
 | D4 | Old `app-home.*` and `invoice-sample.*` removed, and the old Malabar Traders sample generator (`test/website_sample_test.dart`) | Done | — |
 | — | Optional 25–30 s MP4 for WhatsApp/Instagram | Not started (optional; no video tools on this PC) | — |
+
+### Part 4: website part 3, all-new website text (`docs/WEBSITE_CHANGE_REQUEST_2026-11-29_CONTENT.md`)
+
+Website only; the app is unchanged (still 1.5.4). Every claim was checked against the app; the lines changed or left out are in `NOTES.md` → "Website claims". Checked locally in Chrome at 1440, 1024, 768 and 390 px: no sideways scrolling, no overlapping text, no console errors; the comparison table scrolls sideways on phones with its first column fixed, and the invoice markers stay in place at every width. Before the push: `flutter analyze` clean, `flutter test` 287 pass (24 skipped).
+
+| # | Section | Status | Where to check |
+|---|---|---|---|
+| 0 | Page title and Google description | Done | Browser tab title |
+| 1–3 | Menu (How it works, Features, Who it's for, Pricing, Questions), new hero text, quick-facts strip | Done | Top of the page |
+| 4 | "See it in action" now at `#how-it-works`; `#demo` still works | Done | simplek.pages.dev/#demo |
+| 5–6 | Who it's for (6 cards); GST or not (2 cards). The "switch to GST later" line is left out until Part G is live | Done | #who, #gst |
+| 7 | GST worked out for you: two worked examples, checked against `lib/money.dart` by `test/website_gst_examples_test.dart` | Done | #gst-example |
+| 8 | Nine feature groups. The offline line is left out until Part O and the Play Store app are live | Done | #features |
+| 9 | Your invoice, explained: 8 markers on the sample invoice and the list. The sample now shows terms and a description (pictures and PDF made again) | Done | #invoice |
+| 10–11 | Comparison table; Start billing in three steps | Done | #compare, #start |
+| 12–14 | Pricing line about deleted invoices and drafts (already there); Safe and private; Why the name Simplek (kept) | Done | #pricing, #safe, #name |
+| 15 | 19 questions in four groups, and FAQ data for Google (`test/website_content_test.dart` keeps the two the same). The offline and GST-switch questions are left out until those features are live | Done; **Needs hand test:** Google Rich Results test on the live page | #faq |
+| 16–17 | Final call to action; four-column footer | Done | Bottom of the page |
+| — | Lighthouse on mobile (Performance, Accessibility, SEO ≥ 90) | **Needs hand test**: Lighthouse isn't available on this PC; run PageSpeed Insights on simplek.pages.dev | — |

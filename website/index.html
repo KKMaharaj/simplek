@@ -3,12 +3,173 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Simplek: GST invoicing made simple</title>
-  <meta name="description" content="Create GST and simple invoices in a minute, share them on WhatsApp and get paid. Your first 50 invoices are free, no card needed.">
+  <title>Simplek: simple billing app for small businesses, GST and non-GST</title>
+  <meta name="description" content="Make GST or plain invoices in a minute, share them on WhatsApp, track who owes you, and give your accountant GSTR-1 and Tally files. First 50 invoices free, no card needed.">
   <meta name="theme-color" content="#0B1A33">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/fraunces-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- FAQ for Google, made from the Questions section (test/website_content_test.dart keeps them the same). -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is Simplek really free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, your first 50 invoices are free, with every feature. No card is needed to sign up. After 50 invoices, it's ₹99 a month or ₹999 a year for unlimited invoices."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need to be registered under GST?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. If you aren't registered, Simplek makes plain invoices titled \"INVOICE\", with no tax lines. If you are, it makes GST tax invoices."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do I need a computer?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Simplek works on your phone's browser now, and the Android app is coming soon. On a computer, use the web app at the same login."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How long does it take to start?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "About 5 minutes to add your business details, then about a minute for each invoice."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I add my logo and signature?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Add your logo, signature and UPI QR once, and they appear on every invoice."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Simplek work out CGST, SGST and IGST?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. It compares your state with the customer's place of supply and applies CGST + SGST or IGST automatically."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it check my customer's GSTIN?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. It checks the GSTIN's format and check digit as you type, and can verify it online."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I edit or delete an invoice?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. If your business is registered under GST, Simplek warns you first, because changing an invoice after filing can cause differences in your GST returns."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I choose my own invoice numbers?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Set your own prefix, and Simplek numbers each invoice in order. You can also type a number yourself."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Simplek file my GST returns?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Simplek prepares your GSTR-1 report and files for your accountant or tax software. Filing is done on the GST portal."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it do e-invoicing (IRN) or e-way bills?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Not yet. Simplek doesn't create e-invoices (IRN) or e-way bills."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can customers pay me through the invoice?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. The invoice has your UPI QR with the amount filled in, and your bank details. Money goes straight to you. Simplek never handles it."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can my accountant see my invoices?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Give them their own view-only login, and remove it any time."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does it work with Tally?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Export your sales and receipts for TallyPrime from Reports, and your accountant imports the file."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Simplek do purchases, stock or expenses?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Simplek focuses on billing: invoices, quotations, payments and dues. Your accountant takes the rest into their accounting software."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is my data safe?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. It's stored on secure servers, only you and the people you invite can see it, and you can lock the phone app with your fingerprint."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I get my data out?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Download all your data, with every invoice as a PDF, from Settings, any time."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What if I forget my password?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Tap \"Forgot password?\" on the login screen, and we'll email you a code to set a new one."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I get help?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Email support.simplek@gmail.com and we'll reply within one working day."
+        }
+      }
+    ]
+  }
+  </script>
   <style>
     @font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/inter-latin-400-normal.woff2") format("woff2"); }
     @font-face { font-family: "Inter"; font-weight: 500; font-style: normal; font-display: swap; src: url("fonts/inter-latin-500-normal.woff2") format("woff2"); }
@@ -89,7 +250,7 @@
 
     /* Why pay */
     .why { background: var(--white); }
-    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
     .card { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 26px; }
     .card h3 { font-size: 21px; margin: 16px 0 8px; }
     .card p { color: var(--slate); font-size: 15.5px; }
@@ -115,7 +276,7 @@
     .kannada-chip span:last-child { color: var(--slate); font-size: 15px; }
 
     /* How it works and phone & web */
-    .how { background: var(--white); padding-top: 0; }
+    .how { background: var(--white); }
     .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
     .step { border-top: 2px solid var(--navy); padding-top: 18px; }
     .step::before { counter-increment: step; content: "0" counter(step); font-family: var(--serif); font-weight: 600; font-size: 15px; color: var(--orange-text); }
@@ -123,8 +284,8 @@
     .step p { color: var(--slate); font-size: 15.5px; }
     .devices { margin-top: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     .ticks { list-style: none; padding: 0; display: grid; gap: 12px; margin-top: 14px; }
-    .ticks li { display: flex; gap: 12px; color: var(--slate); }
-    .ticks li::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: 9px; border-radius: 2px; background: var(--orange); }
+    .ticks li { position: relative; padding-left: 20px; color: var(--slate); }
+    .ticks li::before { content: ""; position: absolute; left: 0; top: 9px; width: 8px; height: 8px; border-radius: 2px; background: var(--orange); }
 
     /* Pricing */
     .pricing { background: var(--mist); }
@@ -219,6 +380,92 @@
     .lightbox .close { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--white); color: var(--navy); display: grid; place-items: center; cursor: pointer; }
     .lightbox .close svg { width: 22px; height: 22px; }
 
+    /* Website part 3 (29 Nov 2026 content): new sections */
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .facts { padding: 28px 0; background: var(--white); border-bottom: 1px solid var(--line); }
+    .facts-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+    .fact { display: flex; gap: 12px; align-items: flex-start; }
+    .fact .icon { flex: none; }
+    .fact strong { display: block; font-size: 15.5px; line-height: 1.35; }
+    .fact span { display: block; font-size: 14px; color: var(--slate); line-height: 1.45; margin-top: 2px; }
+    .who { background: var(--mist); }
+    .card .ex { margin-top: 12px; font-size: 14px; font-style: italic; color: var(--slate); }
+    .card .ticks { margin-top: 12px; gap: 10px; }
+    .card .ticks li { font-size: 15px; line-height: 1.55; }
+    .gst { background: var(--white); }
+    .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .tag { display: inline-block; font-size: 14px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: var(--navy); color: var(--white); }
+    .tag-plain { background: var(--sky-tint); color: var(--navy); border: 1px solid var(--sky-line); }
+    .worked { background: var(--mist); }
+    .receipts { max-width: 880px; }
+    .receipt { background: var(--white); border: 1px solid var(--line); border-top: 4px solid var(--orange); border-radius: 12px; padding: 24px; }
+    .r-title { font-family: var(--serif); font-weight: 600; font-size: 21px; }
+    .r-route { color: var(--slate); font-size: 14.5px; margin-bottom: 14px; }
+    .receipt table { width: 100%; border-collapse: collapse; font-size: 15.5px; font-variant-numeric: tabular-nums; }
+    .receipt th { text-align: left; font-weight: 400; padding: 8px 12px 8px 0; border-bottom: 1px dashed var(--line); }
+    .receipt td { text-align: right; padding: 8px 0; border-bottom: 1px dashed var(--line); white-space: nowrap; }
+    .receipt tr.total th, .receipt tr.total td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--navy); padding-top: 10px; }
+    .under { margin-top: 24px; color: var(--slate); max-width: 820px; }
+    .feature-grid .card h3 { margin-top: 14px; }
+    .explained { background: var(--white); }
+    .explain-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+    .marked { position: relative; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 18px 40px -18px rgba(11, 26, 51, .3); overflow: visible; }
+    .marked img { border-radius: 8px; }
+    .mk { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--orange); color: var(--navy); font-weight: 600; font-size: 15px; display: grid; place-items: center; box-shadow: 0 0 0 3px var(--white), 0 4px 10px rgba(11, 26, 51, .3); }
+    .parts { list-style: none; padding: 0; display: grid; gap: 14px; counter-reset: part; }
+    .parts li { position: relative; padding-left: 44px; color: var(--slate); }
+    .parts li strong { color: var(--navy); }
+    .parts li::before { counter-increment: part; content: counter(part); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--orange); color: var(--navy); font-weight: 600; font-size: 15px; display: grid; place-items: center; }
+    .compare { background: var(--sky-tint); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--sky-line); border-radius: 12px; background: var(--white); }
+    .table-wrap:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+    .cmp { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+    .cmp th, .cmp td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    .cmp tbody tr:last-child th, .cmp tbody tr:last-child td { border-bottom: 0; }
+    .cmp thead th { font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--slate); background: var(--mist); }
+    .cmp tbody th { font-family: var(--sans); font-weight: 600; font-size: 15px; letter-spacing: 0; }
+    .cmp th:first-child { position: sticky; left: 0; z-index: 1; background: var(--white); min-width: 170px; box-shadow: 1px 0 0 var(--line); }
+    .cmp thead th:first-child { background: var(--mist); }
+    .cmp .us { background: var(--navy); color: var(--white); font-weight: 600; }
+    .cmp thead .us { background: var(--navy); color: var(--white); font-family: var(--serif); font-size: 17px; }
+    .yes { color: #15803D; font-weight: 700; }
+    .no { color: #B91C1C; font-weight: 700; }
+    .cmp .us .yes { color: var(--sky); }
+    .safe { background: var(--mist); }
+    .safe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .faq-group { max-width: 820px; margin-top: 28px; }
+    .faq-group:first-of-type { margin-top: 0; }
+    .faq-head { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--orange-text); margin-bottom: 4px; }
+    .faq details a { color: var(--orange-text); text-decoration: underline; }
+    .final-sub { color: #C9D6EA; font-size: 18px; margin: -12px 0 24px; }
+    .final-ctas { justify-content: center; margin-top: 0; }
+    .foot-grid { display: grid !important; grid-template-columns: 1.4fr 1fr 1.2fr 1fr; gap: 28px; padding-top: 48px !important; padding-bottom: 28px !important; }
+    .foot-grid .brand { color: var(--white); margin-right: 0; }
+    .foot-tag { margin: 10px 0 14px; }
+    .foot-grid nav { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; height: auto; }
+    .foot-grid nav a { padding: 6px 0; overflow-wrap: anywhere; }
+    .foot-grid h3 { font-family: var(--sans); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #A9BBD6; margin-bottom: 6px; }
+    .foot-bottom { border-top: 1px solid #1D3157; padding-top: 18px !important; padding-bottom: 28px !important; }
+    @media (max-width: 960px) {
+      .facts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .explain-grid { grid-template-columns: minmax(0, 1fr); }
+      .marked { max-width: 560px; }
+      .foot-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 760px) {
+      .split, .safe-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .facts-grid { gap: 16px 14px; }
+      .fact { flex-direction: column; gap: 8px; }
+      .mk { width: 24px; height: 24px; margin: -12px 0 0 -12px; font-size: 13px; }
+      .foot-grid { grid-template-columns: 1fr; }
+      .final-ctas .btn { flex: 1 1 100%; }
+      .cmp { font-size: 14px; min-width: 680px; }
+      .cmp th, .cmp td { padding: 12px; }
+      .cmp th:first-child { min-width: 124px; max-width: 124px; }
+    }
+
     /* Motion */
     /* Ease-out, 300 ms, and cards in one row arrive 40 ms apart (--i is set by the script). */
     .reveal { opacity: 0; transform: translateY(14px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); transition-delay: calc(var(--i, 0) * var(--stagger)); }
@@ -236,13 +483,13 @@
     @media (max-width: 960px) {
       .hero-grid, .name-grid { grid-template-columns: 1fr; gap: 40px; }
       .showcase { justify-self: center; max-width: 480px; }
-      .cards, .steps, .devices { grid-template-columns: 1fr 1fr; }
+      .cards, .steps, .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .menu { display: none; }
     }
     @media (max-width: 640px) {
       section { padding: 64px 0; }
       .hero { padding: 40px 0 64px; }
-      .cards, .steps, .devices, .plans { grid-template-columns: 1fr; }
+      .cards, .steps, .devices, .plans { grid-template-columns: minmax(0, 1fr); }
       .cta-row .btn { flex: 1 1 100%; }
       .soon { flex-direction: column; }
       .closing { padding: 20px; }
@@ -274,11 +521,11 @@
     <nav class="wrap" aria-label="Main">
       <a class="brand" href="#top"><img src="icon.png" alt="" width="34" height="34">Simplek</a>
       <div class="menu">
-        <a href="#why">Why Simplek</a>
-        <a href="#demo">How it works</a>
+        <a href="#how-it-works">How it works</a>
         <a href="#features">Features</a>
+        <a href="#who">Who it's for</a>
         <a href="#pricing">Pricing</a>
-        <a href="#faq">FAQ</a>
+        <a href="#faq">Questions</a>
       </div>
       <a class="login" href="app/">Log in</a>
       <a class="btn btn-primary" href="app/?signup=1">Start free</a>
@@ -289,17 +536,17 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div>
-          <p class="eyebrow">Built for one job: GST invoices</p>
-          <h1>Invoices in a minute. <span class="second">No accounting software needed.</span></h1>
-          <p class="lead">Create a GST invoice, share it on WhatsApp, and get paid. Your accountant gets GSTR-1 and Tally files, ready to use.</p>
+          <p class="eyebrow">Billing for every small business</p>
+          <h1>Make an invoice in a minute. <span class="second">Get paid faster.</span></h1>
+          <p class="lead">Simplek is a simple billing app for shops, traders, caterers, service providers and freelancers. Make GST invoices or plain invoices, share them on WhatsApp, and see who still owes you, on your phone or your computer.</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="app/?signup=1">Start free</a>
             <a class="btn btn-outline" href="app/">Log in</a>
-            <a class="btn btn-text" href="#demo">&#9654;&nbsp; See how it works</a>
+            <a class="btn btn-text" href="#how-it-works">&#9654;&nbsp; See how it works</a>
           </div>
           <!-- When the app is live: replace each data-play-store element (hero and footer) with the official badge linking to the Play Store page. -->
           <div data-play-store><span class="play-soon" aria-label="Android app coming soon on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.37.37 0 0 0-.64-.37l-1.86 3.22a11.4 11.4 0 0 0-9.88 0L5.2 5.93a.37.37 0 0 0-.64.37L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>Coming soon on Google Play</span></div>
-          <p class="assurance"><span>First 50 invoices free</span> · <span>No card needed</span> · <span>A login for your accountant</span></p>
+          <p class="assurance"><span>First 50 invoices free</span> · <span>No card needed</span> · <span>GST and non-GST</span></p>
         </div>
         <div class="showcase" aria-label="The Simplek app and an invoice made with it">
           <div class="invoice-card">
@@ -318,7 +565,17 @@
       </div>
     </section>
 
-    <section class="demo" id="demo" aria-labelledby="demo-title">
+    <section class="facts" aria-label="Simplek in short">
+      <div class="wrap facts-grid">
+        <div class="fact"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg></div><p><strong>GST or plain invoices</strong><span>Right title, right taxes, every time</span></p></div>
+        <div class="fact"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5z"/><path d="M9 10h6M9 13.5h4"/></svg></div><p><strong>Share in one tap</strong><span>WhatsApp, email or print</span></p></div>
+        <div class="fact"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10M7 9h10M7 5c5 0 7 1.5 7 4s-2 4-7 4l7 6"/></svg></div><p><strong>Know who owes you</strong><span>Paid, part-paid and overdue at a glance</span></p></div>
+        <div class="fact"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div><p><strong>Ready for your accountant</strong><span>GSTR-1, TallyPrime and Excel</span></p></div>
+      </div>
+    </section>
+
+    <div id="demo" aria-hidden="true"></div>
+    <section class="demo" id="how-it-works" aria-labelledby="demo-title">
       <div class="wrap">
         <div class="demo-head">
           <div class="section-head">
@@ -369,29 +626,113 @@
       </div>
     </section>
 
-    <section class="why" id="why">
+    <section class="who" id="who">
       <div class="wrap">
         <div class="section-head reveal">
-          <h2>Why pay for a full accounting suite just to send invoices?</h2>
+          <h2>Made for businesses like yours</h2>
+          <p class="lead">If you send bills to customers, Simplek is for you, whether you're registered under GST or not.</p>
         </div>
         <div class="cards">
           <div class="card reveal">
-            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg></div>
-            <h3>Big software, small use.</h3>
-            <p>Full accounting packages are built for accountants. Most owners only ever open the invoice screen, but pay for, and click past, everything else.</p>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v7h14v-7"/></svg></div>
+            <h3>Shops and traders</h3>
+            <p>Bill walk-in customers and regular buyers, with HSN codes and GST worked out.</p>
+            <p class="ex">A hardware shop billing a contractor for 40 bags of cement.</p>
           </div>
           <div class="card reveal">
-            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
-            <h3>Hours of data entry.</h3>
-            <p>Purchases, stock and expenses need daily entry and trained staff. When they fall behind, the reports are wrong anyway.</p>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15h16M5 15a7 7 0 0 1 14 0M12 8V6M3 19h18"/></svg></div>
+            <h3>Caterers and kitchens</h3>
+            <p>Bill per plate or per event, and collect an advance and the balance later.</p>
+            <p class="ex">A caterer billing 150 plates for a wedding, with ₹20,000 paid in advance.</p>
           </div>
           <div class="card reveal">
-            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg></div>
-            <h3>Invoicing can't wait.</h3>
-            <p>No invoice, no payment. Billing should be the fastest thing on your phone, not something you have to learn.</p>
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+            <h3>Services and freelancers</h3>
+            <p>Bill your work with SAC codes. Send a quotation first if the client wants a price.</p>
+            <p class="ex">A designer sending a quotation, then an invoice when it's approved.</p>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></div>
+            <h3>Repairs and contractors</h3>
+            <p>Bill parts and labour on one invoice.</p>
+            <p class="ex">An electrician billing wiring materials plus labour charges.</p>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></div>
+            <h3>Wholesalers and distributors</h3>
+            <p>Bill other businesses with their GSTIN. IGST is applied automatically for other states.</p>
+            <p class="ex">A distributor in Karnataka billing a shop in Kerala.</p>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div>
+            <h3>Not registered under GST?</h3>
+            <p>Make clean, professional invoices without any tax lines.</p>
+            <p class="ex">A home bakery billing a monthly order for a café.</p>
           </div>
         </div>
-        <p class="closing reveal">Simplek does the part every business needs every day: correct, good-looking GST invoices, payments and dues. Everything else goes to your accountant in the formats they already use: GSTR-1, TallyPrime, Excel.</p>
+      </div>
+    </section>
+
+    <section class="gst" id="gst">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <h2>Registered under GST or not, your invoices come out right</h2>
+          <p class="lead">You answer one question when you sign up: is your business registered under GST? Simplek sets up everything else.</p>
+        </div>
+        <div class="split">
+          <div class="card reveal">
+            <span class="tag">Registered under GST</span>
+            <ul class="ticks">
+              <li>Your invoice is titled <strong>TAX INVOICE</strong>, with your GSTIN.</li>
+              <li>Add your customer's GSTIN for business sales (B2B). Simplek checks that it's valid.</li>
+              <li><strong>CGST + SGST</strong> for customers in your state, <strong>IGST</strong> for other states, chosen automatically from the place of supply.</li>
+              <li>HSN and SAC codes for every item, with a search, so you don't have to remember them.</li>
+              <li>A <strong>GSTR-1 report</strong> that builds itself and points out mistakes before you file.</li>
+            </ul>
+          </div>
+          <div class="card reveal">
+            <span class="tag tag-plain">Not registered under GST</span>
+            <ul class="ticks">
+              <li>Your invoice is titled <strong>INVOICE</strong>. No GSTIN, no tax columns, no confusing fields.</li>
+              <li>The same clean, bordered design, with your logo, bank details and UPI QR.</li>
+              <li>Payments, dues and reports work exactly the same.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="worked" id="gst-example">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <h2>GST, worked out for you</h2>
+          <p class="lead">You type the price and the GST rate. Simplek does the rest, to the paisa.</p>
+        </div>
+        <!-- These amounts are checked against lib/money.dart by test/website_gst_examples_test.dart. -->
+        <div class="split receipts">
+          <div class="receipt reveal">
+            <p class="r-title">Same state</p>
+            <p class="r-route">Shivamogga business → Bengaluru customer</p>
+            <table>
+              <caption class="sr-only">Same-state GST example</caption>
+              <tr><th scope="row">Catering, 100 plates × ₹180</th><td data-gst="same-taxable">₹18,000.00</td></tr>
+              <tr><th scope="row">CGST @ 2.5%</th><td data-gst="same-cgst">₹450.00</td></tr>
+              <tr><th scope="row">SGST @ 2.5%</th><td data-gst="same-sgst">₹450.00</td></tr>
+              <tr class="total"><th scope="row">Total</th><td data-gst="same-total">₹18,900.00</td></tr>
+            </table>
+          </div>
+          <div class="receipt reveal">
+            <p class="r-title">Other state</p>
+            <p class="r-route">Shivamogga business → Kochi customer</p>
+            <table>
+              <caption class="sr-only">Other-state GST example</caption>
+              <tr><th scope="row">Steel almirah, 2 × ₹12,500</th><td data-gst="other-taxable">₹25,000.00</td></tr>
+              <tr><th scope="row">IGST @ 18%</th><td data-gst="other-igst">₹4,500.00</td></tr>
+              <tr class="total"><th scope="row">Total</th><td data-gst="other-total">₹29,500.00</td></tr>
+            </table>
+          </div>
+        </div>
+        <p class="under reveal">Round-off to the nearest rupee and the amount in words (<span data-gst="other-words">"Rupees Twenty Nine Thousand Five Hundred Only"</span>) are added for you.</p>
       </div>
     </section>
 
@@ -399,90 +740,169 @@
       <div class="wrap">
         <div class="section-head reveal">
           <h2>Everything you need to bill. <span class="accent">Nothing you don't.</span></h2>
+          <p class="lead">Simplek does one job well: billing and getting paid. Here's everything it does.</p>
         </div>
-        <div class="cards">
+        <div class="cards feature-grid">
           <div class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg></div>
-            <h3>GST invoices</h3>
-            <p>CGST, SGST and IGST are split for you from the place of supply, with HSN/SAC codes and automatic invoice numbers. Round-off and amount in words, done for you.</p>
+            <h3>Invoices in a minute</h3>
+            <ul class="ticks">
+              <li>Pick a customer, add items, done. Saved items fill in their price and GST rate.</li>
+              <li>Invoice numbers go up by themselves, with your own prefix (for example INV/2026-27/24).</li>
+              <li>Add a description of up to 300 characters, and your own terms and conditions.</li>
+              <li>Edit or delete an invoice when you need to. Simplek warns you if it could affect a GST return you've already filed.</li>
+            </ul>
           </div>
           <div class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg></div>
             <h3>Quotations</h3>
-            <p>Send an estimate first. When the customer says yes, turn it into an invoice in one tap.</p>
+            <ul class="ticks">
+              <li>Send a price first, with a "valid until" date.</li>
+              <li>When the customer says yes, turn it into an invoice in one tap. Nothing to type again.</li>
+            </ul>
           </div>
           <div class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div>
-            <h3>Payments</h3>
-            <p>Record cash, UPI, bank, card or cheque payments, in full or in part. Outstanding balances update themselves.</p>
+            <h3>Payments and dues</h3>
+            <ul class="ticks">
+              <li>Record cash, UPI, bank transfer, card or cheque.</li>
+              <li>Full or part payments. Every invoice shows <strong>Paid</strong>, <strong>Partial</strong>, <strong>Sent</strong> or <strong>Overdue</strong>.</li>
+              <li>Home shows how much is still <strong>to collect</strong>, and from how many invoices.</li>
+            </ul>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4h5M16 8h5M17 12h4"/></svg></div>
+            <h3>Customers and items</h3>
+            <ul class="ticks">
+              <li>Save customers once, with mobile, email, address and GSTIN.</li>
+              <li>See each customer's invoices, quotations, total billed and what they still owe, in one place.</li>
+              <li>Save products and services with price, unit, HSN/SAC and GST rate. Add a new one straight from the invoice.</li>
+            </ul>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h4v4H7zM14 8h3M14 11h3M7 15h10M7 18h6"/></svg></div>
+            <h3>Invoices that look professional</h3>
+            <ul class="ticks">
+              <li>A clean, bordered invoice with your <strong>logo</strong>, <strong>signature</strong>, <strong>bank details</strong> and a <strong>UPI QR code with the amount due filled in</strong>, so customers can pay by scanning.</li>
+              <li>Choose from 10 invoice colour themes, including Black &amp; Grey for printing.</li>
+              <li>Fits 8 items and a full description on one page. Longer invoices continue on page 2.</li>
+            </ul>
           </div>
           <div class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v12M8 7l4-4 4 4"/></svg></div>
-            <h3>Share anywhere</h3>
-            <p>Clean, bordered invoices with your logo, signature and UPI QR. Share by WhatsApp or email, or print.</p>
+            <h3>Share and print</h3>
+            <ul class="ticks">
+              <li>Send the PDF on <strong>WhatsApp</strong> or email, download it, or print it.</li>
+              <li>Your customer sees exactly what you see.</li>
+            </ul>
           </div>
           <div class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
-            <h3>Ready for your accountant</h3>
-            <p>Your GSTR-1 report builds itself from your invoices. Export it, or the whole period, to TallyPrime, Excel, CSV or PDF and send it across.</p>
+            <h3>Reports</h3>
+            <ul class="ticks">
+              <li>Sales, collected and dues for any period: today, this month, this quarter, this financial year, or your own dates.</li>
+              <li>Customer-wise and item-wise reports.</li>
+              <li>Download as <strong>PDF, Excel or CSV</strong>.</li>
+            </ul>
           </div>
           <div class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 11l2 2 4-4"/></svg></div>
-            <h3>A login for your accountant</h3>
-            <p>Give your accountant their own view-only access to your invoices and GST reports, on the web or the app. No sharing passwords, and you can remove it any time.</p>
+            <h3>Ready for your accountant</h3>
+            <ul class="ticks">
+              <li>A <strong>GSTR-1 report</strong> with B2B and B2C invoices, checked for missing details before you file.</li>
+              <li><strong>TallyPrime export</strong> with your sales and receipts, ready to import. Customers, ledgers and items are created in Tally for you, and importing again doesn't make duplicates.</li>
+              <li>Give your accountant their <strong>own view-only login</strong>. No sharing passwords, and you can remove it any time.</li>
+            </ul>
           </div>
-        </div>
-        <div class="card soon reveal">
-          <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/></svg></div>
-          <div>
-            <span class="badge">Coming soon</span>
-            <h3>Create invoices by asking</h3>
-            <p>Type "Invoice Malnad Kitchen for catering, 15 people at ₹250 each" and Simplek's AI drafts the invoice for you to check and send.</p>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M5 18h8"/><rect x="17" y="8" width="5" height="12" rx="1.2"/></svg></div>
+            <h3>Phone and computer, in step</h3>
+            <ul class="ticks">
+              <li>One login for the web app and the Android app (coming soon on Google Play).</li>
+              <li>An invoice made on one shows up on the other.</li>
+              <li>Search everything (customers, items, invoices) from one box.</li>
+            </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="name" id="name">
-      <div class="wrap name-grid">
-        <div class="reveal">
-          <p class="eyebrow" style="color: var(--sky-text)">Why the name Simplek?</p>
-          <h2 style="margin-top: 10px">Simple + Lekka</h2>
-          <p class="lead" style="margin-top: 14px">In Kannada, <span class="kannada" lang="kn">ಲೆಕ್ಕ</span> (lekka) means accounts, the everyday calculations of a business. Simplek is simple lekka: your business's numbers, kept simple.</p>
-        </div>
-        <div class="reveal">
-          <p class="equation" aria-label="Simple plus Lekka equals Simplek">Simple<span class="plus">+</span>Lekka<br><span class="eq">=</span> Simple<span class="k">k</span></p>
-          <p class="kannada-chip"><span class="kannada" lang="kn">ಲೆಕ್ಕ</span><span>lekka · accounts</span></p>
-        </div>
-      </div>
-    </section>
-
-    <section class="how" id="how">
+    <section class="explained" id="invoice">
       <div class="wrap">
         <div class="section-head reveal">
-          <h2>Up and running in minutes</h2>
+          <h2>Every invoice, complete and correct</h2>
+          <p class="lead">Here's what's on a Simplek invoice, and why it matters.</p>
+        </div>
+        <div class="explain-grid">
+          <figure class="marked reveal">
+            <picture>
+              <source srcset="screens/invoice-page-1.webp" type="image/webp">
+              <img src="screens/invoice-page-1.png" width="1240" height="1605" loading="lazy" alt="A Malnad Kitchen tax invoice from Simplek, with numbered markers for each part explained in the list">
+            </picture>
+            <span class="mk" style="left:3.2%;top:8.1%" aria-hidden="true">1</span>
+            <span class="mk" style="left:72%;top:5.8%" aria-hidden="true">2</span>
+            <span class="mk" style="left:50.1%;top:13.4%" aria-hidden="true">3</span>
+            <span class="mk" style="left:3.2%;top:16.2%" aria-hidden="true">4</span>
+            <span class="mk" style="left:3.2%;top:27.6%" aria-hidden="true">5</span>
+            <span class="mk" style="left:50%;top:38.2%" aria-hidden="true">6</span>
+            <span class="mk" style="left:3.2%;top:51.7%" aria-hidden="true">7</span>
+            <span class="mk" style="left:3.2%;top:70.6%" aria-hidden="true">8</span>
+          </figure>
+          <div>
+            <ol class="parts">
+              <li><strong>Your logo and business details:</strong> name, address, GSTIN, phone and email.</li>
+              <li><strong>TAX INVOICE or INVOICE:</strong> the right title for your GST registration.</li>
+              <li><strong>Invoice number and dates:</strong> numbered in order, with the due date and place of supply.</li>
+              <li><strong>Bill to:</strong> your customer, with their GSTIN for business sales.</li>
+              <li><strong>Items with HSN/SAC, quantity, rate and GST:</strong> everything your accountant needs.</li>
+              <li><strong>Tax split and total:</strong> CGST and SGST, or IGST, then round-off and the amount in words.</li>
+              <li><strong>Bank details and UPI QR:</strong> the customer scans and pays the exact amount.</li>
+              <li><strong>Terms and signature:</strong> your own terms, and your signature for "Authorised signatory".</li>
+            </ol>
+            <p class="print-links"><a href="sample-invoice.pdf" download>Download a sample invoice (PDF)</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="compare" id="compare">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <h2>Why not a bill book, Excel or full accounting software?</h2>
+        </div>
+        <div class="table-wrap reveal" tabindex="0" role="region" aria-label="Simplek compared with other ways to bill (scrolls sideways)">
+          <table class="cmp">
+            <thead>
+              <tr><th scope="col"><span class="sr-only">What you need</span></th><th scope="col">Handwritten bill book</th><th scope="col">Word or Excel</th><th scope="col">Full accounting software</th><th scope="col" class="us">Simplek</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Time to make an invoice</th><td>5–10 min</td><td>5–10 min</td><td>2–5 min, after training</td><td class="us">About a minute</td></tr>
+              <tr><th scope="row">GST worked out for you</th><td><span class="no">✗</span> No</td><td>Only if you build formulas</td><td><span class="yes">✓</span> Yes</td><td class="us"><span class="yes">✓</span> Yes</td></tr>
+              <tr><th scope="row">Looks professional</th><td><span class="no">✗</span> No</td><td>Depends on you</td><td><span class="yes">✓</span> Yes</td><td class="us"><span class="yes">✓</span> Yes</td></tr>
+              <tr><th scope="row">Share on WhatsApp</th><td>Photo of the paper</td><td>Save as PDF first</td><td>Usually</td><td class="us"><span class="yes">✓</span> One tap</td></tr>
+              <tr><th scope="row">Know who owes you</th><td>Flip through pages</td><td>Separate sheet</td><td><span class="yes">✓</span> Yes</td><td class="us"><span class="yes">✓</span> On the home screen</td></tr>
+              <tr><th scope="row">GSTR-1 and Tally for your accountant</th><td><span class="no">✗</span> No</td><td><span class="no">✗</span> No</td><td><span class="yes">✓</span> Yes</td><td class="us"><span class="yes">✓</span> Yes</td></tr>
+              <tr><th scope="row">Works on your phone</th><td><span class="yes">✓</span> Yes</td><td>Hard</td><td>Sometimes</td><td class="us"><span class="yes">✓</span> Yes</td></tr>
+              <tr><th scope="row">Needs training</th><td>No</td><td>Some</td><td>Yes</td><td class="us">No</td></tr>
+              <tr><th scope="row">Cost</th><td>Bill books</td><td>Software licence</td><td>High</td><td class="us">First 50 free, then ₹99 a month</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="under reveal">Full accounting software is built for accountants. Simplek is built for the person who sends the bill, and gives your accountant what they need.</p>
+      </div>
+    </section>
+
+    <section class="how" id="start">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <h2>Start billing in three steps</h2>
         </div>
         <div class="steps">
-          <div class="step reveal"><h3>Create your account</h3><p>Sign up with your email and add your business details, GSTIN and bank or UPI information.</p></div>
-          <div class="step reveal"><h3>Add customers and items</h3><p>Save them once. Simplek remembers prices and tax rates for next time.</p></div>
-          <div class="step reveal"><h3>Send your first invoice</h3><p>Pick a customer, add items, preview the PDF and share it.</p></div>
+          <div class="step reveal"><h3>Create your account</h3><p>Sign up with your email. Tell us if you're registered under GST, and add your business details, logo, bank and UPI. About 5 minutes.</p></div>
+          <div class="step reveal"><h3>Add customers and items</h3><p>Or add them while you make your first invoice. Simplek remembers them for next time.</p></div>
+          <div class="step reveal"><h3>Send your first invoice</h3><p>Pick a customer, add items, check the PDF and share it on WhatsApp.</p></div>
         </div>
-        <div class="devices" id="everywhere">
-          <div class="card reveal">
-            <h3>Your phone and your computer, in step.</h3>
-            <ul class="ticks">
-              <li>One login for the website and the Android app (Android app coming soon).</li>
-              <li>An invoice made on one shows up on the other.</li>
-            </ul>
-          </div>
-          <div class="card reveal">
-            <h3>Safe by design.</h3>
-            <ul class="ticks">
-              <li>Your data is stored in the cloud, not on one device, and only you and people you invite can see it.</li>
-              <li>On the phone, unlock with your fingerprint or face.</li>
-            </ul>
-          </div>
-        </div>
+        <p class="reveal" style="margin-top:32px"><a class="btn btn-primary" href="app/?signup=1">Start free</a></p>
       </div>
     </section>
 
@@ -521,46 +941,128 @@
       </div>
     </section>
 
+    <section class="safe" id="safe">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <h2>Your data is safe, and it's yours</h2>
+        </div>
+        <div class="cards safe-grid">
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg></div>
+            <h3>Stored safely online.</h3>
+            <p>Your invoices are kept on secure servers, not on one phone. Lose your phone, and nothing is lost.</p>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+            <h3>Only you can see it.</h3>
+            <p>Your data is visible only to you and the people you invite, like your accountant.</p>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0v2M9 21c1-2 1.5-4.5 1.5-8a1.5 1.5 0 0 1 3 0c0 2-.2 4-.8 6M6 14c0 2-.3 3.5-1 5M18 14c0 1.5-.2 3-.6 4.5"/></svg></div>
+            <h3>Lock with your fingerprint.</h3>
+            <p>On the phone, open Simplek with your fingerprint or face.</p>
+          </div>
+          <div class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></div>
+            <h3>Take it with you.</h3>
+            <p>Download all your data, or a backup, at any time. You can also correct it or delete your account. We follow India's data protection law, the DPDP Act 2023.</p>
+          </div>
+        </div>
+        <p class="print-links reveal"><a href="privacy">Read our Privacy Notice</a></p>
+      </div>
+    </section>
+    <section class="name" id="name">
+      <div class="wrap name-grid">
+        <div class="reveal">
+          <p class="eyebrow" style="color: var(--sky-text)">Why the name Simplek?</p>
+          <h2 style="margin-top: 10px">Simple + Lekka</h2>
+          <p class="lead" style="margin-top: 14px">In Kannada, <span class="kannada" lang="kn">ಲೆಕ್ಕ</span> (lekka) means accounts, the everyday calculations of a business. Simplek is simple lekka: your business's numbers, kept simple.</p>
+        </div>
+        <div class="reveal">
+          <p class="equation" aria-label="Simple plus Lekka equals Simplek">Simple<span class="plus">+</span>Lekka<br><span class="eq">=</span> Simple<span class="k">k</span></p>
+          <p class="kannada-chip"><span class="kannada" lang="kn">ಲೆಕ್ಕ</span><span>lekka · accounts</span></p>
+        </div>
+      </div>
+    </section>
+
     <section class="faq" id="faq">
       <div class="wrap">
         <div class="section-head reveal">
-          <h2>Questions</h2>
+          <h2>Questions people ask</h2>
         </div>
-        <details class="reveal">
-          <summary>Does Simplek do purchases and stock?</summary>
-          <p>Simplek focuses on invoices, quotations and payments. Your accountant can take everything into TallyPrime in one export.</p>
-        </details>
-        <details class="reveal">
-          <summary>Is my data safe?</summary>
-          <p>Your data is stored in the cloud, not on one phone. Only you and the people you invite can see it.</p>
-        </details>
-        <details class="reveal">
-          <summary>Can my accountant see my invoices?</summary>
-          <p>Yes. Give them their own view-only login and remove it any time.</p>
-        </details>
-        <details class="reveal">
-          <summary>How do I get help?</summary>
-          <p>Email <a href="mailto:support.simplek@gmail.com">support.simplek@gmail.com</a> and we'll reply within one working day.</p>
-        </details>
+        <div class="faq-group">
+          <h3 class="faq-head">Getting started</h3>
+          <details><summary>Is Simplek really free?</summary><p>Yes, your first 50 invoices are free, with every feature. No card is needed to sign up. After 50 invoices, it's ₹99 a month or ₹999 a year for unlimited invoices.</p></details>
+          <details><summary>Do I need to be registered under GST?</summary><p>No. If you aren't registered, Simplek makes plain invoices titled "INVOICE", with no tax lines. If you are, it makes GST tax invoices.</p></details>
+          <details><summary>Do I need a computer?</summary><p>No. Simplek works on your phone's browser now, and the Android app is coming soon. On a computer, use the web app at the same login.</p></details>
+          <details><summary>How long does it take to start?</summary><p>About 5 minutes to add your business details, then about a minute for each invoice.</p></details>
+          <details><summary>Can I add my logo and signature?</summary><p>Yes. Add your logo, signature and UPI QR once, and they appear on every invoice.</p></details>
+        </div>
+        <div class="faq-group">
+          <h3 class="faq-head">GST and invoices</h3>
+          <details><summary>Does Simplek work out CGST, SGST and IGST?</summary><p>Yes. It compares your state with the customer's place of supply and applies CGST + SGST or IGST automatically.</p></details>
+          <details><summary>Does it check my customer's GSTIN?</summary><p>Yes. It checks the GSTIN's format and check digit as you type, and can verify it online.</p></details>
+          <details><summary>Can I edit or delete an invoice?</summary><p>Yes. If your business is registered under GST, Simplek warns you first, because changing an invoice after filing can cause differences in your GST returns.</p></details>
+          <details><summary>Can I choose my own invoice numbers?</summary><p>Yes. Set your own prefix, and Simplek numbers each invoice in order. You can also type a number yourself.</p></details>
+          <details><summary>Does Simplek file my GST returns?</summary><p>No. Simplek prepares your GSTR-1 report and files for your accountant or tax software. Filing is done on the GST portal.</p></details>
+          <details><summary>Does it do e-invoicing (IRN) or e-way bills?</summary><p>Not yet. Simplek doesn't create e-invoices (IRN) or e-way bills.</p></details>
+        </div>
+        <div class="faq-group">
+          <h3 class="faq-head">Payments and accountant</h3>
+          <details><summary>Can customers pay me through the invoice?</summary><p>Yes. The invoice has your UPI QR with the amount filled in, and your bank details. Money goes straight to you. Simplek never handles it.</p></details>
+          <details><summary>Can my accountant see my invoices?</summary><p>Yes. Give them their own view-only login, and remove it any time.</p></details>
+          <details><summary>Does it work with Tally?</summary><p>Yes. Export your sales and receipts for TallyPrime from Reports, and your accountant imports the file.</p></details>
+          <details><summary>Does Simplek do purchases, stock or expenses?</summary><p>No. Simplek focuses on billing: invoices, quotations, payments and dues. Your accountant takes the rest into their accounting software.</p></details>
+        </div>
+        <div class="faq-group">
+          <h3 class="faq-head">Data and account</h3>
+          <details><summary>Is my data safe?</summary><p>Yes. It's stored on secure servers, only you and the people you invite can see it, and you can lock the phone app with your fingerprint.</p></details>
+          <details><summary>Can I get my data out?</summary><p>Yes. Download all your data, with every invoice as a PDF, from Settings, any time.</p></details>
+          <details><summary>What if I forget my password?</summary><p>Tap "Forgot password?" on the login screen, and we'll email you a code to set a new one.</p></details>
+          <details><summary>How do I get help?</summary><p>Email <a href="mailto:support.simplek@gmail.com">support.simplek@gmail.com</a> and we'll reply within one working day.</p></details>
+        </div>
       </div>
     </section>
-
     <section class="final">
       <div class="wrap reveal">
         <h2>Your next invoice could be out in a minute.</h2>
-        <a class="btn btn-primary" href="app/?signup=1">Start free</a>
+        <p class="final-sub">First 50 invoices free. No card needed.</p>
+        <div class="cta-row final-ctas">
+          <a class="btn btn-primary" href="app/?signup=1">Start free</a>
+          <a class="btn btn-outline" href="#how-it-works">See how it works</a>
+        </div>
       </div>
     </section>
   </main>
-
   <footer>
-    <div class="wrap">
-      <span>© Simplek · GST invoicing made simple</span>
-      <span data-play-store><span class="play-soon" aria-label="Android app coming soon on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.37.37 0 0 0-.64-.37l-1.86 3.22a11.4 11.4 0 0 0-9.88 0L5.2 5.93a.37.37 0 0 0-.64.37L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>Coming soon on Google Play</span></span>
-      <span>Help: <a href="mailto:support.simplek@gmail.com">support.simplek@gmail.com</a> · <a href="privacy">Privacy Notice</a> · <a href="terms">Terms of Service</a> · <a href="app/">Log in</a></span>
+    <div class="wrap foot-grid">
+      <div>
+        <a class="brand" href="#top"><img src="icon.png" alt="" width="34" height="34" loading="lazy">Simplek</a>
+        <p class="foot-tag">Simple billing for small businesses.</p>
+        <span data-play-store><span class="play-soon" aria-label="Android app coming soon on Google Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.37.37 0 0 0-.64-.37l-1.86 3.22a11.4 11.4 0 0 0-9.88 0L5.2 5.93a.37.37 0 0 0-.64.37L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>Coming soon on Google Play</span></span>
+      </div>
+      <nav aria-label="Product">
+        <h3>Product</h3>
+        <a href="#how-it-works">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#who">Who it's for</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">Questions</a>
+      </nav>
+      <nav aria-label="Help">
+        <h3>Help</h3>
+        <a href="mailto:support.simplek@gmail.com">support.simplek@gmail.com</a>
+        <a href="app/">Log in</a>
+        <a href="app/">Forgot password</a>
+      </nav>
+      <nav aria-label="Legal">
+        <h3>Legal</h3>
+        <a href="privacy">Privacy Notice</a>
+        <a href="terms">Terms of Service</a>
+      </nav>
     </div>
+    <div class="wrap foot-bottom">© 2026 Simplek · Simple + Lekka: your business's numbers, kept simple.</div>
   </footer>
-
   <script>
     (function () {
       var bar = document.getElementById('top-bar');
@@ -617,7 +1119,7 @@
       };
       var DURATION = 4500;
       var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var section = document.getElementById('demo');
+      var section = document.getElementById('how-it-works');
       var stage = document.getElementById('stage');
       var frame = document.getElementById('frame');
       var list = document.getElementById('dsteps');
@@ -782,13 +1284,13 @@
       requestAnimationFrame(tick);
 
       // "See how it works": scroll to the section and put focus on its heading.
-      document.querySelectorAll('a[href="#demo"]').forEach(function (a) {
+      document.querySelectorAll('a[href="#how-it-works"], a[href="#demo"]').forEach(function (a) {
         a.addEventListener('click', function (e) {
           e.preventDefault();
           var heading = document.getElementById('demo-title');
           section.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
           heading.focus({ preventScroll: true });
-          history.replaceState(null, '', '#demo');
+          history.replaceState(null, '', '#how-it-works');
         });
       });
 

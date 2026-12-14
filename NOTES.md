@@ -468,3 +468,28 @@ tab icons, the 11–12 Dec motion and button work). Added:
 - **`website/README.md` is deployed with the site** (as /README.md); it holds
   only the picture command.
 
+
+## Website claims
+
+Website part 3 (`docs/WEBSITE_CHANGE_REQUEST_2026-11-29_CONTENT.md`), 14 Dec 2026. Every line was
+checked against the app. These were changed or left out, so the website says only what the app
+does:
+
+| Section | Owner's line | What the website says now | Why |
+|---|---|---|---|
+| 6 GST or not | "Registered for GST later? Switch in Settings…" | Left out | Needs Part G, not live yet (as the request says) |
+| 7 Worked example | "Rupees Twenty-Nine Thousand Five Hundred Only" | "Rupees Twenty Nine Thousand Five Hundred Only" | The app writes it without a hyphen; the test takes the words from the app |
+| 8.1 Invoices | "Prices and tax rates are remembered." | "Saved items fill in their price and GST rate." | Says plainly how the app does it: picking a saved item fills in its price and GST rate |
+| 8.4 Customers | "with mobile, WhatsApp number, address and GSTIN" | "with mobile, email, address and GSTIN" | There's no separate WhatsApp number; WhatsApp uses the mobile |
+| 8.4 Customers | "See each customer's invoices, payments and balance" | "invoices, quotations, total billed and what they still owe" | The customer page lists invoices and quotations, with total billed and outstanding; it has no payments list |
+| 8.5 Invoice look | Five colour pairs (white and blue, …) | "Choose from 10 invoice colour themes, including Black & Grey for printing." | The app now has 10 themes; the five older names map onto them |
+| 8.5 Invoice look | "UPI QR code with the amount filled in" | "…with the amount due filled in" | The QR carries the balance still due |
+| 8.9 Phone and computer | "Works offline on Android…" | Left out | Needs Part O and the Play Store app (as the request says) |
+| 15 Questions | "Does Simplek work without internet?" and "I registered for GST after I started…" | Left out | Same reasons (Part O, Part G) |
+| 15 Questions | e-invoicing: "Not yet." | "Not yet. Simplek doesn't create e-invoices (IRN) or e-way bills." | Checked: the app has neither |
+| 17 Footer | "Forgot password" | Links to the login page (`app/`) | The app has no direct link to the reset screen; "Forgot password?" is on the login page. Not changed in the app (rule 1) |
+| Old page | "Create invoices by asking (Coming soon)" card, the "Why pay for a full accounting suite" section | Removed | Not in the owner's new text, which replaces the page |
+
+Also: the sample invoice now shows terms and a description, so marker 8 ("Terms and signature")
+points at real terms. The sample-invoice PDF and all pictures were made again with
+`dart run tool/website_screens/make.dart`.
