@@ -266,3 +266,17 @@ Website only; the app is unchanged (still 1.5.4). Every claim was checked agains
 | 15 | 19 questions in four groups, and FAQ data for Google (`test/website_content_test.dart` keeps the two the same). The offline and GST-switch questions are left out until those features are live | Done; **Needs hand test:** Google Rich Results test on the live page | #faq |
 | 16–17 | Final call to action; four-column footer | Done | Bottom of the page |
 | — | Lighthouse on mobile (Performance, Accessibility, SEO ≥ 90) | **Needs hand test**: Lighthouse isn't available on this PC; run PageSpeed Insights on simplek.pages.dev | — |
+
+### Part 5: switch to GST later and the offline phone app (`docs/CHANGE_REQUEST_2026-11-29_OFFLINE_AND_GST_SWITCH.md`)
+
+#### Part G: "My business is now registered under GST"
+
+For version 1.6.0 (build 20261216). Before the push: `flutter analyze` clean, `flutter test` 297 pass (24 skipped), the Tally function's tests pass (20, with Node), and all 21 SQL tests pass in a rolled-back rehearsal. Migration `20261216000000_gst_switch` was applied live after a backup (`backups/20261214_before_gst_switch_*`), and its SQL test was run on the live database. Existing documents were filled in: 34 tax invoices, 10 plain invoices, 3 quotations.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| G1 | Settings → Tax and numbering: "Registered under GST now?" → "Switch to GST invoices": the note (must be ticked), GSTIN with check digit as you type, Verify (must be Active; legal name, status, state shown), type, date of registration (from the lookup or chosen), state from the GSTIN; then "Done. Your next invoice will be a tax invoice." with the items that have no HSN/SAC or GST rate. Owner only; logged | Done (widget and SQL tests); **Needs hand test** with a real GSTIN on a plain test business | Settings → Tax and numbering |
+| G2 | Each invoice and quotation remembers whether it's a GST one; PDF, invoice view, Edit ("stays a plain invoice"), delete/edit warnings, Download my data, GSTR-1 and Tally use the invoice's own flag; numbering carries on | Done (SQL test: 3 plain + 1 tax invoice, GSTR-1 lists only the tax one); **Tally: the owner deploys `tally-export` again** (`NOTES.md`) | Invoices; Reports → GSTR-1; Tally |
+| G3 | No switching back in the app: "Need to turn GST off? Email support.simplek@gmail.com". Admin → business → "Switch back to plain invoices" (reason, logged; invoice flags unchanged) | Done (SQL test) | Settings; Admin → Businesses |
+| G4 | Tests: switch with 3 invoices, invoice 4 is a tax invoice, GSTR-1 and Tally; no switch without the tick, a valid GSTIN and an Active lookup | Done | `supabase/tests/20261216_gst_switch_regressions.sql`, `test/gst_switch_test.dart`, `tally_test.ts` |
+| G5 | Website: the line on the "Not registered under GST" card and the question "I registered for GST after I started. What happens?" | Done | simplek.pages.dev → #gst, #faq |
