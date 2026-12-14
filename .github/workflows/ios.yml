@@ -33,12 +33,20 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-15
+    # macOS 26 with Xcode 26: the App Store needs the iOS 26 SDK, and the
+    # plugins (connectivity_plus) already use its APIs.
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       SIGN: ${{ secrets.APPLE_TEAM_ID != '' && secrets.APP_STORE_CONNECT_API_KEY != '' && secrets.IOS_DIST_CERTIFICATE_P12 != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Use the newest stable Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -n 1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
 
       - uses: subosito/flutter-action@v2
         with:
