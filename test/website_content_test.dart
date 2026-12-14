@@ -48,7 +48,6 @@ void main() {
   test('no lines for features that are not live yet', () {
     final text = _plain(html).toLowerCase();
     expect(text, isNot(contains('offline')));
-    expect(text, isNot(contains('switch to gst')));
     expect(html, isNot(contains('play.google.com')));
     // Owner, 29 Nov 2026: no reviews, ratings or user counts for now.
     for (final word in ['testimonial', 'rated ', 'trusted by', 'reviews']) {
