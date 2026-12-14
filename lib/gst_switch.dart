@@ -121,14 +121,154 @@ class GstSwitchCard extends StatelessWidget {
   }
 }
 
-/// Settings → Tax and numbering, for a registered business: switching back
-/// is done by support (G3).
-class GstRegisteredNote extends StatelessWidget {
-  const GstRegisteredNote({super.key});
+/// Settings → Tax and numbering, for a registered business. Before the
+/// first invoice the owner may turn GST off here (owner's answer of 14 Dec
+/// 2026); after it, switching back is done by support (G3).
+class GstRegisteredNote extends StatefulWidget {
+  const GstRegisteredNote({
+    super.key,
+    this.onTurnedOff,
+    this.allowed,
+    this.turnOff,
+  });
+
+  /// Runs after GST was turned off here.
+  final VoidCallback? onTurnedOff;
+
+  /// Whether the owner may turn GST off; the `gst_off_allowed` function by
+  /// default (tests swap it).
+  final Future<bool> Function()? allowed;
+
+  /// Turns GST off; the `turn_gst_off` function by default.
+  final Future<void> Function()? turnOff;
+
+  @override
+  State<GstRegisteredNote> createState() => _GstRegisteredNoteState();
+}
+
+/// True when changes made on this phone include an invoice not uploaded yet,
+/// so the server doesn't know about it.
+bool invoiceWaitingOnPhone(Iterable<OutboxItem> outbox) =>
+    outbox.any((item) => item.kind == 'invoice');
+
+class _GstRegisteredNoteState extends State<GstRegisteredNote> {
+  bool _canTurnOff = false;
+  bool _working = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    if (BusinessAccess.readOnly ||
+        invoiceWaitingOnPhone(OfflineSync.outbox.value)) {
+      return;
+    }
+    try {
+      final allowed = widget.allowed != null
+          ? await widget.allowed!()
+          : await Supabase.instance.client
+                    .rpc('gst_off_allowed')
+                    .timeout(const Duration(seconds: 15)) ==
+                true;
+      if (mounted) setState(() => _canTurnOff = allowed);
+    } catch (_) {
+      // Offline or a slow line: the support line stays.
+    }
+  }
+
+  Future<void> _turnOff() async {
+    final go = await showInvoiceWarning(
+      context,
+      title: 'Turn GST off?',
+      body:
+          'Your invoices will be plain invoices without GST, and your GSTIN '
+          'is removed from your profile. You can switch to GST again later in '
+          'Settings.',
+      confirmLabel: 'Turn GST off',
+    );
+    if (!go || !mounted) return;
+    setState(() => _working = true);
+    try {
+      if (widget.turnOff != null) {
+        await widget.turnOff!();
+      } else {
+        await Supabase.instance.client
+            .rpc('turn_gst_off')
+            .timeout(const Duration(seconds: 30));
+        await BusinessSettings.syncFromCloud();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('GST turned off. Your invoices are plain invoices.'),
+        ),
+      );
+      widget.onTurnedOff?.call();
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      setState(() => _canTurnOff = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _connectionMessage(
+              error,
+              fallback: 'Could not turn GST off. Please try again.',
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_canTurnOff) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.verified,
+                color: SimplekColors.skyText,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Registered under GST. Your invoices are tax invoices.',
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Chose GST by mistake? You haven't made an invoice yet, so you can "
+            'turn it off yourself.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('gst-turn-off'),
+            onPressed: _working ? null : _turnOff,
+            icon: const Icon(Icons.undo),
+            label: Text(_working ? 'Turning GST off…' : 'Turn GST off'),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

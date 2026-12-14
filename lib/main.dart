@@ -6139,9 +6139,10 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                   SectionLabel('Tax and numbering'),
                   const SizedBox(height: 12),
                   // Part G: a plain business switches to GST through its own
-                  // steps; turning GST off is done by support.
+                  // steps; turning GST off is done by support, or by the owner before
+                  // the first invoice (14 Dec 2026).
                   if (_gstRegistered == true)
-                    const GstRegisteredNote()
+                    GstRegisteredNote(onTurnedOff: _afterGstSwitch)
                   else
                     GstSwitchCard(onSwitched: _afterGstSwitch),
                   if (_gstRegistered == true) ...[

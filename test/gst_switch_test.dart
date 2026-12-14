@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simplek/main.dart';
 import 'package:simplek/modern_ui.dart';
+import 'package:simplek/offline/local_tables.dart';
 
 const _gstin = '29EMLPS9051L1Z1';
 
@@ -243,5 +244,71 @@ void main() {
     expect(find.text('Switch to GST invoices'), findsOneWidget);
     expect(find.text('Need to turn GST off? Email '), findsOneWidget);
     expect(find.text('support.simplek@gmail.com'), findsOneWidget);
+  });
+
+  // Owner's answer of 14 Dec 2026: before the first invoice, the owner turns
+  // GST off here; after it, the support line stays.
+  Future<void> pumpNote(
+    WidgetTester tester, {
+    required bool allowed,
+    VoidCallback? onTurnedOff,
+    Future<void> Function()? turnOff,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: simplekTheme(Brightness.light),
+        home: Scaffold(
+          body: GstRegisteredNote(
+            allowed: () async => allowed,
+            turnOff: turnOff ?? () async {},
+            onTurnedOff: onTurnedOff,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('no invoice yet: Turn GST off, after a confirmation', (
+    tester,
+  ) async {
+    var turnedOff = 0;
+    var called = 0;
+    await pumpNote(
+      tester,
+      allowed: true,
+      turnOff: () async => turnedOff++,
+      onTurnedOff: () => called++,
+    );
+    expect(find.text('Need to turn GST off? Email '), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('gst-turn-off')));
+    await tester.pumpAndSettle();
+    expect(find.text('Turn GST off?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Turn GST off'));
+    await tester.pumpAndSettle();
+    expect(turnedOff, 1);
+    expect(called, 1);
+    expect(
+      find.text('GST turned off. Your invoices are plain invoices.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('with invoices: only the support line', (tester) async {
+    await pumpNote(tester, allowed: false);
+    expect(find.byKey(const ValueKey('gst-turn-off')), findsNothing);
+    expect(find.text('Need to turn GST off? Email '), findsOneWidget);
+  });
+
+  test('an invoice waiting on the phone keeps the support line', () {
+    OutboxItem item(String kind) => OutboxItem(
+      seq: 1,
+      kind: kind,
+      entityId: 'x',
+      payload: const {},
+      createdAt: DateTime(2026),
+    );
+    expect(invoiceWaitingOnPhone([item('customer')]), isFalse);
+    expect(invoiceWaitingOnPhone([item('customer'), item('invoice')]), isTrue);
   });
 }
