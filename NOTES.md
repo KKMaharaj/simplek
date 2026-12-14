@@ -506,6 +506,30 @@ tab icons, the 11–12 Dec motion and button work). Added:
   the business setting, so after a switch they show old plain invoices as TAX
   INVOICE until the app is updated. The web app updates itself.
 
+### Part O, the phone app works offline (Part 5, from 14 Dec 2026)
+- **Each device has its own invoice series** (owner's decision, 29 Nov 2026).
+  The server gives each phone install a code (P1, P2, …, per business). The
+  phone numbers its own invoices INV/2026-27/P1-01, P1-02, … and quotations
+  QTN/2026-27/P1-01, …; the web app keeps the main series (INV/2026-27/24).
+  GST allows more than one series; GSTR-1 "documents issued" lists each.
+- **O1, the phone's copy:** one SQLite database per account on the phone
+  (sqflite, `simplek_<account>.db` in the app's private storage), with every
+  customer, item, invoice with its items, quotation with its items and
+  payment. The business profile, logo, signature, QR and terms were already
+  kept on the phone (`BusinessSettings`). The web app never opens a copy, and
+  an accountant viewing someone else's business stays online.
+- **Downloads:** everything after the first login ("Getting your data ready
+  for offline use…", with "Continue online for now" if it fails), then only
+  what changed (`offline_changes`, per table, since the last download less 5
+  minutes, so nothing saved during a download is missed). It runs when the app
+  opens, comes back to the screen, or the server says something changed.
+  Deleted invoices leave the phone with their payments.
+- **Log-out** forgets the copy (as L4 asks) but keeps changes not yet
+  uploaded, the device code and its counters, so a number is never used twice
+  on this install.
+- **`updated_at`** was added to customers, invoices, quotations and payments
+  (products had one without a trigger); a trigger keeps it current on all five.
+
 ## Website claims
 
 Website part 3 (`docs/WEBSITE_CHANGE_REQUEST_2026-11-29_CONTENT.md`), 14 Dec 2026. Every line was

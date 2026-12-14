@@ -17,6 +17,8 @@ import 'signature_pad.dart';
 import 'image_editor.dart';
 
 import 'app_version.dart';
+import 'offline/local_tables.dart';
+import 'offline/offline_copy.dart';
 import 'motion.dart';
 import 'date_presets.dart';
 import 'paging.dart';
@@ -55,6 +57,7 @@ part 'admin_pages.dart';
 part 'tally_pages.dart';
 part 'password_reset.dart';
 part 'gst_switch.dart';
+part 'offline_sync.dart';
 
 final invoiceChanges = ValueNotifier<int>(0);
 
@@ -318,6 +321,14 @@ class OfflineStore {
   }
 
   static Future<List<Map<String, dynamic>>> readList(String name) async {
+    // Part O1: the phone's full copy, once it has one.
+    final copy = OfflineSync.copy;
+    if (OfflineSync.active && copy != null && copiedTables.contains(name)) {
+      return [
+        for (final row in copy.rows(name))
+          if (row['is_active'] != false) Map<String, dynamic>.from(row),
+      ];
+    }
     final preferences = await SharedPreferences.getInstance();
     final encoded = preferences.getString(_key(name));
     if (encoded == null || encoded.isEmpty) return [];
@@ -751,6 +762,8 @@ class _AuthGateState extends State<AuthGate> {
       await BusinessAccess.restore();
       // L4: a new account never shows another account's details.
       await BusinessSettings.syncFromCloud(clearIfMissing: true);
+      // Part O1: the phone's own copy of this account's business.
+      await OfflineSync.start(user.id);
       final checks = await Future.wait<Object?>([
         PrivacyRecords.needsAcceptance(),
         PrivacyRecords.cancelPendingDeletion(),
@@ -968,6 +981,10 @@ class _AuthGateState extends State<AuthGate> {
                 !MyClients.hasOwnBusiness.value &&
                 MyClients.count.value > 0
             ? MyClientsPage(home: true, onOwnBusinessAdded: _refresh)
+            : viewing == null &&
+                  MyClients.hasOwnBusiness.value &&
+                  OfflineSync.needsFirstDownload
+            ? OfflineFirstDownloadPage(onFinished: () => setState(() {}))
             : const Column(
                 children: [
                   SetUpLaterBanner(),

@@ -30,6 +30,7 @@ abstract final class LastAccount {
 /// pending sign-up and live updates. Never touches unsynced offline items.
 Future<void> clearLocalAccountData() async {
   LiveSync.stop();
+  await OfflineSync.forget();
   BusinessAccess.viewing.value = null;
   await BusinessSettings.clearLocal();
   await ListPrefs.load(null);

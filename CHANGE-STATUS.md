@@ -280,3 +280,11 @@ For version 1.6.0 (build 20261216). Before the push: `flutter analyze` clean, `f
 | G3 | No switching back in the app: "Need to turn GST off? Email support.simplek@gmail.com". Admin → business → "Switch back to plain invoices" (reason, logged; invoice flags unchanged) | Done (SQL test) | Settings; Admin → Businesses |
 | G4 | Tests: switch with 3 invoices, invoice 4 is a tax invoice, GSTR-1 and Tally; no switch without the tick, a valid GSTIN and an Active lookup | Done | `supabase/tests/20261216_gst_switch_regressions.sql`, `test/gst_switch_test.dart`, `tally_test.ts` |
 | G5 | Website: the line on the "Not registered under GST" card and the question "I registered for GST after I started. What happens?" | Done | simplek.pages.dev → #gst, #faq |
+
+#### Part O: the phone app works fully offline (pushed in steps)
+
+O1: `flutter analyze` clean, `flutter test` 303 pass (24 skipped), the web build passes, and all 23 SQL tests pass in a rolled-back rehearsal. Migration `20261216000001_offline_copy` was applied live after a backup (`backups/20261214_142603_before_offline_copy_*`), and its SQL test was run on the live database.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| O1 | A real database on the phone: one SQLite database per account with every customer, item, invoice (with items), quotation (with items) and payment; full download after login with a progress bar "Getting your data ready for offline use…", then only what changed (on open, on return to the app, on a change from the server); offline lists and search read the full copy; log-out forgets the copy but keeps what waits to upload | Done (`test/offline_copy_test.dart`, `supabase/tests/20261216_offline_copy_regressions.sql`); **Needs hand test** on an Android phone: first login shows the progress, then airplane mode → Customers and Items still list everything | Android app |
