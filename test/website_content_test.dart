@@ -47,7 +47,9 @@ void main() {
 
   test('no lines for features that are not live yet', () {
     final text = _plain(html).toLowerCase();
-    expect(text, isNot(contains('offline')));
+    // Part O (O6): the Android app works offline; the web app needs internet.
+    expect(text, contains('works offline on android'));
+    expect(text, contains('the web app needs internet'));
     expect(html, isNot(contains('play.google.com')));
     // Owner, 29 Nov 2026: no reviews, ratings or user counts for now.
     for (final word in ['testimonial', 'rated ', 'trusted by', 'reviews']) {
