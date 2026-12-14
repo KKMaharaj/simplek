@@ -16,7 +16,8 @@
 
       <line x1="160" y1="272" x2="270" y2="272" stroke="#DCE3EF" stroke-width="2"/>
       <rect x="160" y="288" width="55" height="14" rx="4" fill="#12306B"/>
-      <text x="240" y="300" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#12306B" text-anchor="end">₹</text>
+      <!-- The ₹ sign drawn as shapes, so it never depends on a font. -->
+      <path d="M227.5 285 H240.5 M227.5 289.5 H240.5 M231 285 C238.5 285 238.5 294 231 294 H229 L238.5 301" fill="none" stroke="#12306B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
 
     <circle cx="300" cy="330" r="46" fill="#F5A623"/>
