@@ -724,6 +724,14 @@ tab icons, the 11–12 Dec motion and button work). Added:
   contacts from the phone, purchases, diagnostics or usage data.
 - To be checked against `website/privacy.html` and by the lawyer review.
 
+### Prices with or without GST (owner's chat request, 14 Dec 2026)
+
+- **Rule:** line total = qty × rate (to the paisa); taxable = line total × 100 ÷ (100 + GST %), half-up to the paisa; GST = line total − taxable. The app (`lib/money.dart` rule 8) and `save_invoice` do the same sum, so the line total is exactly what was typed. The invoice total is still rounded to the rupee.
+- Stored per line (`invoice_items.price_includes_gst`, `quotation_items.price_includes_gst`), per item (`products.price_includes_gst`) and per business (`business_profiles.prices_include_gst`, default false). Older lines and items stay exclusive, as they were.
+- An item saved before this follows the Settings choice when picked.
+- **Old app versions:** a phone on 1.8.0 or older that edits an invoice with an inclusive line would treat its rate as exclusive, and the server refuses that save (amounts do not match). Nothing wrong is saved; ask users to update.
+- **Owner's step:** deploy the `tally-export` edge function again (with the others in this list), so Tally gets the rate before GST for inclusive lines. Until then those lines import with the typed rate in RATE; amounts and GST are right either way.
+
 ## Website claims
 
 Website part 3 (`docs/WEBSITE_CHANGE_REQUEST_2026-11-29_CONTENT.md`), 14 Dec 2026. Every line was

@@ -328,3 +328,15 @@ Migrations `20261217000000_gst_off_no_invoices`, `20261217000001_pan_allowed_sha
 | A9 | iPhone: a swipe from the left edge goes back on the invoice and quotation screens, asking "Leave without saving?" when something was typed | Done (widget tests); **Needs hand test** on a real iPhone | New invoice on iPhone |
 | A10 | Quotations keep the customer's GSTIN; the converted invoice keeps it (also offline); existing GST quotations filled from their customer when the name matches one customer | Done (SQL test live, unit test) | Quotation for a GST customer → Convert to invoice |
 | A11 | iOS build started again | Done (pushes of 14 Dec) | GitHub Actions → iOS app |
+
+### Prices with or without GST (owner's chat request, 14 Dec 2026)
+
+Migration `20261217000003_prices_include_gst` was rehearsed with all 29 SQL test files (rolled back), applied live after a backup (`backups/20261214_232110_before_prices_include_gst_*`), and its test was run on the live database. Version **1.9.0 (build 20261219)**.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| P1 | Each line on an invoice or quotation has **Rate is: Excl. GST / Incl. GST** (GST businesses only). Incl. GST: ₹3,000 at 18% = taxable ₹2,542.37 + GST ₹457.63 = ₹3,000; the card shows the split. The server works out the same paise and refuses a mismatch | Done (`test/prices_include_gst_test.dart`, `supabase/tests/20261217_prices_include_gst_regressions.sql` live); **Needs hand test** | New invoice → an item card |
+| P2 | Settings → **Prices you enter: Exclusive of GST / Inclusive of GST** (default Exclusive). It sets the start for new lines and new items, saved for the business, so every device uses it | Done (unit test); **Needs hand test** | Settings, under "Quotations valid for" |
+| P3 | Adding or editing an item asks **Price is: Exclusive / Inclusive of GST**, starting from the Settings choice; the item list shows "incl. GST"; picking the item sets the line's switch (an item saved before this follows Settings; the last price charged keeps its own choice) | Done (unit test); **Needs hand test** | Items → Add item; New invoice → pick it |
+| P4 | PDFs (invoice, quotation, data export) show the rate before GST for an inclusive line (₹2,542.37), so Rate × Qty = Taxable value; amounts unchanged. Converting a quotation, duplicating and editing keep each line's choice (also offline) | Done (unit test, SQL test) | A PDF with an inclusive line |
+| P5 | Tally export: an inclusive line's RATE is the rate before GST (amounts were already right) | Done in code and tests (`tally_test.ts`, 21 pass); **Owner's step:** deploy the `tally-export` function (`NOTES.md`) | Reports → Tally export |

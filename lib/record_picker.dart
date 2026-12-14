@@ -668,7 +668,8 @@ _PickerSource _productPickerSource() => _PickerSource(
 );
 
 const _productColumns =
-    'id, name, product_type, selling_price, uqc_code, gst_rate, hsn_sac_code';
+    'id, name, product_type, selling_price, uqc_code, gst_rate, hsn_sac_code, '
+    'price_includes_gst';
 
 /// "SAC 998314 · GST 18% · ₹1,500.00" (GST parts only when registered).
 String _productDetails(Map<String, dynamic> row) {
@@ -680,7 +681,10 @@ String _productDetails(Map<String, dynamic> row) {
   return [
     if (gst && code.isNotEmpty) '$type $code',
     if (gst && rate != null) 'GST ${percent(num.tryParse('$rate') ?? 0)}',
-    if (price != null) rupees(num.tryParse('$price') ?? 0),
+    if (price != null)
+      gst && row['price_includes_gst'] == true
+          ? '${rupees(num.tryParse('$price') ?? 0)} incl. GST'
+          : rupees(num.tryParse('$price') ?? 0),
   ].join(' · ');
 }
 

@@ -97,6 +97,7 @@ Future<List<Map<String, dynamic>>> documentItems(
           .from(table == 'invoices' ? 'invoice_items' : 'quotation_items')
           .select(
             'product_id, item_name, quantity, uqc_code, unit_price, gst_rate, '
+            'price_includes_gst, '
             'products(hsn_sac_code, product_type)',
           )
           .eq(table == 'invoices' ? 'invoice_id' : 'quotation_id', id),

@@ -169,6 +169,8 @@ export interface ExportItem {
   quantity: number | string;
   uqc_code: string | null;
   unit_price: number | string | null;
+  /** The typed rate included GST (14 Dec 2026); absent in older data. */
+  price_includes_gst?: boolean | null;
   taxable_amount: number | string | null;
   gst_rate: number | string | null;
   tax_amount: number | string | null;
@@ -356,11 +358,18 @@ function salesLedgerOf(N: Names, gst: boolean, l: Line, intraState: boolean) {
   return l.service ? (intraState ? R.serviceLocal : R.serviceInterstate) : intraState ? R.salesLocal : R.salesInterstate;
 }
 
+/** Tally's rate is before GST: for a rate that included GST, the taxable
+ *  value per unit, rounded to the paisa. */
+function rateExclGst(l: Line) {
+  const q = Number(l.it.quantity);
+  return l.it.price_includes_gst && q ? Math.round(l.amount / q) : paise(l.it.unit_price);
+}
+
 function inventory(N: Names, stockName: string, salesLedger: string, l: Line, outward: boolean) {
   const unit = N.unit(l.it.uqc_code ?? l.it.product_uqc);
   const q = ` ${Number(l.it.quantity)} ${unit}`;
   const sign = outward ? '' : '-';
-  return `<ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>${x(stockName)}</STOCKITEMNAME><ISDEEMEDPOSITIVE>${outward ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE><RATE>${amt(paise(l.it.unit_price))}/${x(unit)}</RATE><AMOUNT>${sign}${amt(l.amount)}</AMOUNT><ACTUALQTY>${q}</ACTUALQTY><BILLEDQTY>${q}</BILLEDQTY><ACCOUNTINGALLOCATIONS.LIST><LEDGERNAME>${x(salesLedger)}</LEDGERNAME><ISDEEMEDPOSITIVE>${outward ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE><AMOUNT>${sign}${amt(l.amount)}</AMOUNT></ACCOUNTINGALLOCATIONS.LIST></ALLINVENTORYENTRIES.LIST>`;
+  return `<ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>${x(stockName)}</STOCKITEMNAME><ISDEEMEDPOSITIVE>${outward ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE><RATE>${amt(rateExclGst(l))}/${x(unit)}</RATE><AMOUNT>${sign}${amt(l.amount)}</AMOUNT><ACTUALQTY>${q}</ACTUALQTY><BILLEDQTY>${q}</BILLEDQTY><ACCOUNTINGALLOCATIONS.LIST><LEDGERNAME>${x(salesLedger)}</LEDGERNAME><ISDEEMEDPOSITIVE>${outward ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE><AMOUNT>${sign}${amt(l.amount)}</AMOUNT></ACCOUNTINGALLOCATIONS.LIST></ALLINVENTORYENTRIES.LIST>`;
 }
 
 /** Credit days: due date minus invoice date (T2.13); none without a due date. */

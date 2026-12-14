@@ -1147,7 +1147,12 @@ abstract final class DataExport {
                 hsn: line['hsn_sac_code']?.toString() ?? '',
                 quantity: (line['quantity'] as num?)?.toDouble() ?? 0,
                 unit: line['uqc_code']?.toString() ?? '',
-                rate: Paise.parse(line['unit_price']).inRupees,
+                rate: pdfRateExclGst(
+                  quantity: (line['quantity'] as num?)?.toDouble() ?? 0,
+                  rate: Paise.parse(line['unit_price']).inRupees,
+                  taxable: Paise.parse(line['taxable_amount']).inRupees,
+                  includesGst: line['price_includes_gst'] == true,
+                ),
                 gstRate: (line['gst_rate'] as num?)?.toDouble() ?? 0,
                 taxable: Paise.parse(line['taxable_amount']).inRupees,
                 tax: Paise.parse(line['tax_amount']).inRupees,

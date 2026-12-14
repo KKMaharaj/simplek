@@ -5227,6 +5227,7 @@ class BusinessSettings {
   static const _lightDefaultAppliedKey = 'app_theme_light_default_20261126';
   static const _defaultDueDayKey = 'business_default_due_day';
   static const _quoteValidDaysKey = 'business_quote_valid_days';
+  static const _pricesIncludeGstKey = 'business_prices_include_gst';
   static const _defaultTermsKey = 'business_default_terms';
   static const _quotationTermsKey = 'business_quotation_terms';
   static const _invoiceTermsKey = 'business_invoice_terms';
@@ -5273,6 +5274,10 @@ class BusinessSettings {
 
   /// C3: how many days a new quotation is valid for (owner's default: 6).
   static final ValueNotifier<int> quoteValidDays = ValueNotifier(6);
+
+  /// Owner's request of 14 Dec 2026: whether prices typed on new lines and
+  /// new items include GST. Exclusive of GST by default.
+  static final ValueNotifier<bool> pricesIncludeGst = ValueNotifier(false);
   static final ValueNotifier<String> defaultTerms = ValueNotifier('');
   static final ValueNotifier<String> quotationTerms = ValueNotifier('');
   static final ValueNotifier<String> invoiceTerms = ValueNotifier('');
@@ -5381,6 +5386,7 @@ class BusinessSettings {
     isGstRegistered.value = preferences.getBool(_gstRegisteredKey) ?? false;
     defaultDueDay.value = preferences.getInt(_defaultDueDayKey) ?? 7;
     quoteValidDays.value = preferences.getInt(_quoteValidDaysKey) ?? 6;
+    pricesIncludeGst.value = preferences.getBool(_pricesIncludeGstKey) ?? false;
     defaultTerms.value = preferences.getString(_defaultTermsKey) ?? '';
     quotationTerms.value = DocumentDefaults.resolve(
       preferences.getString(_quotationTermsKey) ?? defaultTerms.value,
@@ -5440,6 +5446,7 @@ class BusinessSettings {
       isGstRegistered.value = row['gst_registered'] == true;
       defaultDueDay.value = row['default_due_day'] as int? ?? 7;
       quoteValidDays.value = row['quote_valid_days'] as int? ?? 6;
+      pricesIncludeGst.value = row['prices_include_gst'] == true;
       quotationTerms.value = DocumentDefaults.resolve(
         row['quotation_terms']?.toString(),
         isQuotation: true,
@@ -5499,6 +5506,7 @@ class BusinessSettings {
         await preferences.setInt(_defaultDueDayKey, defaultDueDay.value!);
       }
       await preferences.setInt(_quoteValidDaysKey, quoteValidDays.value);
+      await preferences.setBool(_pricesIncludeGstKey, pricesIncludeGst.value);
       await preferences.setString(_quotationTermsKey, quotationTerms.value);
       await preferences.setString(_invoiceTermsKey, invoiceTerms.value);
     } on PostgrestException catch (error) {
@@ -5527,6 +5535,25 @@ class BusinessSettings {
     quoteValidDays.value = value;
     final preferences = await SharedPreferences.getInstance();
     await preferences.setInt(_quoteValidDaysKey, value);
+  }
+
+  static Future<void> setPricesIncludeGst(bool value) async {
+    pricesIncludeGst.value = value;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_pricesIncludeGstKey, value);
+    // Saved at once, so every device of this business uses it.
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null || BusinessAccess.readOnly) return;
+      await Supabase.instance.client
+          .from('business_profiles')
+          .update({'prices_include_gst': value})
+          .eq('user_id', user.id)
+          .timeout(const Duration(seconds: 15));
+    } catch (_) {
+      // Offline or before the migration: kept here and sent with the next
+      // profile save.
+    }
   }
 
   static Future<void> setDefaultTerms(String value) async {
@@ -5581,6 +5608,7 @@ class BusinessSettings {
       'invoice_terms': invoiceTerms.value,
       'default_due_day': defaultDueDay.value,
       'quote_valid_days': quoteValidDays.value,
+      'prices_include_gst': pricesIncludeGst.value,
       'pan': value['pan'] ?? '',
       'gst_registration_type': value['gstRegistrationType'] ?? 'Regular',
       'business_state': value['businessState'] ?? '',
@@ -5618,6 +5646,7 @@ class BusinessSettings {
       _gstRegisteredKey,
       _defaultDueDayKey,
       _quoteValidDaysKey,
+      _pricesIncludeGstKey,
       _defaultTermsKey,
       _quotationTermsKey,
       _invoiceTermsKey,
@@ -5627,6 +5656,7 @@ class BusinessSettings {
     isGstRegistered.value = false;
     defaultDueDay.value = 7;
     quoteValidDays.value = 6;
+    pricesIncludeGst.value = false;
     defaultTerms.value = '';
     quotationTerms.value = DocumentDefaults.resolve('', isQuotation: true);
     invoiceTerms.value = DocumentDefaults.resolve('', isQuotation: false);
@@ -6457,6 +6487,65 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                         ),
                       ),
                     ),
+                  ),
+                  // Owner's request of 14 Dec 2026: prices with or without GST.
+                  ValueListenableBuilder<bool>(
+                    valueListenable: BusinessSettings.isGstRegistered,
+                    builder: (context, registered, _) => !registered
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: ValueListenableBuilder<bool>(
+                                  valueListenable:
+                                      BusinessSettings.pricesIncludeGst,
+                                  builder: (context, inclusive, _) => LabeledField(
+                                    label: 'Prices you enter',
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        SegmentedButton<bool>(
+                                          key: const ValueKey(
+                                            'settings-prices-include-gst',
+                                          ),
+                                          segments: const [
+                                            ButtonSegment(
+                                              value: false,
+                                              label: Text('Exclusive of GST'),
+                                            ),
+                                            ButtonSegment(
+                                              value: true,
+                                              label: Text('Inclusive of GST'),
+                                            ),
+                                          ],
+                                          selected: {inclusive},
+                                          showSelectedIcon: false,
+                                          onSelectionChanged: (choice) =>
+                                              BusinessSettings.setPricesIncludeGst(
+                                                choice.first,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          inclusive
+                                              ? 'New items and invoice lines start with the price including GST: '
+                                                    '₹3,000 at 18% is ₹2,542.37 + ₹457.63 GST. Each item and line can change it.'
+                                              : 'New items and invoice lines start with GST added on top: '
+                                                    '₹3,000 at 18% becomes ₹3,540. Each item and line can change it.',
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                   ),
                   const SizedBox(height: 16),
                   Card(
@@ -8891,13 +8980,19 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
   );
   final _descriptionController = TextEditingController();
   final List<InvoiceLineItem> _items = [
-    InvoiceLineItem(gstApplies: BusinessSettings.isGstRegistered.value),
+    InvoiceLineItem(
+      gstApplies: BusinessSettings.isGstRegistered.value,
+      priceIncludesGst: BusinessSettings.pricesIncludeGst.value,
+    ),
   ];
 
   /// GST applies to this document: always for a registered business, and for
   /// an existing document saved with tax, so that tax is kept on edit.
   bool _usesGst = BusinessSettings.isGstRegistered.value;
-  InvoiceLineItem _newItem() => InvoiceLineItem(gstApplies: _usesGst);
+  InvoiceLineItem _newItem() => InvoiceLineItem(
+    gstApplies: _usesGst,
+    priceIncludesGst: BusinessSettings.pricesIncludeGst.value,
+  );
   late DateTime _quotationDate;
   late DateTime _validUntil;
   bool _saving = false;
@@ -8953,6 +9048,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
       item.quantityController.text,
       item.rateController.text,
       item.gstRateController.text,
+      '${item.priceIncludesGst}',
     ],
     _descriptionController.text,
     _termsController.text,
@@ -9116,6 +9212,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
         item.quantityController.text = _asDouble(row['quantity']).toString();
         item.rateController.text = rateText(row['unit_price']);
         item.gstRateController.text = _asDouble(row['gst_rate']).toString();
+        item.readLine(row);
         _items.add(item);
       }
       if (_items.isEmpty) _items.add(_newItem());
@@ -9223,6 +9320,7 @@ class _QuotationBuilderPageState extends State<QuotationBuilderPage> {
             'quantity': item.quantity,
             'uqc_code': item.uqcCode,
             'unit_price': item.rate.inRupees,
+            'price_includes_gst': item.includesGst,
             'taxable_amount': item.taxableAmount.inRupees,
             'gst_rate': item.gstRate,
             'tax_amount': item.taxAmount.inRupees,
@@ -9523,7 +9621,7 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
             .from('quotation_items')
             .select(
               'item_name, quantity, uqc_code, unit_price, gst_rate, '
-              'taxable_amount, tax_amount, total_amount, '
+              'taxable_amount, tax_amount, total_amount, price_includes_gst, '
               'products(hsn_sac_code, product_type)',
             )
             .eq('quotation_id', widget.quotation['id']),
@@ -9592,7 +9690,12 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
           hsn: (row['products'] as Map?)?['hsn_sac_code']?.toString() ?? '',
           quantity: _amount(row['quantity']),
           unit: row['uqc_code']?.toString() ?? '',
-          rate: _amount(row['unit_price']),
+          rate: pdfRateExclGst(
+            quantity: _amount(row['quantity']),
+            rate: _amount(row['unit_price']),
+            taxable: _amount(row['taxable_amount']),
+            includesGst: row['price_includes_gst'] == true,
+          ),
           gstRate: _amount(row['gst_rate']),
           taxable: row['taxable_amount'] == null
               ? _amount(row['quantity']) * _amount(row['unit_price'])
@@ -10159,7 +10262,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
 }
 
 class InvoiceLineItem {
-  InvoiceLineItem({this.gstApplies = true})
+  InvoiceLineItem({this.gstApplies = true, this.priceIncludesGst = false})
     : productController = TextEditingController(),
       quantityController = TextEditingController(text: '1'),
       rateController = TextEditingController(),
@@ -10192,6 +10295,11 @@ class InvoiceLineItem {
   bool gstApplies;
   String hsn = '';
 
+  /// The typed rate already includes GST (owner's request, 14 Dec 2026).
+  /// Only counts when GST applies.
+  bool priceIncludesGst;
+  bool get includesGst => gstApplies && priceIncludesGst;
+
   double get quantity => double.tryParse(quantityController.text.trim()) ?? 0;
   Paise get rate => Paise.parse(rateController.text);
   double get gstRate =>
@@ -10202,6 +10310,7 @@ class InvoiceLineItem {
     quantity: quantityController.text,
     rate: rateController.text,
     gstRate: gstApplies ? gstRateController.text : 0,
+    includesGst: includesGst,
   );
   Paise get taxableAmount => money.taxable;
   Paise get taxAmount => money.tax;
@@ -10220,7 +10329,16 @@ class InvoiceLineItem {
     uqcCode = product['uqc_code']?.toString();
     readProduct(product);
     productController.text = product['name']?.toString() ?? '';
+    // The item's own choice; an item saved before it existed follows the
+    // business's setting.
+    priceIncludesGst = product.containsKey('price_includes_gst')
+        ? product['price_includes_gst'] == true
+        : BusinessSettings.pricesIncludeGst.value;
   }
+
+  /// Reads a saved line's own choice (lines saved before it are exclusive).
+  void readLine(Map row) =>
+      priceIncludesGst = row['price_includes_gst'] == true;
 
   /// A name used on this document only: no saved product, no HSN/SAC.
   void useFreeText(String name) {
@@ -10238,7 +10356,9 @@ class InvoiceLineItem {
     return [
       if (gstApplies && hsn.isNotEmpty) 'HSN/SAC $hsn',
       if (gstApplies) 'GST ${percent(gstRate)}',
-      rupees(rate.inRupees),
+      includesGst
+          ? '${rupees(rate.inRupees)} incl. GST'
+          : rupees(rate.inRupees),
     ].join(' · ');
   }
 
@@ -10247,7 +10367,12 @@ class InvoiceLineItem {
     hsn: hsn,
     quantity: quantity,
     unit: uqcCode ?? '',
-    rate: rate.inRupees,
+    rate: pdfRateExclGst(
+      quantity: quantity,
+      rate: rate.inRupees,
+      taxable: taxableAmount.inRupees,
+      includesGst: includesGst,
+    ),
     gstRate: gstRate,
     taxable: taxableAmount.inRupees,
     tax: taxAmount.inRupees,
@@ -10300,13 +10425,19 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
   late DateTime _invoiceDate;
   DateTime? _dueDate;
   final List<InvoiceLineItem> _items = [
-    InvoiceLineItem(gstApplies: BusinessSettings.isGstRegistered.value),
+    InvoiceLineItem(
+      gstApplies: BusinessSettings.isGstRegistered.value,
+      priceIncludesGst: BusinessSettings.pricesIncludeGst.value,
+    ),
   ];
 
   /// GST applies to this document: always for a registered business, and for
   /// an existing document saved with tax, so that tax is kept on edit.
   bool _usesGst = BusinessSettings.isGstRegistered.value;
-  InvoiceLineItem _newItem() => InvoiceLineItem(gstApplies: _usesGst);
+  InvoiceLineItem _newItem() => InvoiceLineItem(
+    gstApplies: _usesGst,
+    priceIncludesGst: BusinessSettings.pricesIncludeGst.value,
+  );
   bool _isSavingDraft = false;
   bool _loadingSource = false;
 
@@ -10401,6 +10532,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
           'quantity': item.quantityController.text,
           'rate': item.rateController.text,
           'gst': item.gstRateController.text,
+          'inclGst': item.priceIncludesGst,
         },
     ],
     'description': _descriptionController.text,
@@ -10471,7 +10603,8 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
                 ..productController.text = row['name']?.toString() ?? ''
                 ..quantityController.text = row['quantity']?.toString() ?? '1'
                 ..rateController.text = row['rate']?.toString() ?? ''
-                ..gstRateController.text = row['gst']?.toString() ?? '0',
+                ..gstRateController.text = row['gst']?.toString() ?? '0'
+                ..priceIncludesGst = row['inclGst'] == true,
           ]);
       }
       _descriptionController.text = text('description');
@@ -10501,6 +10634,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       item.quantityController.text,
       item.rateController.text,
       item.gstRateController.text,
+      '${item.priceIncludesGst}',
     ],
     _descriptionController.text,
     _termsController.text,
@@ -10595,12 +10729,15 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
   ) async {
     final catalogPrice = selected['selling_price'];
     num? lastSellingPrice;
+    bool? lastIncludesGst;
     final productId = selected['id']?.toString();
     if (productId != null) {
       try {
         final history = await Supabase.instance.client
             .from('invoice_items')
-            .select('unit_price, invoices!inner(invoice_date)')
+            .select(
+              'unit_price, price_includes_gst, invoices!inner(invoice_date)',
+            )
             .eq('product_id', productId)
             .order(
               'invoice_date',
@@ -10610,6 +10747,9 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
             .limit(1)
             .maybeSingle();
         lastSellingPrice = history?['unit_price'] as num?;
+        if (history != null) {
+          lastIncludesGst = history['price_includes_gst'] == true;
+        }
       } catch (_) {
         // Use the catalogue price when invoice history is unavailable.
       }
@@ -10617,6 +10757,10 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     if (!mounted) return;
     setState(() {
       item.selectProduct(selected);
+      // The last price charged keeps the way it was entered.
+      if (lastSellingPrice != null && lastIncludesGst != null) {
+        item.priceIncludesGst = lastIncludesGst;
+      }
       final suggestedPrice = lastSellingPrice ?? catalogPrice;
       if (suggestedPrice != null) {
         item.rateController.text = rateText(suggestedPrice);
@@ -10686,6 +10830,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
         item.quantityController.text = row['quantity']?.toString() ?? '1';
         item.rateController.text = rateText(row['unit_price']);
         item.gstRateController.text = row['gst_rate']?.toString() ?? '0';
+        item.readLine(row);
         _items.add(item);
       }
       if (_items.isEmpty) _items.add(_newItem());
@@ -10789,6 +10934,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
           'quantity': item.quantity,
           'uqc_code': item.uqcCode,
           'unit_price': item.rate.inRupees,
+          'price_includes_gst': item.includesGst,
           'taxable_amount': item.taxableAmount.inRupees,
           'gst_rate': item.gstRate,
           'tax_amount': item.taxAmount.inRupees,
@@ -11407,7 +11553,7 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
           client
               .from('invoice_items')
               .select(
-                'product_id, item_name, quantity, uqc_code, unit_price, '
+                'product_id, item_name, quantity, uqc_code, unit_price, price_includes_gst, '
                 'gst_rate, products(hsn_sac_code, product_type)',
               )
               .eq('invoice_id', widget.invoiceId),
@@ -11446,7 +11592,8 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
             ..productController.text = row['item_name']?.toString() ?? ''
             ..quantityController.text = _num(row['quantity']).toString()
             ..rateController.text = rateText(row['unit_price'])
-            ..gstRateController.text = _num(row['gst_rate']).toString(),
+            ..gstRateController.text = _num(row['gst_rate']).toString()
+            ..readLine(row),
       ];
       final contacts = List<Map<String, dynamic>>.from(results[1] as List);
       if (!mounted) {
@@ -12814,6 +12961,10 @@ class _AddProductPageState extends State<AddProductPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _sellingPriceController = TextEditingController();
+
+  /// Owner's request of 14 Dec 2026: whether the selling price includes GST;
+  /// a new item starts with the business's setting.
+  bool _priceIncludesGst = BusinessSettings.pricesIncludeGst.value;
   final _gstRateController = TextEditingController();
   final _hsnSearchController = TextEditingController();
   String _itemType = 'product';
@@ -12839,6 +12990,7 @@ class _AddProductPageState extends State<AddProductPage> {
   String _snapshot() => [
     _nameController.text,
     _sellingPriceController.text,
+    '$_priceIncludesGst',
     _gstRateController.text,
     _itemType,
     _uqcCode ?? '',
@@ -12853,6 +13005,7 @@ class _AddProductPageState extends State<AddProductPage> {
     }
     _nameController.text = product['name']?.toString() ?? '';
     _sellingPriceController.text = product['selling_price']?.toString() ?? '';
+    _priceIncludesGst = product['price_includes_gst'] == true;
     _gstRateController.text = product['gst_rate']?.toString() ?? '';
     _itemType = product['product_type']?.toString() ?? 'product';
     _uqcCode = product['uqc_code']?.toString();
@@ -12983,6 +13136,7 @@ class _AddProductPageState extends State<AddProductPage> {
           'selling_price': _amountValue(_sellingPriceController.text)!,
         if (_isProduct) 'uqc_code': _uqcCode,
         if (isGstRegistered) ...{
+          'price_includes_gst': _priceIncludesGst,
           'hsn_sac_id': _selectedHsnSac!['id'],
           'hsn_sac_code': _selectedHsnSac!['code'],
           'hsn_sac_description': _selectedHsnSac!['description'],
@@ -13153,6 +13307,43 @@ class _AddProductPageState extends State<AddProductPage> {
                         _amountValidator(value, label: 'selling price'),
                   ),
                 ),
+                if (isGstRegistered) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Text(
+                        'Price is',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: SegmentedButton<bool>(
+                          key: const ValueKey('item-price-includes-gst'),
+                          segments: const [
+                            ButtonSegment(
+                              value: false,
+                              label: Text('Exclusive of GST'),
+                            ),
+                            ButtonSegment(
+                              value: true,
+                              label: Text('Inclusive of GST'),
+                            ),
+                          ],
+                          selected: {_priceIncludesGst},
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onSelectionChanged: _isSaving
+                              ? null
+                              : (choice) => setState(
+                                  () => _priceIncludesGst = choice.first,
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (_isProduct) ...[
                   const SizedBox(height: 16),
                   _UqcSelector(

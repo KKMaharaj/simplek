@@ -398,6 +398,35 @@ class _LineItemCard extends StatelessWidget {
                 ],
               ],
             ),
+            // Owner's request of 14 Dec 2026: the rate may include GST.
+            if (usesGst) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Text('Rate is', style: theme.textTheme.bodySmall),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: SegmentedButton<bool>(
+                      key: ValueKey('rate-includes-gst-$index'),
+                      segments: const [
+                        ButtonSegment(value: false, label: Text('Excl. GST')),
+                        ButtonSegment(value: true, label: Text('Incl. GST')),
+                      ],
+                      selected: {item.priceIncludesGst},
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onSelectionChanged: (choice) {
+                        item.priceIncludesGst = choice.first;
+                        onChanged();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             Row(
               children: [
@@ -418,6 +447,13 @@ class _LineItemCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (item.includesGst && !item.taxAmount.isZero)
+              Text(
+                'Taxable ${rupees(item.taxableAmount.inRupees)} + GST '
+                '${rupees(item.taxAmount.inRupees)}',
+                textAlign: TextAlign.right,
+                style: theme.textTheme.bodySmall,
+              ),
           ],
         ),
       ),

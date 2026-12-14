@@ -17,6 +17,10 @@
 /// 6. Total payable = subtotal + tax, rounded to the rupee half-up (50 paise
 ///    and above go up, decided on 19 Nov); the difference is "Round off".
 /// 7. The amount in words is always the printed total payable.
+/// 8. A rate that includes GST (owner's request, 14 Dec 2026): line total =
+///    quantity × rate, rounded half-up to the paisa; taxable value = line
+///    total × 100 ÷ (100 + GST %), rounded half-up; tax = line total −
+///    taxable value. So the line total is exactly what was entered.
 ///
 /// "Half-up" means half away from zero, which is what Postgres `round()`
 /// does: `save_invoice` repeats this maths on the server and rejects a
@@ -80,18 +84,33 @@ class LineMoney {
   /// unreadable value counts as zero. Each is first rounded half-up to the
   /// places the database stores (quantity 3, rate 2, GST % 2), so the app
   /// and the server always start from the same numbers.
+  ///
+  /// With [includesGst] the rate already includes GST (rule 8).
   factory LineMoney.of({
     required Object? quantity,
     required Object? rate,
     Object? gstRate,
+    bool includesGst = false,
   }) {
     final q = (_Decimal.parse(quantity) ?? _Decimal.zero).rounded(3);
     final r = (_Decimal.parse(rate) ?? _Decimal.zero).rounded(2);
     final g = (_Decimal.parse(gstRate) ?? _Decimal.zero).rounded(2);
-    final taxable = _roundDiv(
+    final lineAmount = _roundDiv(
       q.units * r.units * _hundred,
       q.denominator * r.denominator,
     );
+    if (includesGst) {
+      // taxable = line × 100 ÷ (100 + g), with g = units ÷ denominator.
+      final inclusiveTaxable = _roundDiv(
+        BigInt.from(lineAmount) * _hundred * g.denominator,
+        _hundred * g.denominator + g.units,
+      );
+      return LineMoney(
+        taxable: Paise(inclusiveTaxable),
+        tax: Paise(lineAmount - inclusiveTaxable),
+      );
+    }
+    final taxable = lineAmount;
     final tax = _roundDiv(
       BigInt.from(taxable) * g.units,
       _hundred * g.denominator,
@@ -176,6 +195,18 @@ class _Decimal {
     final units = BigInt.parse('${whole.isEmpty ? '0' : whole}$fraction');
     return _Decimal(match.group(1) == '-' ? -units : units, fraction.length);
   }
+}
+
+/// The rate the PDF shows in "Rate excl. GST": the typed rate, or for a
+/// rate that includes GST, the taxable value per unit.
+double pdfRateExclGst({
+  required double quantity,
+  required double rate,
+  required double taxable,
+  required bool includesGst,
+}) {
+  if (!includesGst || quantity == 0) return rate;
+  return Paise.parse(taxable / quantity).inRupees;
 }
 
 /// Amount in whole paise, avoiding floating-point noise such as 2799.9899.

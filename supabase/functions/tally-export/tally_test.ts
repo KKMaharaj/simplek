@@ -320,3 +320,20 @@ test('Part G: a business that switched to GST: old plain invoices without tax, n
   const taxed = find(xml, 'INV/2026-27/02');
   assert.ok(taxed.text.includes('Output CGST 9%') && taxed.text.includes('<PLACEOFSUPPLY>'));
 });
+
+test('a rate that included GST: Tally gets the rate before GST, amounts unchanged', () => {
+  // ₹3,000 at 18% with GST included: taxable ₹2,542.37, GST ₹457.63. Two of
+  // ₹1,000 at 5% included: taxable ₹1,904.76, rate before GST ₹952.38.
+  const data: ExportData = {
+    ...gstBusiness(),
+    invoices: [invoice('34343434-3434-3434-3434-343434343434', 'INV/2026-27/11', [
+      { ...item({ taxable: 2542.37, rate: 18, quantity: 1, unit_price: 3000 }), tax_amount: 457.63, cgst_amount: 228.82, sgst_amount: 228.81, price_includes_gst: true },
+      { ...item({ taxable: 1904.76, rate: 5, quantity: 2, unit_price: 1000 }), tax_amount: 95.24, cgst_amount: 47.62, sgst_amount: 47.62, price_includes_gst: true },
+    ])],
+    payments: [],
+  };
+  const text = vouchers(tallyExport(data).xml)[0].text;
+  assert.match(text, /<RATE>2542\.37\/[^<]*<\/RATE><AMOUNT>2542\.37<\/AMOUNT>/);
+  assert.match(text, /<RATE>952\.38\/[^<]*<\/RATE><AMOUNT>1904\.76<\/AMOUNT>/);
+  assert.doesNotMatch(text, /<RATE>3000\.00/);
+});
