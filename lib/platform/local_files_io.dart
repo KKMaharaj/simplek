@@ -6,6 +6,9 @@ import 'package:path_provider/path_provider.dart';
 
 bool get isAndroidDevice => Platform.isAndroid;
 
+/// Part 6 (I3): the iPhone app doesn't sell the plan (Apple's rules).
+bool get isIOSDevice => Platform.isIOS;
+
 bool isNetworkError(Object error) => error is SocketException;
 
 bool localFileExists(String? path) =>

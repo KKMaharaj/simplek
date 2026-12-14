@@ -588,6 +588,106 @@ tab icons, the 11–12 Dec motion and button work). Added:
   download. Online, the server's numbers are always shown. The GSTR-1 checks,
   "documents issued" and the exports say they need internet.
 
+### iPhone app (Part 6, 14 Dec 2026)
+
+- **Bundle ID `in.simplek.app`** (owner's change request, 13 Dec 2026). It
+  can't change after the first upload to App Store Connect. Display name
+  **Simplek**. Android keeps its own ID; the macOS desktop build is untouched.
+- **Built without a Mac:** `.github/workflows/ios.yml` runs on GitHub's macOS
+  machines on every push to `master` (never on other branches, because macOS
+  minutes cost more) and by hand. It builds the app without signing, keeps
+  that build as an artifact for 14 days, and runs the app's tests on an
+  iPhone simulator (`ios/RunnerTests`: bundle ID, permission texts, the
+  `simplek://` link, WhatsApp/SMS queries).
+- **TestFlight switches on by itself** once the owner adds the six secrets
+  listed at the top of `ios.yml`. Signing is App Store Connect API-managed
+  (Xcode's automatic signing with the API key), so there are no provisioning
+  profiles to keep. Each upload gets the build number `<pubspec build>.<run>`.
+  This part has not run yet: it can only be tried with the owner's account.
+- **The iPhone app doesn't sell the plan** (Apple's in-app purchase rule): one
+  switch, `sellsPlanInApp` (false on iOS). The iPhone app shows "Your plan:
+  Free · 12 of 50 free invoices used" with no Upgrade button, and at the limit
+  only "You've used your 50 free invoices." with Close. Customers upgrade on
+  the website, and the iPhone app then works with Unlimited.
+- **Google Play:** the owner's Play Store developer should check Google
+  Play's billing rules for the Android app the same way before publishing.
+  Today the Android app's Upgrade button opens WhatsApp or email to support,
+  not a payment page.
+- **Icons:** iOS rounds app icons itself, so the iPhone icons come from
+  `assets/branding/simplek-app-icon-ios.png`, the same icon without its own
+  rounded corners (`image_path_ios` in `pubspec.yaml`). The launch screen
+  is Simplek navy (#0B1A33) with the icon in the middle.
+- **Uploads on the iPhone:** iOS doesn't allow a 15-minute background job.
+  Changes upload when the app opens, comes back to the screen or gets back
+  online, and Sync and backup says so. Background app refresh is not built
+  yet (nor Android's `workmanager`); `UIBackgroundModes` stays out of
+  `Info.plist` until it is, because declaring it unused fails App Review.
+- **Back swipe and "Leave without saving?" (C14): not done.** The invoice and
+  quotation screens always hold the back swipe so they can ask first, so on
+  the iPhone the swipe does nothing there; the back arrow works and asks
+  "Leave without saving?" when something changed. Letting the swipe through
+  when nothing changed needs the screens to report every change at once;
+  done wrong, Android's back button would leave without asking, so it is
+  left for a test on a real iPhone. Other screens swipe back as usual.
+- **Not checked on a real iPhone:** Face ID, sharing, printing, saving to
+  Files, the picture picker and the phone database are all plugins that
+  support iOS, and the `simplek/document_share` channel is Android-only and
+  never called on iOS. A TestFlight test on a real iPhone is the hand test.
+
+#### Owner's to-dos: iOS
+
+1. Enrol in the **Apple Developer Program** (99 USD a year, about ₹8,700),
+   through the Apple Developer app on an iPhone in India.
+2. In **App Store Connect**, create the app "Simplek" with bundle ID
+   `in.simplek.app` (Identifiers: register `in.simplek.app` first if asked).
+3. Create an **App Store Connect API key** (Users and Access → Integrations →
+   App Store Connect API, role *App Manager*) and an **Apple Distribution
+   certificate** (export it from Keychain as a .p12 with a password; or ask a
+   developer with a Mac). Add them as the GitHub secrets `APPLE_TEAM_ID`,
+   `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
+   `APP_STORE_CONNECT_API_KEY` (the whole .p8 text),
+   `IOS_DIST_CERTIFICATE_P12` (the .p12 as base64) and
+   `IOS_DIST_CERTIFICATE_PASSWORD`. The next push to `master` then uploads
+   a build to TestFlight.
+4. Create the **reviewer's demo login** (see below).
+5. Fill in the **App Privacy** answers (draft below) and the screenshots.
+   iPhone screenshots come from the same screenshot script as the website
+   (`tool/website_screens`), at 6.7" (1290 × 2796) and 6.5" (1242 × 2688).
+6. Install from **TestFlight**, test (log in, an invoice, share it on
+   WhatsApp, Face ID, airplane mode), then **submit for review**.
+
+#### For App Review
+
+- **Demo login:** sign up a new account with an email the owner controls (for
+  example a `+appreview` address), set up a test business "Demo Traders",
+  not registered under GST, add 3 customers, 4 items and about 6 invoices
+  (some paid, one partly paid), and a quotation. Put its email and password
+  in App Store Connect → App Review Information only; never in the repo.
+- **Privacy Notice URL:** https://simplek.in/privacy
+- **Delete account:** More → Settings → Your data and privacy → Delete my account
+  (Apple requires it; it works the same on the iPhone).
+- **Review notes:** "Simplek is free for the first 50 invoices. Paid plans
+  are bought on our website; the app has no purchases or links to buy."
+
+#### App Privacy answers (draft for the owner)
+
+- **Tracking:** No. Simplek doesn't track people across other companies' apps
+  or websites, and has no ads or analytics SDKs.
+- **Data collected, all "linked to the user", used only for App
+  Functionality, none for tracking:**
+  - Contact info: email address, name, phone number (the owner's business);
+  - Contact info of others: customers' names, phone numbers, emails and
+    addresses, which the user enters ("Other user content" if App Store
+    Connect asks where);
+  - Financial info: the business's bank account, IFSC and UPI ID, printed on
+    invoices ("Other financial info"); no card or payment details;
+  - User content: invoices, quotations, payments, the logo, signature and
+    payment QR pictures;
+  - Identifiers: the account's user ID.
+- **Not collected:** location, health, browsing history, search history,
+  contacts from the phone, purchases, diagnostics or usage data.
+- To be checked against `website/privacy.html` and by the lawyer review.
+
 ## Website claims
 
 Website part 3 (`docs/WEBSITE_CHANGE_REQUEST_2026-11-29_CONTENT.md`), 14 Dec 2026. Every line was

@@ -3785,7 +3785,9 @@ class PlanCard extends StatelessWidget {
                   style: theme.textTheme.titleSmall,
                 ),
               ),
-              if (usage != null)
+              // Part 6 (I3): no Upgrade on the iPhone app; customers
+              // upgrade on the website and the app then works with it.
+              if (usage != null && sellsPlanInApp)
                 TextButton(
                   onPressed: () => contactSupport(
                     'Hello, I would like to upgrade my Simplek plan. ($usage)',
@@ -3800,6 +3802,19 @@ class PlanCard extends StatelessWidget {
   );
 }
 
+/// Part 6 (I3): false on the iPhone app. Apple requires its own in-app
+/// purchase for plans sold inside an iPhone app, so there it shows the plan
+/// and usage only, with no Upgrade buttons or links that lead to buying.
+bool get sellsPlanInApp => !isIOSDevice;
+
+/// The limit message as the app shows it: on the iPhone only the first
+/// sentence ("You've used your 50 free invoices."), without the upgrade part.
+String planLimitText(String message, {bool? sells}) {
+  if (sells ?? sellsPlanInApp) return message;
+  final end = message.indexOf('. ');
+  return end < 0 ? message : message.substring(0, end + 1);
+}
+
 /// The server's "You've used your 50 free invoices. Upgrade to Unlimited: …" with
 /// Upgrade / Contact us. The numbers come from the plan, never from the app.
 Future<void> showPlanLimitDialog(BuildContext context, String message) =>
@@ -3807,19 +3822,22 @@ Future<void> showPlanLimitDialog(BuildContext context, String message) =>
       context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Invoice limit reached'),
-        content: Text(message),
+        content: Text(planLimitText(message)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog),
             child: const Text('Close'),
           ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialog);
-              contactSupport('Hello, I would like to upgrade my Simplek plan.');
-            },
-            child: const Text('Upgrade / Contact us'),
-          ),
+          if (sellsPlanInApp)
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialog);
+                contactSupport(
+                  'Hello, I would like to upgrade my Simplek plan.',
+                );
+              },
+              child: const Text('Upgrade / Contact us'),
+            ),
         ],
       ),
     );

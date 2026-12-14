@@ -246,6 +246,12 @@ class _PhoneQueueCardState extends State<PhoneQueueCard> {
                       ? 'Nothing is waiting to upload.'
                       : '${sentence[0].toUpperCase()}${sentence.substring(1)}.',
                 ),
+                // Part 6 (I1): said plainly, for Android and iPhone alike.
+                Text(
+                  'Changes upload by themselves while Simplek is open: when '
+                  'you open it, come back to it, or get back online.',
+                  style: theme.textTheme.bodySmall,
+                ),
                 if (OfflineSync.copy?.pulledAt != null)
                   Text(
                     'Last download: ${offlineAsOfText(OfflineSync.copy!.pulledAt).replaceFirst('Offline · as of ', '')}',

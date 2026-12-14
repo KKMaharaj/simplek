@@ -6,6 +6,8 @@ final _files = <String, Uint8List>{};
 
 bool get isAndroidDevice => false;
 
+bool get isIOSDevice => false;
+
 bool isNetworkError(Object error) => false;
 
 bool localFileExists(String? path) => path != null && _files.containsKey(path);
