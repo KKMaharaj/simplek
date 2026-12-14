@@ -95,8 +95,9 @@
 
 ## Needs owner's confirmation
 
-- **Website pictures (Part 3): the Malnad Kitchen logo and signature are drawn
-  stand-ins, and the UPI ID is `malnadkitchen@sample`**, a handle no payment
+- **Website pictures (Part 3): the logo is the owner's real Malnad Kitchen
+  logo (14 Dec 2026, ); the signature is a drawn
+  stand-in, and the UPI ID is `malnadkitchen@sample`**, a handle no payment
   app accepts, so nobody can pay a stranger by scanning the QR on the website.
   The GSTIN is the one already used in the project's samples, and the bank
   account is masked (XXXXXXXX6049). To show your real logo, signature or UPI

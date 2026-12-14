@@ -89,7 +89,8 @@ Future<void> _finish(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 60));
 }
 
-/// Draws the sample logo and signature (no real business's artwork).
+/// The owner's real Malnad Kitchen logo (owner's answer of 14 Dec 2026) and a
+/// drawn sample signature.
 Future<void> _drawSampleImages() async {
   Future<Uint8List> draw(Size size, void Function(Canvas) paint) async {
     final recorder = ui.PictureRecorder();
@@ -102,44 +103,9 @@ Future<void> _drawSampleImages() async {
     return png!.buffer.asUint8List();
   }
 
-  Sample.images['logo.png'] = await draw(const Size(240, 240), (canvas) {
-    final green = Paint()..color = const Color(0xFF2E7D4F);
-    canvas.drawRRect(
-      RRect.fromLTRBR(0, 0, 240, 240, const Radius.circular(56)),
-      Paint()..color = const Color(0xFFFFF4E8),
-    );
-    canvas.drawCircle(const Offset(120, 112), 74, green);
-    // A banana leaf with a plate on it.
-    final leaf = Path()
-      ..moveTo(52, 150)
-      ..quadraticBezierTo(120, 40, 196, 92)
-      ..quadraticBezierTo(150, 176, 52, 150);
-    canvas.drawPath(leaf, Paint()..color = const Color(0xFF7CC576));
-    canvas.drawCircle(
-      const Offset(124, 118),
-      26,
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
-    canvas.drawCircle(
-      const Offset(124, 118),
-      14,
-      Paint()..color = const Color(0xFFF07A1A),
-    );
-    final text = TextPainter(
-      text: const TextSpan(
-        text: 'MALNAD',
-        style: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 30,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF2E7D4F),
-          letterSpacing: 2,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    text.paint(canvas, Offset(120 - text.width / 2, 196));
-  });
+  Sample.images['logo.png'] = File(
+    'tool/website_screens/malnad-kitchen-logo.png',
+  ).readAsBytesSync();
 
   Sample.images['signature.png'] = await draw(const Size(360, 120), (canvas) {
     final pen = Paint()
