@@ -43,9 +43,9 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/$name/db" "$work/$name/storage/business-media"
 
 echo "Dumping the database"
-supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f "$work/$name/db/roles.sql"
-supabase db dump --db-url "$SUPABASE_DB_URL" -f "$work/$name/db/schema.sql"
-supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f "$work/$name/db/data.sql"
+supabase db dump --remote="$SUPABASE_DB_URL" --role-only -f "$work/$name/db/roles.sql"
+supabase db dump --remote="$SUPABASE_DB_URL" -f "$work/$name/db/schema.sql"
+supabase db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy -f "$work/$name/db/data.sql"
 
 echo "Downloading Storage files"
 node "$(dirname "$0")/storage_files.mjs" download business-media "$work/$name/storage/business-media"

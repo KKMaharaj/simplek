@@ -38,7 +38,10 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # An exact version, not "latest": looking up the newest one fails
+          # when GitHub's rate limit is hit (15 Dec 2026), and a new major
+          # version may drop options this backup uses.
+          version: 3.1.0
 
       - uses: actions/setup-node@v4
         with:
