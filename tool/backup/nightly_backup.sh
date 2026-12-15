@@ -66,7 +66,7 @@ cat "$work/$name/MANIFEST.txt"
 
 echo "Packing and encrypting"
 file="$work/$name.tar.gz.gpg"
-"$(dirname "$0")/pack_and_encrypt.sh" "$work/$name" "$file"
+bash "$(dirname "$0")/pack_and_encrypt.sh" "$work/$name" "$file"
 size=$(wc -c < "$file" | tr -d ' ')
 echo "Encrypted backup: $size bytes"
 if [ "$size" -lt "$min_bytes" ]; then
@@ -101,7 +101,7 @@ prune() {
   "${r2api[@]}" list-objects-v2 --bucket "$bucket" --prefix "$prefix" \
     --query 'Contents[].Key' --output text \
     | tr '\t' '\n' | { grep -v '^None$' || true; } | sort \
-    | "$(dirname "$0")/older_than_newest.sh" "$keep" \
+    | bash "$(dirname "$0")/older_than_newest.sh" "$keep" \
     | while read -r key; do
         [ -n "$key" ] || continue
         "${r2[@]}" rm "s3://$bucket/$key" --only-show-errors

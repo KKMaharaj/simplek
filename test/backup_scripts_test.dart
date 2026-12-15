@@ -76,6 +76,17 @@ tar -xzOf "$work/opened" backup/db/data.sql
     expect('${result.stdout}'.trim(), 'COPY "public"."invoices"');
   }, skip: missing);
 
+  test('helper scripts are run through bash', () {
+    // Files added on Windows aren't marked runnable, so GitHub's Linux
+    // machine refuses to start them directly (exit code 126, 15 Dec 2026).
+    final script = File('tool/backup/nightly_backup.sh').readAsStringSync();
+    final calls = RegExp(
+      r'(\S+) "\$\(dirname "\$0"\)/\w+\.sh"',
+    ).allMatches(script);
+    expect(calls, hasLength(2));
+    expect(calls.map((call) => call[1]), everyElement('bash'));
+  });
+
   test('the workflow uses an exact tool version', () {
     final workflow = File(
       '.github/workflows/nightly-backup.yml',
