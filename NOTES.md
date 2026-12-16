@@ -41,6 +41,12 @@
 - **`simplek.in` is bought** (BigRock, 15 Dec 2026, expires 15 Dec 2027) but
   not yet connected to the website on Cloudflare Pages. PDFs and WhatsApp
   texts already link to it.
+- **Owner's decision, 16 Dec 2026: the website moves to the company's
+  Cloudflare account.** The old personal email account it was published from
+  won't stay accessible. `simplek.in` goes into the company account, never
+  the old one. Order: add the domain, publish the site there, check it, then
+  make simplek.pages.dev send people to simplek.in while the old account's key
+  still works. The R2 backups are in a separate account and stay there.
 - **Encryption uses gpg (AES-256)**, the change request's second choice:
   `age` only reads a passphrase from a keyboard, so it can't run unattended.
 
