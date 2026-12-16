@@ -47,6 +47,9 @@
   the old one. Order: add the domain, publish the site there, check it, then
   make simplek.pages.dev send people to simplek.in while the old account's key
   still works. The R2 backups are in a separate account and stay there.
+  Done so far: simplek.in added to the company account and its nameservers
+  changed at BigRock; the company key saved in GitHub as
+  CLOUDFLARE_COMPANY_API_TOKEN (16 Dec).
 - **Encryption uses gpg (AES-256)**, the change request's second choice:
   `age` only reads a passphrase from a keyboard, so it can't run unattended.
 

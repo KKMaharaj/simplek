@@ -11,6 +11,7 @@
 #   CLOUDFLARE_API_TOKEN          old account: "Cloudflare Pages > Edit"
 #   CLOUDFLARE_ACCOUNT_ID         old account's ID
 #   CLOUDFLARE_COMPANY_API_TOKEN  company account: "Cloudflare Pages > Edit"
+#                                 (in Cloudflare: "GitHub publish Simplek website")
 name: Deploy site
 
 on:
