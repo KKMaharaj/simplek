@@ -1,13 +1,16 @@
 # Builds the website and the Flutter web app (tool/build_site.sh) and deploys
-# them to Cloudflare Pages, project "simplek" (https://simplek.pages.dev).
+# them to Cloudflare Pages, project "simplek", in two accounts while the site
+# moves (NOTES.md, 16 Dec 2026): the old one (https://simplek.pages.dev) and
+# the company's, which simplek.in is connected to.
 #
 # Runs on every push to master that touches the site or the app, and can be
 # started by hand from the Actions tab ("Run workflow"). It analyses and tests
 # the app first; if either fails, nothing is deployed.
 #
-# Needs two repository secrets (Settings > Secrets and variables > Actions):
-#   CLOUDFLARE_API_TOKEN   a token with "Account > Cloudflare Pages > Edit"
-#   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account ID
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN          old account: "Cloudflare Pages > Edit"
+#   CLOUDFLARE_ACCOUNT_ID         old account's ID
+#   CLOUDFLARE_COMPANY_API_TOKEN  company account: "Cloudflare Pages > Edit"
 name: Deploy site
 
 on:
@@ -84,6 +87,41 @@ jobs:
           npx --yes wrangler@4 pages deploy build/site \
             --project-name=simplek \
             --branch="$BRANCH" \
+            --commit-hash="$GITHUB_SHA" \
+            --commit-message="$(printf '%s' "$COMMIT_MSG" | head -n 1)" \
+            --commit-dirty=true
+
+      # The company account. Makes the project the first time, then deploys the
+      # same files. Its pages.dev address is shown as a notice on the run.
+      - name: Deploy to the company's Cloudflare account
+        if: github.ref == 'refs/heads/master'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_COMPANY_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c8457b33715b369acbe61c40a81d8c3e # not a secret
+          COMMIT_MSG: ${{ github.event.head_commit.message || 'Manual deploy' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::The secret CLOUDFLARE_COMPANY_API_TOKEN is missing or empty."
+            exit 1
+          fi
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          status=$(curl -sS -o project.json -w '%{http_code}' -H "$auth" "$api/simplek")
+          if [ "$status" = 404 ]; then
+            echo "Creating the project"
+            status=$(curl -sS -o project.json -w '%{http_code}' -X POST -H "$auth" \
+              -H 'Content-Type: application/json' \
+              --data '{"name":"simplek","production_branch":"master"}' "$api")
+          fi
+          if [ "$status" != 200 ]; then
+            echo "::error::Cloudflare answered $status: $(jq -c '.errors' project.json)"
+            exit 1
+          fi
+          echo "::notice::Company site: https://$(jq -r '.result.subdomain' project.json)"
+          rm project.json
+          npx --yes wrangler@4 pages deploy build/site \
+            --project-name=simplek \
+            --branch=master \
             --commit-hash="$GITHUB_SHA" \
             --commit-message="$(printf '%s' "$COMMIT_MSG" | head -n 1)" \
             --commit-dirty=true
