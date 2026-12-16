@@ -33,13 +33,13 @@ currently just says "Simple, on purpose."
 
 | Thing | Where |
 |---|---|
-| Website | https://simplek.in (company Cloudflare account; the old https://simplek.pages.dev still works for now) |
+| Website | https://simplek.in (company Cloudflare account; the old https://simplek.pages.dev forwards to it) |
 | Web app | https://simplek.in/app/ (same login and data as the phone app) |
 | Android app | Built locally as an APK; not on the Play Store |
 | Code | GitHub `KKMaharaj/simplek`, branch `master` (the only branch). The old repo `akshaykk305/simplek` is no longer accessible. |
 | Local copy | `D:\projects\simple_billing` on the owner's Windows PC |
 | Backend | Supabase project `vvzaoxhygzhentywnlwr` (Mumbai, Postgres 17, Free plan) |
-| Website hosting | Cloudflare Pages project `simplek` (direct upload, no auto-deploy) |
+| Website hosting | Cloudflare Pages project `simplek` in the company account, published by GitHub Actions |
 | Backups | `D:\projects\simple_billing\backups\` (git-ignored, local only): database schema, data and roles dumps and the 6 logo/signature images, taken 15 Nov 2026 |
 
 **Businesses using it (live data, 16 Nov 2026):** three accounts, all the owner's:

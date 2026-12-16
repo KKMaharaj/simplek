@@ -349,5 +349,6 @@ Version **1.9.1 (build 20261220)**. No database change. `flutter analyze` clean,
 |---|---|---|---|
 | W1 | The website and web app are published to the company's Cloudflare account, and simplek.in and www.simplek.in open them over https | Done (checked 16 Dec; every page the same as simplek.pages.dev) | https://simplek.in, https://simplek.in/app/ |
 | W2 | Links in the app, the accountant invite and the Privacy Notice use simplek.in; the website's pages name simplek.in as their main address for search engines | Done in code and tests; **Owner's step:** deploy the `accountant-invite` function | Settings → Your data and privacy; invite an accountant by WhatsApp |
-| W3 | Supabase allows sign-in links back to simplek.in/app | Redirect URLs done; **Owner's step:** the Site URL. **Needs hand test:** sign up and reset a password on simplek.in/app | Supabase → Authentication → URL Configuration |
-| W4 | simplek.pages.dev and www.simplek.in send people to simplek.in; then the old account's deploy step goes | Not started | — |
+| W3 | Supabase allows sign-in links back to simplek.in/app | Done by the owner 16 Dec (redirect URLs and Site URL). **Needs hand test:** sign up and reset a password on simplek.in/app | Supabase → Authentication → URL Configuration |
+| W4 | simplek.pages.dev sends every page to the same page on simplek.in, invite links included; the normal deploy goes only to the company account | Done (checked live 16 Dec) | https://simplek.pages.dev |
+| W5 | www.simplek.in sends people to simplek.in (it opens the same site now) | Not started | Cloudflare → simplek.in → Rules |

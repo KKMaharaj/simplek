@@ -51,10 +51,14 @@
   Done so far: simplek.in added to the company account and its nameservers
   changed at BigRock; the company key saved in GitHub as
   CLOUDFLARE_COMPANY_API_TOKEN (16 Dec); the site published there and
-  simplek.in connected; app and website links changed (1.9.1). **Still to
-  do:** send simplek.pages.dev and www.simplek.in to simplek.in, then drop the
-  old account's deploy step; deploy the function `accountant-invite` (owner),
-  which until then still puts the old address in invite emails.
+  simplek.in connected; app and website links changed (1.9.1). simplek.pages.dev
+  forwards every page to simplek.in (`tool/old-site/`, published once by
+  `old-site-redirect.yml`), and the normal deploy goes only to the company
+  account. Keep the old Cloudflare project: deleting it ends the forwarding.
+  **Still to do:** send www.simplek.in to simplek.in (it opens the same site
+  now, but Supabase's list has only simplek.in); deploy the function
+  `accountant-invite` (owner), which until then still puts the old address in
+  invite emails.
 - **Encryption uses gpg (AES-256)**, the change request's second choice:
   `age` only reads a passphrase from a keyboard, so it can't run unattended.
 
@@ -92,8 +96,8 @@
   handles it) and to the web app's own address,
   `https://simplek.in/app/`. Both must be listed in Supabase →
   Authentication → URL Configuration → Redirect URLs, and the Site URL should
-  be `https://simplek.in/app/` (16 Dec: the redirect URLs are added, the Site
-  URL is the owner's to change). They can't be read from the project's
+  be `https://simplek.in/app/` (both set by the
+  owner on 16 Dec). They can't be read from the project's
   code: `supabase/config.toml` only holds local-development values
   (`127.0.0.1:3000`), and the live settings are in the dashboard.
 
