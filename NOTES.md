@@ -34,8 +34,13 @@
      manager). Without it the backups can't be opened.
   4. Create a free **test** Supabase project for the restore test
      (`docs/RESTORE.md`). B5 is not Done until one restore has passed.
-  Until the secrets are set, each night's run fails with "Missing …" and
-  GitHub emails you; that is expected.
+  Steps 1 and 2 are done: the first backup passed on 16 Dec 2026 (GitHub run
+  49753817964, started by hand). Step 3 is the owner's to confirm; step 4 is
+  still open. The schedule is 02:30 IST, but GitHub often starts it many hours
+  late, so a backup later in the day is normal. A failed run emails the owner.
+- **`simplek.in` is bought** (BigRock, 15 Dec 2026, expires 15 Dec 2027) but
+  not yet connected to the website on Cloudflare Pages. PDFs and WhatsApp
+  texts already link to it.
 - **Encryption uses gpg (AES-256)**, the change request's second choice:
   `age` only reads a passphrase from a keyboard, so it can't run unattended.
 

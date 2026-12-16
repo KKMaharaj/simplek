@@ -128,3 +128,4 @@ the new project; each ends in `rollback`, so they change nothing.
 | Date | Backup | Into | Result |
 |---|---|---|---|
 | 26 Nov 2026 | `backups/20261127_*` (local, the same three dump files) | — | Encrypt → decrypt round trip identical; row counts read correctly (37 invoices). **Full restore into a test Supabase project not done yet**: needs the owner's test project (`NOTES.md`). |
+| 16 Dec 2026 | `daily/simplek-backup-2026-12-16.tar.gz.gpg` (the first real one in R2) | — | Made and uploaded; the uploaded size matched. **Not opened or restored yet**: needs the owner's test project and passphrase. |
