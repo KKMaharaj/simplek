@@ -225,7 +225,7 @@ void main() {
   });
 
   group('web address', () {
-    const base = 'https://simplek.pages.dev/app/';
+    const base = 'https://simplek.in/app/';
     test('sets the list keys and keeps everything else', () {
       expect(
         withListQuery('$base#/', {'tab': 'invoices', 'page': '3', 'q': ''}),

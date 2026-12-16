@@ -26,7 +26,7 @@ const cors = {
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
 type Config = Record<string, string | number | boolean | null | undefined>;
 
-const appUrl = (Deno.env.get('SIMPLEK_APP_URL') ?? 'https://simplek.pages.dev/app/').replace(/\/?$/, '/');
+const appUrl = (Deno.env.get('SIMPLEK_APP_URL') ?? 'https://simplek.in/app/').replace(/\/?$/, '/');
 const inviteLink = (token: string) => `${appUrl}?accept=${token}`;
 
 const escapeHtml = (text: string) =>

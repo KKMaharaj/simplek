@@ -33,8 +33,8 @@ currently just says "Simple, on purpose."
 
 | Thing | Where |
 |---|---|
-| Website | https://simplek.pages.dev |
-| Web app | https://simplek.pages.dev/app/ (same login and data as the phone app) |
+| Website | https://simplek.in (company Cloudflare account; the old https://simplek.pages.dev still works for now) |
+| Web app | https://simplek.in/app/ (same login and data as the phone app) |
 | Android app | Built locally as an APK; not on the Play Store |
 | Code | GitHub `KKMaharaj/simplek`, branch `master` (the only branch). The old repo `akshaykk305/simplek` is no longer accessible. |
 | Local copy | `D:\projects\simple_billing` on the owner's Windows PC |
@@ -189,7 +189,8 @@ Run these from `D:\projects\simple_billing`.
   PostgreSQL 17 `pg_dump` instead.
 - **Supabase dashboard settings** (redirect URLs etc.):
   Authentication → URL Configuration. Site URL is `simplek://login-callback/`;
-  redirect URLs include `simplek://login-callback/` and
+  redirect URLs include `simplek://login-callback/`,
+  `https://simplek.in/app/`, `https://simplek.in/app/**` and the old
   `https://simplek.pages.dev/app/`.
 
 ---

@@ -18,7 +18,7 @@ abstract final class PrivacyInfo {
   /// The website page, `privacy` or `terms`.
   static Uri page(String name) => kIsWeb
       ? Uri.base.resolve('/$name')
-      : Uri.parse('https://simplek.pages.dev/$name');
+      : Uri.parse('https://simplek.in/$name');
 }
 
 Future<void> openPrivacyPage(String name) =>

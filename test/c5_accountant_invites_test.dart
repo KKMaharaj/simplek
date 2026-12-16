@@ -33,11 +33,11 @@ void main() {
   test('the WhatsApp and SMS invite carries the link', () {
     final text = accountantInviteMessage(
       'Malnad Kitchen',
-      'https://simplek.pages.dev/app/?accept=abc',
+      'https://simplek.in/app/?accept=abc',
     );
     expect(text, contains('accountant for Malnad Kitchen on Simplek'));
     expect(text, contains('works once, within 7 days'));
-    expect(text, endsWith('https://simplek.pages.dev/app/?accept=abc'));
+    expect(text, endsWith('https://simplek.in/app/?accept=abc'));
   });
 
   test('an invited accountant never sees business set-up', () {

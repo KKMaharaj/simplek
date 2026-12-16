@@ -1,7 +1,7 @@
 part of 'main.dart';
 
 // Change request 26 Nov 2026: the super admin panel (web only), opened at
-// https://simplek.pages.dev/app/#/admin. Everything here is checked again on
+// https://simplek.in/app/#/admin. Everything here is checked again on
 // the server: every admin_* function calls require_super_admin(), which
 // needs a listed user who passed the admin password step in this login (C8,
 // 13 Dec 2026; the old two-step login also counts). Hiding this page is not

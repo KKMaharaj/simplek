@@ -41,7 +41,7 @@ abstract final class AccountantInvites {
       _call({'action': 'send', 'access_id': id, 'resend': resend});
 
   /// The web app's address; invite links open it with `?accept=`.
-  static const appUrl = 'https://simplek.pages.dev/app/';
+  static const appUrl = 'https://simplek.in/app/';
 
   /// The current link, for WhatsApp and SMS. Made in the database when the
   /// Edge Function can't be reached.

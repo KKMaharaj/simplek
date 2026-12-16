@@ -38,9 +38,10 @@
   49753817964, started by hand). Step 3 is the owner's to confirm; step 4 is
   still open. The schedule is 02:30 IST, but GitHub often starts it many hours
   late, so a backup later in the day is normal. A failed run emails the owner.
-- **`simplek.in` is bought** (BigRock, 15 Dec 2026, expires 15 Dec 2027) but
-  not yet connected to the website on Cloudflare Pages. PDFs and WhatsApp
-  texts already link to it.
+- **`simplek.in` is live** (16 Dec 2026): it and `www.simplek.in` open the
+  website from the company's Cloudflare account (Pages project `simplek`,
+  simplek-1sg.pages.dev). Bought at BigRock, expires 15 Dec 2027, auto-renew
+  is off there.
 - **Owner's decision, 16 Dec 2026: the website moves to the company's
   Cloudflare account.** The old personal email account it was published from
   won't stay accessible. `simplek.in` goes into the company account, never
@@ -49,7 +50,11 @@
   still works. The R2 backups are in a separate account and stay there.
   Done so far: simplek.in added to the company account and its nameservers
   changed at BigRock; the company key saved in GitHub as
-  CLOUDFLARE_COMPANY_API_TOKEN (16 Dec).
+  CLOUDFLARE_COMPANY_API_TOKEN (16 Dec); the site published there and
+  simplek.in connected; app and website links changed (1.9.1). **Still to
+  do:** send simplek.pages.dev and www.simplek.in to simplek.in, then drop the
+  old account's deploy step; deploy the function `accountant-invite` (owner),
+  which until then still puts the old address in invite emails.
 - **Encryption uses gpg (AES-256)**, the change request's second choice:
   `age` only reads a passphrase from a keyboard, so it can't run unattended.
 
@@ -85,16 +90,17 @@
 - **Redirect URLs (login fixes L5): owner to check.** The app sends sign-up
   links back to `simplek://login-callback/` (Android; the app's manifest
   handles it) and to the web app's own address,
-  `https://simplek.pages.dev/app/`. Both must be listed in Supabase →
+  `https://simplek.in/app/`. Both must be listed in Supabase →
   Authentication → URL Configuration → Redirect URLs, and the Site URL should
-  be `https://simplek.pages.dev/app/`. They can't be read from the project's
+  be `https://simplek.in/app/` (16 Dec: the redirect URLs are added, the Site
+  URL is the owner's to change). They can't be read from the project's
   code: `supabase/config.toml` only holds local-development values
   (`127.0.0.1:3000`), and the live settings are in the dashboard.
 
 - **Super admin: your admin login** (S0). After the admin migrations are
   applied, add yourself in the Supabase SQL editor:
   `insert into public.super_admins (user_id) select id from auth.users where email = '<your login email>';`
-  Then open `https://simplek.pages.dev/app/#/admin`, set up the two-step
+  Then open `https://simplek.in/app/#/admin`, set up the two-step
   login with an authenticator app, and the panel opens. Everyone else sees
   "Page not found".
 - **Super admin: accounts you must create** (S5), then enter them on the
@@ -160,9 +166,9 @@
     <p>The link works once and expires in 7 days. After that, log in with your email
     and password.</p>
     ```
-  - Also add `https://simplek.pages.dev/app/**` under Authentication → URL
-    Configuration → Redirect URLs, or Supabase replaces the link with the
-    site address.
+  - Done 16 Dec: `https://simplek.in/app/**` is listed under Authentication →
+    URL Configuration → Redirect URLs. Without it Supabase would replace the
+    link with the site address.
   - Until the template is changed, the default invite email still works for
     24 hours (Supabase's own link), and the accountant is still asked to set a
     password.

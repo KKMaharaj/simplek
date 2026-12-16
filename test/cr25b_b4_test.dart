@@ -111,11 +111,11 @@ void main() {
   test('the pages open on the website', () {
     expect(
       PrivacyInfo.page('privacy').toString(),
-      'https://simplek.pages.dev/privacy',
+      'https://simplek.in/privacy',
     );
     expect(
       PrivacyInfo.page('terms').toString(),
-      'https://simplek.pages.dev/terms',
+      'https://simplek.in/terms',
     );
   });
 

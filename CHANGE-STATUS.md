@@ -340,3 +340,14 @@ Migration `20261217000003_prices_include_gst` was rehearsed with all 29 SQL test
 | P3 | Adding or editing an item asks **Price is: Exclusive / Inclusive of GST**, starting from the Settings choice; the item list shows "incl. GST"; picking the item sets the line's switch (an item saved before this follows Settings; the last price charged keeps its own choice) | Done (unit test); **Needs hand test** | Items → Add item; New invoice → pick it |
 | P4 | PDFs (invoice, quotation, data export) show the rate before GST for an inclusive line (₹2,542.37), so Rate × Qty = Taxable value; amounts unchanged. Converting a quotation, duplicating and editing keep each line's choice (also offline) | Done (unit test, SQL test) | A PDF with an inclusive line |
 | P5 | Tally export: an inclusive line's RATE is the rate before GST (amounts were already right) | Done in code and tests (`tally_test.ts`, 21 pass); **Owner's step:** deploy the `tally-export` function (`NOTES.md`) | Reports → Tally export |
+
+### The website on simplek.in (owner's chat request, 16 Dec 2026)
+
+Version **1.9.1 (build 20261220)**. No database change. `flutter analyze` clean, `flutter test` 350 pass, 24 skipped.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| W1 | The website and web app are published to the company's Cloudflare account, and simplek.in and www.simplek.in open them over https | Done (checked 16 Dec; every page the same as simplek.pages.dev) | https://simplek.in, https://simplek.in/app/ |
+| W2 | Links in the app, the accountant invite and the Privacy Notice use simplek.in; the website's pages name simplek.in as their main address for search engines | Done in code and tests; **Owner's step:** deploy the `accountant-invite` function | Settings → Your data and privacy; invite an accountant by WhatsApp |
+| W3 | Supabase allows sign-in links back to simplek.in/app | Redirect URLs done; **Owner's step:** the Site URL. **Needs hand test:** sign up and reset a password on simplek.in/app | Supabase → Authentication → URL Configuration |
+| W4 | simplek.pages.dev and www.simplek.in send people to simplek.in; then the old account's deploy step goes | Not started | — |
