@@ -1,15 +1,13 @@
 # Builds the website and the Flutter web app (tool/build_site.sh) and deploys
-# them to Cloudflare Pages, project "simplek", in two accounts while the site
-# moves (NOTES.md, 16 Dec 2026): the old one (https://simplek.pages.dev) and
-# the company's, which simplek.in is connected to.
+# them to Cloudflare Pages, project "simplek" in the company's account, which
+# https://simplek.in and https://www.simplek.in are connected to. The old
+# address, simplek.pages.dev, only forwards (old-site-redirect.yml).
 #
 # Runs on every push to master that touches the site or the app, and can be
 # started by hand from the Actions tab ("Run workflow"). It analyses and tests
 # the app first; if either fails, nothing is deployed.
 #
-# Needs these repository secrets (Settings > Secrets and variables > Actions):
-#   CLOUDFLARE_API_TOKEN          old account: "Cloudflare Pages > Edit"
-#   CLOUDFLARE_ACCOUNT_ID         old account's ID
+# Needs this repository secret (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_COMPANY_API_TOKEN  company account: "Cloudflare Pages > Edit"
 #                                 (in Cloudflare: "GitHub publish Simplek website")
 name: Deploy site
@@ -63,38 +61,10 @@ jobs:
 
       # Only master is ever published. A manual run on another branch still
       # analyses, tests and builds, but stops before anything is deployed.
-      - name: Find the production branch
-        if: github.ref == 'refs/heads/master'
-        id: branch
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          branch=$(curl -fsS \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/simplek" \
-            | jq -r '.result.production_branch')
-          echo "Production branch: $branch"
-          echo "name=$branch" >> "$GITHUB_OUTPUT"
-
+      #
+      # Makes the project the first time. Its pages.dev address is shown as a
+      # notice on the run.
       - name: Deploy to Cloudflare Pages
-        if: github.ref == 'refs/heads/master'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          BRANCH: ${{ steps.branch.outputs.name }}
-          COMMIT_MSG: ${{ github.event.head_commit.message || 'Manual deploy' }}
-        run: |
-          npx --yes wrangler@4 pages deploy build/site \
-            --project-name=simplek \
-            --branch="$BRANCH" \
-            --commit-hash="$GITHUB_SHA" \
-            --commit-message="$(printf '%s' "$COMMIT_MSG" | head -n 1)" \
-            --commit-dirty=true
-
-      # The company account. Makes the project the first time, then deploys the
-      # same files. Its pages.dev address is shown as a notice on the run.
-      - name: Deploy to the company's Cloudflare account
         if: github.ref == 'refs/heads/master'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_COMPANY_API_TOKEN }}

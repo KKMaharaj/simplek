@@ -1,0 +1,3 @@
+# simplek.pages.dev only: everything goes to the same page on simplek.in.
+# Published by .github/workflows/old-site-redirect.yml.
+/* https://simplek.in/:splat 301

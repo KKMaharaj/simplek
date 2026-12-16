@@ -1,0 +1,45 @@
+# Makes the old address, simplek.pages.dev, send people to the same page on
+# https://simplek.in (tool/old-site/_redirects). It publishes to the old
+# Cloudflare account, which the website left on 16 Dec 2026 (NOTES.md). Runs
+# only when these files change, or by hand. Once it has worked it isn't
+# needed again: the old address keeps forwarding by itself.
+#
+# Stops if simplek.in doesn't open, so the old address is never lost first.
+name: Old site redirect
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "tool/old-site/**"
+      - ".github/workflows/old-site-redirect.yml"
+  workflow_dispatch:
+
+jobs:
+  redirect:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that simplek.in opens
+        run: |
+          curl -fsS -o /dev/null https://simplek.in/
+          curl -fsS https://simplek.in/app/version.json
+
+      - name: Publish the redirect to the old account
+        run: |
+          branch=$(curl -fsS \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/simplek" \
+            | jq -r '.result.production_branch')
+          npx --yes wrangler@4 pages deploy tool/old-site \
+            --project-name=simplek \
+            --branch="$branch" \
+            --commit-hash="$GITHUB_SHA" \
+            --commit-message="Send simplek.pages.dev to simplek.in" \
+            --commit-dirty=true
