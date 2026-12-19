@@ -52,6 +52,7 @@ import 'package:uuid/uuid.dart';
 part 'accountant_invites.dart';
 part 'welcome_tour.dart';
 part 'business_forms.dart';
+part 'business_details.dart';
 part 'record_picker.dart';
 part 'customer_form.dart';
 part 'document_parts.dart';
@@ -1384,14 +1385,6 @@ class _Sidebar extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final profile = BusinessSettings.profile.value;
     final business = (profile['name'] ?? '').trim();
-    final initials = business.isEmpty
-        ? 'S'
-        : business
-              .split(RegExp(r'\s+'))
-              .where((word) => word.isNotEmpty)
-              .take(2)
-              .map((word) => word[0].toUpperCase())
-              .join();
     Widget item(
       IconData icon,
       String label,
@@ -1415,7 +1408,9 @@ class _Sidebar extends StatelessWidget {
                   icon,
                   size: 22,
                   color: isSelected
-                      ? (dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText)
+                      ? (dark
+                            ? SimplekColors.orangeOnDark
+                            : SimplekColors.orangeText)
                       : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 14),
@@ -1540,35 +1535,54 @@ class _Sidebar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: SimplekColors.orange,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        initials,
-                        style: inter(15, FontWeight.w700, SimplekColors.navy),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
+                    // R8: the logo and full name open Business details.
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            business.isEmpty ? 'Your business' : business,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: inter(14, FontWeight.w700, scheme.onSurface),
+                      child: Tooltip(
+                        message: BusinessAccess.readOnly
+                            ? ''
+                            : 'Edit business profile',
+                        child: InkWell(
+                          key: const ValueKey('sidebar-business'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: BusinessAccess.readOnly
+                              ? null
+                              : () => _openPage(
+                                  context,
+                                  const BusinessDetailsPage(),
+                                ),
+                          child: Row(
+                            children: [
+                              BusinessLogo(
+                                profile: profile,
+                                size: 40,
+                                radius: 10,
+                                fontSize: 15,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      business.isEmpty
+                                          ? 'Your business'
+                                          : business,
+                                      style: inter(
+                                        14,
+                                        FontWeight.w700,
+                                        scheme.onSurface,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Version $appVersion',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            'Version $appVersion',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                     IconButton(
@@ -1600,83 +1614,19 @@ class _MorePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final profile = BusinessSettings.profile.value;
-    final business = (profile['name'] ?? '').trim();
-    final gstin = (profile['gstin'] ?? '').trim();
-    final initials = business.isEmpty
-        ? 'S'
-        : business
-              .split(RegExp(r'\s+'))
-              .where((word) => word.isNotEmpty)
-              .take(2)
-              .map((word) => word[0].toUpperCase())
-              .join();
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: theme.brightness == Brightness.dark
-                  ? SimplekColors.navyDeep
-                  : SimplekColors.navy,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: SimplekColors.orange,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    initials,
-                    style: inter(19, FontWeight.w700, SimplekColors.navy),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        business.isEmpty ? 'Your business' : business,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: inter(17, FontWeight.w700, Colors.white),
-                      ),
-                      if (BusinessSettings.isGstRegistered.value &&
-                          gstin.isNotEmpty)
-                        Text(
-                          'GSTIN $gstin',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: inter(
-                            13,
-                            FontWeight.w500,
-                            const Color(0xCCFFFFFF),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (!BusinessAccess.readOnly)
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: SimplekColors.navy2,
-                      minimumSize: const Size(48, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    onPressed: () =>
-                        _openPage(context, const BusinessSettingsPage()),
-                    child: const Text('Edit'),
-                  ),
-              ],
+          // R8: logo, full name and a pencil that opens Business details.
+          ValueListenableBuilder<Map<String, String>>(
+            valueListenable: BusinessSettings.profile,
+            builder: (context, profile, _) => MoreBusinessCard(
+              profile: profile,
+              onEdit: BusinessAccess.readOnly
+                  ? null
+                  : () => _openPage(context, const BusinessDetailsPage()),
             ),
           ),
           // Settings rule 1 (11 Dec 2026): two titled groups, not one long
@@ -4947,7 +4897,9 @@ class _CustomersPageState extends State<CustomersPage>
               13.5,
               FontWeight.w700,
               due > Paise.zero
-                  ? (dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText)
+                  ? (dark
+                        ? SimplekColors.orangeOnDark
+                        : SimplekColors.orangeText)
                   : (dark ? SimplekColors.sky : SimplekColors.skyText),
             ),
           ),
@@ -5085,19 +5037,16 @@ class _CustomerHistoryPageState extends State<CustomerHistoryPage> {
           _quotations = newest('quotations', 'quotation_date');
           _payments =
               [
-                  for (final payment in copy.rows('payments'))
-                    if (numbers.containsKey('${payment['invoice_id']}'))
-                      {
-                        ...payment,
-                        'invoice_number':
-                            numbers['${payment['invoice_id']}'],
-                      },
-                ]
-                ..sort(
-                  (a, b) => '${b['payment_date']}'.compareTo(
-                    '${a['payment_date']}',
-                  ),
-                );
+                for (final payment in copy.rows('payments'))
+                  if (numbers.containsKey('${payment['invoice_id']}'))
+                    {
+                      ...payment,
+                      'invoice_number': numbers['${payment['invoice_id']}'],
+                    },
+              ]..sort(
+                (a, b) =>
+                    '${b['payment_date']}'.compareTo('${a['payment_date']}'),
+              );
           _totals = _Totals(
             localDashboardTotals(copy.rows('invoices'), customer: name),
           );
@@ -5236,7 +5185,8 @@ class _CustomerHistoryPageState extends State<CustomerHistoryPage> {
                     for (final quote in _quotations)
                       _DocumentRow(
                         key: ValueKey('quotation-${quote['id']}'),
-                        title: quote['quotation_number']?.toString() ??
+                        title:
+                            quote['quotation_number']?.toString() ??
                             'Quotation',
                         number: '',
                         date: parseStoredDate(quote['quotation_date']),
@@ -5300,6 +5250,8 @@ class BusinessSettings {
   static const _businessAddressKey = 'business_address';
   static const _businessGstinKey = 'business_gstin';
   static const _businessPhoneKey = 'business_phone';
+  static const _businessWhatsappKey = 'business_whatsapp';
+  static const _profileUploadPendingKey = 'business_profile_upload_pending';
   static const _businessEmailKey = 'business_email';
   static const _bankNameKey = 'business_bank_name';
   static const _bankBranchKey = 'business_bank_branch';
@@ -5466,6 +5418,7 @@ class BusinessSettings {
       'address': preferences.getString(_businessAddressKey) ?? '',
       'gstin': protectedValues[0],
       'phone': preferences.getString(_businessPhoneKey) ?? '',
+      'whatsapp': preferences.getString(_businessWhatsappKey) ?? '',
       'email': preferences.getString(_businessEmailKey) ?? '',
       'bankName': protectedValues[1],
       'bankBranch': protectedValues[2],
@@ -5495,6 +5448,9 @@ class BusinessSettings {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
     final viewing = BusinessAccess.viewing.value;
+    // R8/R9: a profile saved offline goes up first, so the server's older
+    // copy never overwrites it.
+    if (viewing == null && !await uploadPendingProfile()) return;
     try {
       final row = await Supabase.instance.client
           .from('business_profiles')
@@ -5541,6 +5497,7 @@ class BusinessSettings {
         'address': row['address']?.toString() ?? '',
         'gstin': row['gstin']?.toString() ?? '',
         'phone': row['phone']?.toString() ?? '',
+        'whatsapp': row['whatsapp']?.toString() ?? '',
         'email': row['email']?.toString() ?? '',
         'bankName': row['bank_name']?.toString() ?? '',
         'bankBranch': row['bank_branch']?.toString() ?? '',
@@ -5646,6 +5603,9 @@ class BusinessSettings {
     if (BusinessAccess.readOnly) {
       throw StateError(BusinessAccess.readOnlyMessage);
     }
+    // R8: the WhatsApp number is set on Business details only; other saves
+    // keep it.
+    value = {'whatsapp': profile.value['whatsapp'] ?? '', ...value};
     await _saveLocalProfile(value);
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
@@ -5662,6 +5622,7 @@ class BusinessSettings {
       'gst_registered': isGstRegistered.value,
       'gstin': value['gstin'] ?? '',
       'phone': value['phone'] ?? '',
+      if (!createOnly) 'whatsapp': value['whatsapp'] ?? '',
       'email': value['email'] ?? '',
       'bank_name': value['bankName'] ?? '',
       'bank_branch': value['bankBranch'] ?? '',
@@ -5694,6 +5655,46 @@ class BusinessSettings {
     );
   }
 
+  /// R8/R9: saves the profile; offline (or when the server can't be
+  /// reached) it is kept on this device and uploaded later. Returns true
+  /// when it waits to upload.
+  static Future<bool> saveProfileOrKeep(Map<String, String> value) async {
+    try {
+      await saveProfile(value);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(_profileUploadPendingKey);
+      return false;
+    } catch (error) {
+      if (!_isOfflineError(error) && error is! TimeoutException) rethrow;
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_profileUploadPendingKey, true);
+      OfflineSync.offline.value = true;
+      return true;
+    }
+  }
+
+  /// True when a profile saved offline is waiting to upload.
+  static Future<bool> profileUploadPending() async =>
+      (await SharedPreferences.getInstance()).getBool(
+        _profileUploadPendingKey,
+      ) ??
+      false;
+
+  /// Uploads a profile saved offline. Returns false when it still waits
+  /// (offline): the device's copy is then the newest and is kept.
+  static Future<bool> uploadPendingProfile() async {
+    if (!await profileUploadPending()) return true;
+    try {
+      await saveProfile(profile.value);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(_profileUploadPendingKey);
+      return true;
+    } catch (error) {
+      debugPrint('Business profile waits to upload: $error');
+      return false;
+    }
+  }
+
   /// Login fixes L4: forgets the signed-out account's business on this
   /// device: the profile (plain and protected keys), the downloaded logo,
   /// signature and QR files, the terms, GST status and due day, so the next
@@ -5714,6 +5715,8 @@ class BusinessSettings {
       _defaultTermsKey,
       _quotationTermsKey,
       _invoiceTermsKey,
+      // Never uploaded as the next account's profile.
+      _profileUploadPendingKey,
     ]) {
       await preferences.remove(key);
     }
@@ -5750,6 +5753,7 @@ class BusinessSettings {
     await preferences.setString(_businessAddressKey, value['address'] ?? '');
     await _writeProtected(preferences, _businessGstinKey, value['gstin'] ?? '');
     await preferences.setString(_businessPhoneKey, value['phone'] ?? '');
+    await preferences.setString(_businessWhatsappKey, value['whatsapp'] ?? '');
     await preferences.setString(_businessEmailKey, value['email'] ?? '');
     await _writeProtected(preferences, _bankNameKey, value['bankName'] ?? '');
     await _writeProtected(

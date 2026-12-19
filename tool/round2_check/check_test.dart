@@ -237,4 +237,15 @@ void main() {
   screen('history', 2, (tester, phone) => tapText(tester, 'Hotel Sahyadri'));
   // Settings in one tall picture, so every row can be checked.
   screen('settings', 8, null, 7000);
+  // R8: the pencil on More (phone) or the sidebar's business card (web)
+  // opens Business details.
+  screen('details', 4, (tester, phone) async {
+    final more = find.byKey(const ValueKey('more-edit-business'));
+    await tester.tap(
+      more.evaluate().isEmpty
+          ? find.byKey(const ValueKey('sidebar-business'))
+          : more,
+    );
+    await _settle(tester);
+  }, 1800);
 }

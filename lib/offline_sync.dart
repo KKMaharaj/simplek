@@ -57,6 +57,8 @@ abstract final class OfflineSync {
         offline.value = true;
         return;
       }
+      // R8/R9: a business profile saved offline.
+      await BusinessSettings.uploadPendingProfile();
       await pull();
       offline.value = false;
       servedLocally.value = false;
