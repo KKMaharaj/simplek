@@ -4986,242 +4986,283 @@ class _CustomerHistoryPageState extends State<CustomerHistoryPage> {
   String? _error;
   List<Map<String, dynamic>> _invoices = [];
   List<Map<String, dynamic>> _quotations = [];
+  List<Map<String, dynamic>> _payments = [];
   _Totals _totals = _Totals.empty;
 
   /// Each list shows this customer's newest documents; the totals above
   /// them cover all of them (CR-25B B2).
   static const _shown = 100;
 
+  static const _invoiceColumns =
+      'id, invoice_number, customer_name, customer_gstin, invoice_date, due_date, status, total_amount, paid_amount, balance_amount, terms, place_of_supply, created_at, is_tax_invoice';
+  static const _quotationColumns =
+      'id, quotation_number, customer_name, quotation_date, valid_until, status, subtotal, tax_amount, total_amount, cgst_amount, sgst_amount, igst_amount, converted_invoice_id, terms, place_of_supply, is_gst_quotation';
+
+  String get _name => widget.customer['name']?.toString() ?? '';
+
   @override
   void initState() {
     super.initState();
     _load();
+    invoiceChanges.addListener(_load);
+  }
+
+  @override
+  void dispose() {
+    invoiceChanges.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() {
-      _loading = true;
+      _loading = _invoices.isEmpty && _quotations.isEmpty;
       _error = null;
     });
+    final name = _name;
     try {
-      final name = widget.customer['name']?.toString() ?? '';
+      final client = Supabase.instance.client;
       final results = await Future.wait<Object?>([
-        Supabase.instance.client
+        client
             .from('invoices')
-            .select(
-              'invoice_number, invoice_date, status, total_amount, balance_amount',
-            )
+            .select(_invoiceColumns)
             .eq('customer_name', name)
             .order('invoice_date', ascending: false)
             .limit(_shown),
-        Supabase.instance.client
+        client
             .from('quotations')
-            .select('quotation_number, quotation_date, status, total_amount')
+            .select(_quotationColumns)
             .eq('customer_name', name)
             .order('quotation_date', ascending: false)
+            .limit(_shown),
+        client
+            .from('payments')
+            .select(
+              'id, invoice_id, payment_date, amount, payment_method, invoices!inner(invoice_number, customer_name)',
+            )
+            .eq('invoices.customer_name', name)
+            .order('payment_date', ascending: false)
             .limit(_shown),
         _Totals.load(customer: name),
       ]).timeout(const Duration(seconds: 15));
       if (mounted) {
         setState(() {
-          _invoices = List<Map<String, dynamic>>.from(results[0] as List);
-          _quotations = List<Map<String, dynamic>>.from(results[1] as List);
-          _totals = results[2] as _Totals;
+          _invoices = uniqueById(
+            List<Map<String, dynamic>>.from(results[0] as List),
+          );
+          _quotations = uniqueById(
+            List<Map<String, dynamic>>.from(results[1] as List),
+          );
+          _payments = [
+            for (final row in results[2] as List)
+              {
+                ...Map<String, dynamic>.from(row as Map),
+                'invoice_number': (row['invoices'] as Map?)?['invoice_number'],
+              },
+          ];
+          _totals = results[3] as _Totals;
         });
       }
     } catch (error) {
       // Part O3: offline, this customer's documents from the phone's copy.
       final copy = OfflineSync.localFor(error);
-      final name = widget.customer['name']?.toString() ?? '';
       if (copy != null && mounted) {
         List<Map<String, dynamic>> newest(String table, String date) =>
             (copy.rows(table).where((r) => r['customer_name'] == name).toList()
                   ..sort((a, b) => '${b[date]}'.compareTo('${a[date]}')))
                 .take(_shown)
                 .toList();
+        final invoices = newest('invoices', 'invoice_date');
+        final numbers = {
+          for (final invoice in copy.rows('invoices'))
+            if (invoice['customer_name'] == name)
+              '${invoice['id']}': invoice['invoice_number'],
+        };
         setState(() {
-          _invoices = newest('invoices', 'invoice_date');
+          _invoices = invoices;
           _quotations = newest('quotations', 'quotation_date');
+          _payments =
+              [
+                  for (final payment in copy.rows('payments'))
+                    if (numbers.containsKey('${payment['invoice_id']}'))
+                      {
+                        ...payment,
+                        'invoice_number':
+                            numbers['${payment['invoice_id']}'],
+                      },
+                ]
+                ..sort(
+                  (a, b) => '${b['payment_date']}'.compareTo(
+                    '${a['payment_date']}',
+                  ),
+                );
           _totals = _Totals(
             localDashboardTotals(copy.rows('invoices'), customer: name),
           );
         });
       } else if (mounted) {
-        setState(() => _error = error.toString());
+        setState(
+          () => _error = _connectionMessage(
+            error,
+            fallback: 'Unable to load this customer.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  double _amount(dynamic value) => value is num
-      ? value.toDouble()
-      : double.tryParse(value?.toString() ?? '') ?? 0;
-  String _money(double amount) => rupees(amount);
+  /// R3: opens the invoice view (Share, Download, Record payment, Edit,
+  /// Delete); a draft opens where it can be finished, as in Invoices.
+  Future<void> _openInvoice(Map<String, dynamic> invoice) async {
+    final id = invoice['id']?.toString();
+    if (id == null) return;
+    if (invoice['status'] == 'draft' && !BusinessAccess.readOnly) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              InvoiceBuilderPage(sourceInvoice: invoice, editExisting: true),
+        ),
+      );
+    } else {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => InvoiceViewPage(invoiceId: id)),
+      );
+    }
+    if (mounted) await _load();
+  }
+
+  Future<void> _openQuotation(Map<String, dynamic> quotation) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuotationPreviewPage(quotation: quotation),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  /// A payment opens the invoice it was paid against.
+  Future<void> _openPayment(Map<String, dynamic> payment) async {
+    final id = payment['invoice_id']?.toString();
+    if (id == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => InvoiceViewPage(invoiceId: id)),
+    );
+    if (mounted) await _load();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.customer['name']?.toString() ?? 'Customer';
+    final theme = Theme.of(context);
+    final name = _name.isEmpty ? 'Customer' : _name;
     // Worked out on the server over all of this customer's invoices.
     final sales = _totals.money('total_sales').inRupees;
     final outstanding = _totals.money('to_collect').inRupees;
+    final details = [
+      for (final key in ['phone', 'email'])
+        if ((widget.customer[key]?.toString() ?? '').isNotEmpty)
+          widget.customer[key].toString(),
+      if ((widget.customer['gstin']?.toString() ?? '').isNotEmpty)
+        'GSTIN: ${widget.customer['gstin']}',
+    ];
+    Widget section(String title, List<Widget> rows, String empty) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 20),
+        SectionLabel(title),
+        const SizedBox(height: 8),
+        if (rows.isEmpty)
+          SectionCard(
+            padding: const EdgeInsets.all(16),
+            child: Text(empty, style: theme.textTheme.bodyMedium),
+          )
+        else
+          RowGroup(children: rows),
+      ],
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Customer History')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Unable to load history:\n$_error',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _load,
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                ),
-              ),
-            )
+          ? _loadError(_error!, _load)
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
-                  Text(name, style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: 4),
-                  if ((widget.customer['phone']?.toString() ?? '').isNotEmpty)
-                    Text(widget.customer['phone'].toString()),
-                  if ((widget.customer['email']?.toString() ?? '').isNotEmpty)
-                    Text(widget.customer['email'].toString()),
-                  if ((widget.customer['gstin']?.toString() ?? '').isNotEmpty)
-                    Text('GSTIN: ${widget.customer['gstin']}'),
+                  Text(name, style: theme.textTheme.headlineSmall),
+                  for (final line in details) ...[
+                    const SizedBox(height: 4),
+                    Text(line, style: theme.textTheme.bodyMedium),
+                  ],
                   const SizedBox(height: 16),
                   Row(
                     children: [
                       Expanded(
-                        child: _metric(
-                          'Total billed',
-                          _money(sales),
-                          Colors.indigo,
+                        child: StatTile(
+                          label: 'Total billed',
+                          value: rupees(sales),
+                          tone: TileTone.sky,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _metric(
-                          'Outstanding',
-                          _money(outstanding),
-                          Colors.orange,
+                        child: StatTile(
+                          label: 'Outstanding',
+                          value: rupees(outstanding),
+                          tone: TileTone.orange,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Invoices',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  if (_invoices.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('No invoices for this customer yet.'),
+                  section('Invoices', [
+                    for (final invoice in _invoices)
+                      _DocumentRow(
+                        key: ValueKey('invoice-${invoice['id']}'),
+                        title: invoiceNumberOrDraft(invoice),
+                        number: '',
+                        date: parseStoredDate(invoice['invoice_date']),
+                        amount: Paise.parse(invoice['total_amount']).inRupees,
+                        status: invoice['status']?.toString() ?? 'draft',
+                        waitingId: '${invoice['id']}',
+                        onTap: () => _openInvoice(invoice),
                       ),
-                    )
-                  else
-                    Card(
-                      child: Column(
-                        children: _invoices
-                            .map(
-                              (invoice) => ListTile(
-                                title: Text(
-                                  invoice['invoice_number']?.toString() ??
-                                      'Invoice',
-                                ),
-                                subtitle: Text(
-                                  '${screenDate(parseStoredDate(invoice['invoice_date']))} · ${(invoice['status'] ?? 'draft').toString().toUpperCase()}',
-                                ),
-                                trailing: Text(
-                                  _money(_amount(invoice['total_amount'])),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
+                  ], 'No invoices for this customer yet.'),
+                  section('Quotations', [
+                    for (final quote in _quotations)
+                      _DocumentRow(
+                        key: ValueKey('quotation-${quote['id']}'),
+                        title: quote['quotation_number']?.toString() ??
+                            'Quotation',
+                        number: '',
+                        date: parseStoredDate(quote['quotation_date']),
+                        amount: Paise.parse(quote['total_amount']).inRupees,
+                        status: quote['converted_invoice_id'] != null
+                            ? 'converted'
+                            : quote['status']?.toString() ?? 'draft',
+                        onTap: () => _openQuotation(quote),
                       ),
-                    ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Quotations',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  if (_quotations.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('No quotations for this customer yet.'),
+                  ], 'No quotations for this customer yet.'),
+                  section('Payments', [
+                    for (final payment in _payments)
+                      _DocumentRow(
+                        key: ValueKey('payment-${payment['id']}'),
+                        title: paymentMethodLabel(payment['payment_method']),
+                        number: payment['invoice_number'] == null
+                            ? ''
+                            : 'For ${payment['invoice_number']}',
+                        date: parseStoredDate(payment['payment_date']),
+                        amount: Paise.parse(payment['amount']).inRupees,
+                        onTap: () => _openPayment(payment),
                       ),
-                    )
-                  else
-                    Card(
-                      child: Column(
-                        children: _quotations
-                            .map(
-                              (quote) => ListTile(
-                                title: Text(
-                                  quote['quotation_number']?.toString() ??
-                                      'Quotation',
-                                ),
-                                subtitle: Text(
-                                  '${screenDate(parseStoredDate(quote['quotation_date']))} · ${(quote['status'] ?? 'draft').toString().toUpperCase()}',
-                                ),
-                                trailing: Text(
-                                  _money(_amount(quote['total_amount'])),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
+                  ], 'No payments from this customer yet.'),
                 ],
               ),
             ),
     );
   }
-
-  Widget _metric(String label, String value, Color color) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: Colors.grey.shade700)),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class BusinessSettings {
@@ -6961,7 +7002,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
 
   DateTime _paymentDate = DateTime.now();
 
-  static const _methods = <(String, String, IconData)>[
+  static const methods = <(String, String, IconData)>[
     ('upi', 'UPI', Icons.qr_code_2),
     ('cash', 'Cash', Icons.currency_rupee),
     ('bank_transfer', 'Bank transfer', Icons.account_balance_outlined),
@@ -7203,7 +7244,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                                     spacing: 8,
                                     runSpacing: 8,
                                     children: [
-                                      for (final method in _methods)
+                                      for (final method in methods)
                                         SizedBox(
                                           width: width,
                                           child: _MethodTile(
@@ -11753,13 +11794,14 @@ class _InvoiceViewPageState extends State<InvoiceViewPage> {
 /// One row in the invoice or quotation list, in the Home "Recent" style.
 class _DocumentRow extends StatelessWidget {
   const _DocumentRow({
+    super.key,
     required this.title,
     required this.number,
     required this.date,
     required this.amount,
-    required this.status,
+    this.status,
     required this.onTap,
-    required this.menu,
+    this.menu,
     this.waitingId,
   });
 
@@ -11769,9 +11811,9 @@ class _DocumentRow extends StatelessWidget {
   final String number;
   final DateTime? date;
   final double amount;
-  final String status;
+  final String? status;
   final VoidCallback onTap;
-  final Widget menu;
+  final Widget? menu;
 
   @override
   Widget build(BuildContext context) {
@@ -11780,7 +11822,10 @@ class _DocumentRow extends StatelessWidget {
     return ListRowTile(
       leading: InitialTile(name),
       title: name.isEmpty ? 'Customer' : name,
-      subtitle: [number, if (date != null) screenDate(date)].join(' · '),
+      subtitle: [
+        if (number.isNotEmpty) number,
+        if (date != null) screenDate(date),
+      ].join(' · '),
       onTap: onTap,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -11798,12 +11843,14 @@ class _DocumentRow extends StatelessWidget {
                   theme.colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 5),
-              StatusChip(status),
+              if (status != null) ...[
+                const SizedBox(height: 5),
+                StatusChip(status!),
+              ],
               if (waitingId != null) WaitingFor(waitingId!),
             ],
           ),
-          menu,
+          ?menu,
         ],
       ),
     );
@@ -13783,4 +13830,13 @@ class _ColourSwatch extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// "UPI", "Cash", "Bank transfer", "Card" or "Cheque" for a stored
+/// `payment_method`.
+String paymentMethodLabel(Object? method) {
+  for (final (value, label, _) in _PaymentsPageState.methods) {
+    if (value == method) return label;
+  }
+  return 'Payment';
 }
