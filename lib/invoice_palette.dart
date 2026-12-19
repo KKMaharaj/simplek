@@ -15,9 +15,19 @@ import 'package:pdf/pdf.dart';
 /// C94C0A, sky 0284C7 → 027CBB, gold B7791F → A16A1B, coral E4572E →
 /// CB4D29 and saffron D97706 → B26205.
 class InvoicePalette {
-  const InvoicePalette(this.id, this.label, this.main, this.accent, this.tint);
+  const InvoicePalette(
+    this.id,
+    this.label,
+    this.main,
+    this.accent,
+    this.tint, {
+    this.tag,
+  });
   final String id;
   final String label;
+
+  /// A small tag under the name on the colour picker (R9).
+  final String? tag;
   final int main;
   final int accent;
   final int tint;
@@ -103,10 +113,11 @@ class InvoicePalette {
     ),
     InvoicePalette(
       'black-grey',
-      'Black & Grey (best for printing)',
+      'Black & Grey',
       0xFF111111,
       0xFF4B5563,
       0xFFF2F2F2,
+      tag: 'Best for printing',
     ),
   ];
 

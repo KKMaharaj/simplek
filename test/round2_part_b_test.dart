@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simplek/app_theme.dart';
+import 'package:simplek/invoice_palette.dart';
 import 'package:simplek/main.dart';
 
 Future<void> _pump(
@@ -65,6 +66,7 @@ Future<void> _loadInter() async {
 
 void main() {
   setUpAll(_loadInter);
+  r9Tests();
 
   group('R8 More: the top card', () {
     const longName = 'Vallabha Sign Services and Digital Printing Works';
@@ -229,6 +231,134 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('details-save')));
       await tester.pumpAndSettle();
       expect(find.text('Check the fields marked in red.'), findsOneWidget);
+    });
+  });
+}
+
+void r9Tests() {
+  group('R9 Settings', () {
+    for (final width in [360.0, 390.0]) {
+      testWidgets('colour tiles: 3 per row, same height, names never cut '
+          '(${width.toInt()} px)', (tester) async {
+        await _pump(
+          tester,
+          Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final tile = (constraints.maxWidth - 20) / 3;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 12,
+                    children: [
+                      for (final palette in InvoicePalette.options)
+                        InvoiceColourSwatch(
+                          palette: palette,
+                          width: tile,
+                          selected: palette.id == 'black-grey',
+                          onTap: () {},
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+          width: width,
+        );
+        final tiles = find.byType(InvoiceColourSwatch);
+        expect(tiles, findsNWidgets(10));
+        final heights = {
+          for (final e in tiles.evaluate())
+            tester.getSize(find.byWidget(e.widget)).height,
+        };
+        expect(heights, hasLength(1), reason: '$heights');
+        // Three on the first row.
+        final tops = [
+          for (final e in tiles.evaluate().take(4))
+            tester.getTopLeft(find.byWidget(e.widget)).dy,
+        ];
+        expect(tops[0], tops[1]);
+        expect(tops[1], tops[2]);
+        expect(tops[3], greaterThan(tops[2]));
+        expect(find.text('Black & Grey'), findsOneWidget);
+        expect(find.text('Best for printing'), findsOneWidget);
+        _expectNothingCut(tester);
+      });
+    }
+
+    testWidgets('unsaved changes: Save, Discard or Keep editing', (
+      tester,
+    ) async {
+      final answers = <UnsavedChoice>[];
+      await _pump(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async =>
+                  answers.add(await askUnsavedChanges(context)),
+              child: const Text('Leave'),
+            ),
+          ),
+        ),
+      );
+      for (final (key, choice) in [
+        ('unsaved-save', UnsavedChoice.save),
+        ('unsaved-discard', UnsavedChoice.discard),
+        ('unsaved-keep-editing', UnsavedChoice.keepEditing),
+      ]) {
+        await tester.tap(find.text('Leave'));
+        await tester.pumpAndSettle();
+        expect(find.text(unsavedChangesMessage), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
+        expect(find.text('Discard'), findsOneWidget);
+        expect(find.text('Keep editing'), findsOneWidget);
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        expect(answers.last, choice);
+      }
+    });
+
+    test('the guard decides whether the app may leave', () async {
+      expect(await UnsavedChanges.mayLeave(), isTrue);
+      Future<bool> stay() async => false;
+      UnsavedChanges.register(stay);
+      expect(await UnsavedChanges.mayLeave(), isFalse);
+      UnsavedChanges.unregister(stay);
+      expect(await UnsavedChanges.mayLeave(), isTrue);
+    });
+
+    testWidgets('a device preference shows "Applied" for a moment', (
+      tester,
+    ) async {
+      final theme = ValueNotifier(ThemeMode.light);
+      await _pump(
+        tester,
+        Scaffold(
+          body: Center(child: AppliedTick(listenable: theme)),
+        ),
+      );
+      double opacity() =>
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+      expect(opacity(), 0);
+      theme.value = ThemeMode.dark;
+      await tester.pump();
+      expect(opacity(), 1);
+      expect(find.text('Applied'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(opacity(), 0);
+    });
+
+    test('offline messages say what needs internet', () {
+      expect(
+        profileSavedOfflineMessage,
+        "You're offline. Your changes are saved on this phone and will "
+        "upload when you're back online.",
+      );
+      expect(pincodeOffline, contains('needs internet'));
+      expect(gstinOffline, contains('needs internet'));
     });
   });
 }

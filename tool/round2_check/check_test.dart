@@ -117,9 +117,7 @@ void screen(String name, int tab, [Go? go, double tall = 0]) {
     for (final dark in [false, true]) {
       final id = '$name-$width-${dark ? 'dark' : 'light'}';
       testWidgets(id, skip: !_enabled, (tester) async {
-        tester.view.physicalSize = tall > 0
-            ? Size(size.width, tall)
-            : size;
+        tester.view.physicalSize = tall > 0 ? Size(size.width, tall) : size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         DesignSettings.destination.value = tab;
@@ -164,9 +162,7 @@ void screen(String name, int tab, [Go? go, double tall = 0]) {
 
 /// Taps the first widget showing [text], scrolling it into view first.
 Future<void> tapText(WidgetTester tester, Pattern text) async {
-  final finder = text is String
-      ? find.text(text)
-      : find.textContaining(text);
+  final finder = text is String ? find.text(text) : find.textContaining(text);
   await Scrollable.ensureVisible(tester.element(finder.first));
   await _settle(tester, frames: 3);
   await tester.tap(finder.first, warnIfMissed: false);
@@ -175,9 +171,7 @@ Future<void> tapText(WidgetTester tester, Pattern text) async {
 
 /// Scrolls the main list until [text] shows, then puts it near the top.
 Future<void> scrollTo(WidgetTester tester, Pattern text) async {
-  final finder = text is String
-      ? find.text(text)
-      : find.textContaining(text);
+  final finder = text is String ? find.text(text) : find.textContaining(text);
   for (var n = 0; n < 25 && finder.evaluate().isEmpty; n++) {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
     await _settle(tester, frames: 2);
@@ -237,6 +231,32 @@ void main() {
   screen('history', 2, (tester, phone) => tapText(tester, 'Hotel Sahyadri'));
   // Settings in one tall picture, so every row can be checked.
   screen('settings', 8, null, 7000);
+  // R9: a change enables Save; leaving then asks first.
+  screen('settings-unsaved', 8, (tester, phone) async {
+    bool enabled() =>
+        tester
+            .widget<FilledButton>(
+              find.byKey(const ValueKey('settings-save-top')),
+            )
+            .onPressed !=
+        null;
+    if (enabled()) throw StateError('Save is on before any change');
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('settings-due-days')),
+        matching: find.byType(EditableText),
+      ),
+      '10',
+    );
+    await _settle(tester);
+    if (!enabled()) throw StateError('Save is off after a change');
+    // Leave for Home: the question shows.
+    await tester.tap(find.text('Home').first);
+    await _settle(tester);
+    if (find.text('You have unsaved changes.').evaluate().isEmpty) {
+      throw StateError('No unsaved-changes question');
+    }
+  }, 7000);
   // R8: the pencil on More (phone) or the sidebar's business card (web)
   // opens Business details.
   screen('details', 4, (tester, phone) async {

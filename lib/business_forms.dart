@@ -86,8 +86,18 @@ Future<Map<String, dynamic>> _lookupGstin(String gstin) async {
     );
   } on TimeoutException {
     throw StateError('The GSTIN service did not answer. Please try again.');
+  } catch (error) {
+    // R9: say plainly that this needs internet.
+    if (error is! StateError && _isOfflineError(error)) {
+      throw StateError(gstinOffline);
+    }
+    rethrow;
   }
 }
+
+/// R9: a GSTIN check offline.
+const gstinOffline =
+    "Checking a GSTIN needs internet. Try again when you're online.";
 
 /// The post offices for [pincode], from the `pincode-lookup` edge function.
 /// R5: gives up after 5 seconds; any failure (no internet, not found, the
@@ -114,9 +124,14 @@ Future<List<PostOffice>> _lookupPincode(String pincode) async {
     return offices;
   } catch (error) {
     if (error is StateError) rethrow;
-    throw StateError(pincodeNotFound);
+    // R9: offline, say the lookup needs internet.
+    throw StateError(_isOfflineError(error) ? pincodeOffline : pincodeNotFound);
   }
 }
+
+/// R9: the PIN code lookup offline.
+const pincodeOffline =
+    'The PIN code lookup needs internet. Choose the state and district yourself.';
 
 /// R5: the one message for a PIN code that can't be looked up.
 const pincodeNotFound =
@@ -188,10 +203,17 @@ class _AddressDraft {
 /// (CR-25 change 11). [lockedState] is the state from a registered
 /// business's GSTIN: shown read-only.
 class _BusinessAddressFields extends StatefulWidget {
-  const _BusinessAddressFields({required this.draft, this.lockedState});
+  const _BusinessAddressFields({
+    required this.draft,
+    this.lockedState,
+    this.onChanged,
+  });
 
   final _AddressDraft draft;
   final String? lockedState;
+
+  /// R9: told after the state or district changes (Settings' Save).
+  final VoidCallback? onChanged;
 
   @override
   State<_BusinessAddressFields> createState() => _BusinessAddressFieldsState();
@@ -207,6 +229,12 @@ class _BusinessAddressFieldsState extends State<_BusinessAddressFields> {
   late final _districtText = TextEditingController(text: widget.draft.district);
 
   _AddressDraft get _draft => widget.draft;
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    widget.onChanged?.call();
+  }
 
   @override
   void dispose() {

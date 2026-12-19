@@ -30,10 +30,8 @@ void main() {
   test('ten readable themes on white paper and a stable default', () {
     expect(InvoicePalette.options.map((p) => p.id).toSet().length, 10);
     expect(InvoicePalette.options.first.label, 'Simplek Navy & Orange');
-    expect(
-      InvoicePalette.options.last.label,
-      'Black & Grey (best for printing)',
-    );
+    expect(InvoicePalette.options.last.label, 'Black & Grey');
+    expect(InvoicePalette.options.last.tag, 'Best for printing');
     expect(InvoicePalette.resolve(null).id, 'royal-sky');
     expect(InvoicePalette.resolve('unknown').id, 'royal-sky');
     double contrast(Color a, Color b) {

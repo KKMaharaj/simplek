@@ -53,6 +53,7 @@ part 'accountant_invites.dart';
 part 'welcome_tour.dart';
 part 'business_forms.dart';
 part 'business_details.dart';
+part 'settings_save.dart';
 part 'record_picker.dart';
 part 'customer_form.dart';
 part 'document_parts.dart';
@@ -1215,8 +1216,9 @@ class _ModernHome extends StatelessWidget {
               ),
               child: NavigationBar(
                 selectedIndex: index > _moreIndex ? _moreIndex : index,
-                onDestinationSelected: (value) {
+                onDestinationSelected: (value) async {
                   HapticFeedback.selectionClick();
+                  if (!await UnsavedChanges.mayLeave()) return;
                   DesignSettings.destination.value = value;
                 },
                 destinations: const [
@@ -1252,8 +1254,9 @@ class _ModernHome extends StatelessWidget {
         }
         return PopScope(
           canPop: index == 0,
-          onPopInvokedWithResult: (didPop, result) {
-            if (!didPop) DesignSettings.destination.value = 0;
+          onPopInvokedWithResult: (didPop, result) async {
+            if (didPop || !await UnsavedChanges.mayLeave()) return;
+            DesignSettings.destination.value = 0;
           },
           child: phone
               ? frame
@@ -1373,7 +1376,9 @@ class _Sidebar extends StatelessWidget {
   /// Set when shown as the slide-in panel: adds a ✕ button.
   final VoidCallback? onClose;
 
-  void _go(BuildContext context, VoidCallback action) {
+  Future<void> _go(BuildContext context, VoidCallback action) async {
+    // R9: Settings with unsaved changes asks first.
+    if (!await UnsavedChanges.mayLeave()) return;
     onClose?.call();
     action();
   }
@@ -5881,6 +5886,79 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
   String _logoPath = '';
   String _signaturePath = '';
   String _qrPath = '';
+  // R9: the due days, quotation days and the GST choice wait for Save too.
+  late final TextEditingController _dueDayController;
+  late final TextEditingController _quoteDaysController;
+  late bool _pricesInclusive;
+
+  /// R9: true while something differs from what was last saved.
+  final _dirty = ValueNotifier(false);
+  String _savedSnapshot = '';
+
+  List<TextEditingController> get _controllers => [
+    _quotationTermsController,
+    _invoiceTermsController,
+    _ownerController,
+    _nameController,
+    _gstinController,
+    _phoneController,
+    _emailController,
+    _bankNameController,
+    _branchController,
+    _accountController,
+    _ifscController,
+    _upiController,
+    _panController,
+    _invoicePrefixController,
+    _quotationPrefixController,
+    _dueDayController,
+    _quoteDaysController,
+    _address.line1,
+    _address.line2,
+    _address.landmark,
+    _address.city,
+    _address.pincode,
+  ];
+
+  /// Everything Save covers, as one string to compare.
+  String _snapshot() => jsonEncode({
+    for (final (i, controller) in _controllers.indexed) '$i': controller.text,
+    ..._address.toProfile(),
+    'theme': _invoiceTheme,
+    'gst': _gstRegistered,
+    'type': _gstRegistrationType,
+    'logo': _logoPath,
+    'signature': _signaturePath,
+    'qr': _qrPath,
+    'inclusive': _pricesInclusive,
+  });
+
+  void _checkDirty() {
+    if (!mounted) return;
+    _dirty.value = _snapshot() != _savedSnapshot;
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _checkDirty();
+  }
+
+  /// R9: asked before leaving with unsaved changes. True when the app may
+  /// leave.
+  Future<bool> _confirmLeave() async {
+    _checkDirty();
+    if (!_dirty.value || !mounted) return true;
+    switch (await askUnsavedChanges(context)) {
+      case UnsavedChoice.save:
+        return _saveProfile();
+      case UnsavedChoice.discard:
+        _dirty.value = false;
+        return true;
+      case UnsavedChoice.keepEditing:
+        return false;
+    }
+  }
 
   @override
   void initState() {
@@ -5922,10 +6000,26 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
     _logoPath = profile['logoPath'] ?? '';
     _signaturePath = profile['signaturePath'] ?? '';
     _qrPath = profile['qrPath'] ?? '';
+    _dueDayController = TextEditingController(
+      text: '${BusinessSettings.defaultDueDay.value ?? 7}',
+    );
+    _quoteDaysController = TextEditingController(
+      text: '${BusinessSettings.quoteValidDays.value}',
+    );
+    _pricesInclusive = BusinessSettings.pricesIncludeGst.value;
+    _savedSnapshot = _snapshot();
+    for (final controller in _controllers) {
+      controller.addListener(_checkDirty);
+    }
+    UnsavedChanges.register(_confirmLeave);
   }
 
   @override
   void dispose() {
+    UnsavedChanges.unregister(_confirmLeave);
+    _dirty.dispose();
+    _dueDayController.dispose();
+    _quoteDaysController.dispose();
     _quotationTermsController.dispose();
     _invoiceTermsController.dispose();
     _ownerController.dispose();
@@ -6081,15 +6175,41 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
       'quotationPrefix': _quotationPrefixController.text.trim().toUpperCase(),
       'invoiceTheme': _invoiceTheme,
     };
-    await BusinessSettings.saveProfile(after);
+    if (!mounted) return false;
+    final messenger = ScaffoldMessenger.of(context);
+    // R9: the days, the GST choice and the terms are saved with the rest.
+    await BusinessSettings.setDefaultDueDay(
+      int.parse(_dueDayController.text.trim()),
+    );
+    await BusinessSettings.setQuoteValidDays(
+      int.parse(_quoteDaysController.text.trim()),
+    );
+    await BusinessSettings.setDocumentTerms(
+      quotation: _quotationTermsController.text.trim(),
+      invoice: _invoiceTermsController.text.trim(),
+    );
+    if (_pricesInclusive != BusinessSettings.pricesIncludeGst.value) {
+      await BusinessSettings.setPricesIncludeGst(_pricesInclusive);
+    }
+    final bool offline;
+    try {
+      offline = await BusinessSettings.saveProfileOrKeep(after);
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(profileSaveError(error))));
+      return false;
+    }
     if (!mounted) return true;
+    _savedSnapshot = _snapshot();
+    _checkDirty();
     final note = profileChangeShowsOnOldInvoices(before, after)
         ? ' ${oldInvoicesNote(gst: registered)}'
         : '';
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
-        content: Text('Business profile saved.$note'),
-        duration: Duration(seconds: note.isEmpty ? 4 : 8),
+        content: Text(
+          offline ? profileSavedOfflineMessage : 'Settings saved.$note',
+        ),
+        duration: Duration(seconds: note.isEmpty && !offline ? 4 : 8),
       ),
     );
     return true;
@@ -6147,10 +6267,44 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
     }
   }
 
+  /// R9: Save at the top right; enabled only when something changed.
+  Widget _topSave() => ValueListenableBuilder<bool>(
+    valueListenable: _dirty,
+    builder: (context, dirty, _) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilledButton(
+        key: const ValueKey('settings-save-top'),
+        onPressed: dirty ? _saveProfile : null,
+        child: const Text('Save'),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: _dirty,
+      builder: (context, dirty, page) {
+        // As a tab of the app frame (web), the frame asks through
+        // UnsavedChanges; only a Settings page of its own pops itself.
+        if (ModalRoute.of(context)?.isFirst ?? true) return page!;
+        return PopScope(
+          canPop: !dirty,
+          onPopInvokedWithResult: (didPop, _) async {
+            if (didPop) return;
+            final navigator = Navigator.of(context);
+            if (await _confirmLeave() && mounted) navigator.pop();
+          },
+          child: page!,
+        );
+      },
+      child: _settingsPage(context),
+    );
+  }
+
+  Widget _settingsPage(BuildContext context) {
     return Scaffold(
-      appBar: _simplekAppBar(context, 'Settings'),
+      appBar: _simplekAppBar(context, 'Settings', actions: [_topSave()]),
       body: ValueListenableBuilder<bool>(
         valueListenable: BusinessSettings.isGstRegistered,
         builder: (context, isGstRegistered, _) {
@@ -6161,32 +6315,43 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   const SectionLabel('Invoice colour'),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final palette in InvoicePalette.options)
-                        _ColourSwatch(
-                          palette: palette,
-                          selected: _invoiceTheme == palette.id,
-                          onTap: () =>
-                              setState(() => _invoiceTheme = palette.id),
-                        ),
-                    ],
+                  // R9: 3 per row on phones (5 on wide screens), all the
+                  // same height.
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final perRow = constraints.maxWidth >= 560 ? 5 : 3;
+                      final width =
+                          (constraints.maxWidth - 10 * (perRow - 1)) / perRow;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 12,
+                        children: [
+                          for (final palette in InvoicePalette.options)
+                            InvoiceColourSwatch(
+                              palette: palette,
+                              width: width,
+                              selected: _invoiceTheme == palette.id,
+                              onTap: () =>
+                                  setState(() => _invoiceTheme = palette.id),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${InvoicePalette.resolve(_invoiceTheme).label}. Save the profile to use it on your invoices.',
+                    '${InvoicePalette.resolve(_invoiceTheme).label}. Save to use it on your invoices.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: _previewInvoiceTheme,
-                      icon: const Icon(Icons.visibility_outlined),
-                      label: const Text('Preview a sample invoice'),
+                  OutlinedButton.icon(
+                    key: const ValueKey('settings-preview-sample'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
                     ),
+                    onPressed: _previewInvoiceTheme,
+                    icon: const Icon(Icons.visibility_outlined),
+                    label: const Text('Preview a sample invoice'),
                   ),
                   const SizedBox(height: 24),
                   SectionLabel('Business details'),
@@ -6341,6 +6506,7 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                     lockedState: _gstRegistered == true
                         ? _gstinState(_gstinController.text)
                         : null,
+                    onChanged: _checkDirty,
                   ),
                   const SizedBox(height: 20),
                   SectionLabel('Invoice branding'),
@@ -6463,23 +6629,16 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                           : 'Use 9 to 18 digits';
                     },
                   ),
-                  const SizedBox(height: 12),
-                  // Spinner while saving, then a check (button rule 1).
-                  ProgressButton(
-                    onPressed: _saveProfile,
-                    icon: Icons.save_outlined,
-                    label: 'Save business profile',
-                  ),
                   const SizedBox(height: 20),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: ValueListenableBuilder<int?>(
-                        valueListenable: BusinessSettings.defaultDueDay,
-                        builder: (context, dueDay, _) => LabeledField(
+                      child: Builder(
+                        builder: (context) => LabeledField(
                           label: 'Invoices due after (days)',
                           child: TextFormField(
-                            initialValue: (dueDay ?? 7).toString(),
+                            key: const ValueKey('settings-due-days'),
+                            controller: _dueDayController,
                             keyboardType: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
@@ -6495,12 +6654,6 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                                   ? null
                                   : 'Enter 0 to 365 days';
                             },
-                            onChanged: (value) {
-                              final days = int.tryParse(value);
-                              if (days != null && days >= 0 && days <= 365) {
-                                BusinessSettings.setDefaultDueDay(days);
-                              }
-                            },
                           ),
                         ),
                       ),
@@ -6510,13 +6663,12 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: BusinessSettings.quoteValidDays,
-                        builder: (context, days, _) => LabeledField(
+                      child: Builder(
+                        builder: (context) => LabeledField(
                           label: 'Quotations valid for (days)',
                           child: TextFormField(
                             key: const ValueKey('quote-valid-days'),
-                            initialValue: days.toString(),
+                            controller: _quoteDaysController,
                             keyboardType: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
@@ -6531,12 +6683,6 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                               return days != null && days >= 1 && days <= 365
                                   ? null
                                   : 'Enter 1 to 365 days';
-                            },
-                            onChanged: (value) {
-                              final days = int.tryParse(value);
-                              if (days != null && days >= 1 && days <= 365) {
-                                BusinessSettings.setQuoteValidDays(days);
-                              }
                             },
                           ),
                         ),
@@ -6553,10 +6699,8 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                             child: Card(
                               child: Padding(
                                 padding: const EdgeInsets.all(16),
-                                child: ValueListenableBuilder<bool>(
-                                  valueListenable:
-                                      BusinessSettings.pricesIncludeGst,
-                                  builder: (context, inclusive, _) => LabeledField(
+                                child: Builder(
+                                  builder: (context) => LabeledField(
                                     label: 'Prices you enter',
                                     child: Column(
                                       crossAxisAlignment:
@@ -6576,16 +6720,17 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                                               label: Text('Inclusive of GST'),
                                             ),
                                           ],
-                                          selected: {inclusive},
+                                          selected: {_pricesInclusive},
                                           showSelectedIcon: false,
                                           onSelectionChanged: (choice) =>
-                                              BusinessSettings.setPricesIncludeGst(
-                                                choice.first,
+                                              setState(
+                                                () => _pricesInclusive =
+                                                    choice.first,
                                               ),
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          inclusive
+                                          _pricesInclusive
                                               ? 'New items and invoice lines start with the price including GST: '
                                                     '₹3,000 at 18% is ₹2,542.37 + ₹457.63 GST. Each item and line can change it.'
                                               : 'New items and invoice lines start with GST added on top: '
@@ -6635,24 +6780,23 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                               decoration: const InputDecoration(),
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: () async {
-                              await BusinessSettings.setDocumentTerms(
-                                quotation: _quotationTermsController.text
-                                    .trim(),
-                                invoice: _invoiceTermsController.text.trim(),
-                              );
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Default document terms saved'),
-                                ),
-                              );
-                            },
-                            child: const Text('Save terms'),
-                          ),
                         ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // R9: a full-width Save under everything it covers; the
+                  // preferences below apply at once.
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _dirty,
+                    builder: (context, dirty, _) => SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ProgressButton(
+                        key: const ValueKey('settings-save-bottom'),
+                        onPressed: dirty ? _saveProfile : null,
+                        icon: Icons.save_outlined,
+                        label: 'Save',
                       ),
                     ),
                   ),
@@ -6685,9 +6829,23 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          'These apply to this device only.',
-                          style: Theme.of(context).textTheme.bodySmall,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'These apply to this device at once.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            AppliedTick(
+                              listenable: Listenable.merge([
+                                BusinessSettings.themeMode,
+                                AppLock.enabled,
+                                AppLock.lockAfterMinutes,
+                              ]),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         const AppLockSetting(),
@@ -13707,13 +13865,15 @@ class _HsnSacSelection extends StatelessWidget {
 /// the main colour, the title in the accent, a tinted row and the total
 /// bar, with the theme's name under it; an orange border and tick when
 /// chosen.
-class _ColourSwatch extends StatelessWidget {
-  const _ColourSwatch({
+class InvoiceColourSwatch extends StatelessWidget {
+  const InvoiceColourSwatch({
     required this.palette,
     required this.selected,
     required this.onTap,
+    this.width = 104,
   });
   final InvoicePalette palette;
+  final double width;
   final bool selected;
   final VoidCallback onTap;
 
@@ -13731,8 +13891,12 @@ class _ColourSwatch extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             color: palette.paperColor,
             child: Container(
-              width: 104,
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+              width: width,
+              // The thicker border of the chosen tile comes out of its
+              // padding, so every tile is the same height (R9).
+              padding: selected
+                  ? const EdgeInsets.fromLTRB(6.5, 6.5, 6.5, 4.5)
+                  : const EdgeInsets.fromLTRB(8, 8, 8, 6),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
@@ -13794,14 +13958,48 @@ class _ColourSwatch extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    palette.label,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      height: 1.2,
-                      color: Color(0xFF1F2430),
+                  // R9: room for two lines of name and the tag line, so
+                  // every tile is the same height.
+                  SizedBox(
+                    height: 44,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          palette.label,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1F2430),
+                          ),
+                        ),
+                        if (palette.tag != null) ...[
+                          const SizedBox(height: 3),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: SimplekColors.navyTint,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              palette.tag!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                height: 1.2,
+                                fontWeight: FontWeight.w600,
+                                color: SimplekColors.navy2,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
