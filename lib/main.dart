@@ -4864,7 +4864,7 @@ class _CustomersPageState extends State<CustomersPage>
               child: pagedListBody(
                 noun: 'customers',
                 filtered: hasSearch,
-                header: [
+                pinned: [
                   _ListSearch(
                     controller: search,
                     hint: BusinessSettings.isGstRegistered.value
@@ -4872,7 +4872,8 @@ class _CustomersPageState extends State<CustomersPage>
                         : 'Search name or mobile',
                     onChanged: onSearchChanged,
                   ),
-                  const SizedBox(height: 10),
+                ],
+                header: [
                   Row(
                     children: [
                       Expanded(
@@ -8899,7 +8900,7 @@ class _QuotationsPageState extends State<QuotationsPage>
               child: pagedListBody(
                 noun: 'quotations',
                 filtered: hasSearch || _filter != 'All',
-                header: [
+                pinned: [
                   if (_searching) ...[
                     _ListSearch(
                       controller: search,
@@ -8916,7 +8917,8 @@ class _QuotationsPageState extends State<QuotationsPage>
                       filtersChanged();
                     },
                   ),
-                  const SizedBox(height: 12),
+                ],
+                header: [
                   if (_accepted > 0 && !BusinessAccess.readOnly) ...[
                     _AcceptedBanner(
                       count: _accepted,
@@ -10248,7 +10250,7 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
               child: pagedListBody(
                 noun: 'invoices',
                 filtered: filtered,
-                header: [
+                pinned: [
                   _ListSearch(
                     controller: search,
                     hint: 'Search invoices, customers',
@@ -10263,7 +10265,8 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
                       filtersChanged();
                     },
                   ),
-                  const SizedBox(height: 10),
+                ],
+                header: [
                   _PeriodButton(
                     period: _period,
                     onChanged: (period) {
@@ -12896,7 +12899,9 @@ class _ProductsPageState extends State<ProductsPage>
               child: pagedListBody(
                 noun: 'items',
                 filtered: hasSearch || _filter != 'All',
-                header: [
+                // R6: the search and the All / Products / Services chips
+                // stay in full under the title.
+                pinned: [
                   _ListSearch(
                     controller: search,
                     hint: BusinessSettings.isGstRegistered.value
@@ -12913,7 +12918,8 @@ class _ProductsPageState extends State<ProductsPage>
                       filtersChanged();
                     },
                   ),
-                  const SizedBox(height: 10),
+                ],
+                header: [
                   Row(
                     children: [
                       Expanded(

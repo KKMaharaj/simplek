@@ -157,9 +157,12 @@ mixin _ServerList<W extends StatefulWidget> on State<W> {
 
   bool get hasSearch => search.text.trim().isNotEmpty;
 
-  /// The list body: [header] widgets, then the rows (or [empty]), then the
-  /// pager (wide) or "loading more" (phones), with pull to refresh.
+  /// The list body: [pinned] widgets that stay put under the title (R6:
+  /// the search box and filter chips never scroll away), then a scrolling
+  /// list of [header] widgets, the rows (or [empty]), and the pager (wide)
+  /// or "loading more" (phones), with pull to refresh.
   Widget pagedListBody({
+    List<Widget> pinned = const [],
     required List<Widget> header,
     required List<Widget> Function(List<Map<String, dynamic>> rows) build,
     required Widget empty,
@@ -173,7 +176,7 @@ mixin _ServerList<W extends StatefulWidget> on State<W> {
     final theme = Theme.of(context);
     final list = rows.rows;
     final loadingFirst = rows.loading && list.isEmpty && rows.error == null;
-    return NotificationListener<ScrollNotification>(
+    final body = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.depth == 0 &&
             notification.metrics.axis == Axis.vertical) {
@@ -240,6 +243,20 @@ mixin _ServerList<W extends StatefulWidget> on State<W> {
           ],
         ),
       ),
+    );
+    if (pinned.isEmpty) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(padding.left, 0, padding.right, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: pinned,
+          ),
+        ),
+        Expanded(child: body),
+      ],
     );
   }
 }
