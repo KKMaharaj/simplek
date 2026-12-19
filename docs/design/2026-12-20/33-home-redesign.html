@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;src:url(node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Inter;src:url(node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2);font-weight:500}
+@font-face{font-family:Inter;src:url(node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:Inter;src:url(node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:Fraunces;src:url(node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff2);font-weight:600}
+:root{--navy:#0B1A33;--navy2:#12306B;--or:#F26B1D;--ot:#C2410C;--sky:#7CCBFF;--st:#E8F5FF;--sl:#BFE6FF;--sx:#1D6FA3;--mist:#F6F8FC;--line:#E3E8F0;--mut:#5B677D;--green:#15803D;--red:#B91C1C}
+*{box-sizing:border-box;margin:0}
+body{background:#DDE4EE;font-family:Inter,sans-serif;color:var(--navy);padding:26px}
+h1{font:600 22px Inter}.sub{color:#4B5872;font-size:14px;margin:4px 0 20px}
+.row{display:flex;gap:26px;align-items:flex-start}
+.cap{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px 6px}
+.ph{width:380px;border-radius:44px;background:var(--navy);padding:10px;box-shadow:0 30px 60px -24px rgba(11,26,51,.45)}
+.sc{border-radius:35px;overflow:hidden;background:var(--mist);height:820px;position:relative}
+.in{padding:0 18px}
+.status{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:13px;font-weight:600}
+.hdr{display:flex;align-items:center;gap:12px;padding:8px 18px 14px}
+.logo{width:42px;height:42px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font:700 11px Inter;color:var(--ot);overflow:hidden}
+.hi{font-size:13px;color:var(--mut)}.bn{font:600 21px/1.15 Fraunces}
+.ib{margin-left:auto;display:flex;gap:8px}.ib span{width:40px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center}
+svg.i{width:18px;height:18px;fill:none;stroke:var(--navy);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hero{background:var(--navy);color:#fff;border-radius:22px;padding:18px 18px 16px}
+.hero .l{font-size:13px;color:#A9BBD6}.hero .big{font:700 32px/1.1 Inter;letter-spacing:-.02em;margin-top:4px}
+.hero .s{font-size:13px;color:var(--sky);margin-top:2px}
+.split{display:flex;height:8px;border-radius:9px;overflow:hidden;margin:14px 0 8px}
+.leg{display:flex;justify-content:space-between;font-size:12px;color:#C9D6EA}.leg b{color:#fff;font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.btn{margin-top:14px;height:46px;border-radius:14px;background:var(--or);color:var(--navy);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15.5px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px}
+.sec h3{font-size:15px;font-weight:600}.sec a{font-size:13px;color:var(--ot);font-weight:600;text-decoration:none}
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qa div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 4px 9px;text-align:center;font-size:12.5px;font-weight:600}
+.qa i{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;margin:0 auto 6px}
+.qa i b{position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:var(--or);color:#fff;font:700 12px/16px Inter;font-style:normal;text-align:center}
+.chips{display:flex;gap:6px;overflow:hidden}
+.chip{padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:600;background:#fff;border:1px solid var(--line);white-space:nowrap;color:var(--mut)}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.kpis{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:8px;margin-top:10px}
+.k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 11px}
+.k .t{font-size:11.5px;color:var(--mut)}.k .v{font:700 17px Inter;margin-top:2px;white-space:nowrap}
+.k .d{font-size:11px;font-weight:600;margin-top:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
+.ct{display:flex;justify-content:space-between;font-size:13px}.ct b{font-weight:600}
+.bars{display:flex;align-items:flex-end;gap:9px;height:110px;margin-top:12px;padding:0 2px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+.bars span{width:100%;border-radius:6px 6px 3px 3px;background:var(--sl);min-height:3px}
+.bars em{font-style:normal;font-size:11px;color:var(--mut)}
+.bars .today span{background:var(--or)}.bars .today em{color:var(--navy);font-weight:700}
+.tip{position:absolute;background:var(--navy);color:#fff;font-size:11px;padding:5px 8px;border-radius:8px;white-space:nowrap}
+.att{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.att:first-of-type{border-top:0;padding-top:2px}
+.att .n{flex:1;min-width:0}.att .n b{display:block;font-size:14px;font-weight:600}.att .n span{font-size:12px;color:var(--mut)}
+.att .a{font-weight:700;font-size:14px;text-align:right}
+.rem{font-size:12px;font-weight:600;color:var(--green);border:1px solid #BBE5C8;background:#F0FBF3;border-radius:9px;padding:6px 9px;white-space:nowrap}
+.stack{display:flex;height:12px;border-radius:9px;overflow:hidden;margin:10px 0}
+.lg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:12px;color:var(--mut)}.lg b{display:block;color:var(--navy);font-size:13.5px}
+.hb{margin-top:8px}.hb div{display:grid;grid-template-columns:1fr auto;column-gap:6px;font-size:13px;margin-top:8px}.hb i{grid-column:1/3;height:6px;border-radius:5px;background:var(--st);margin-top:4px;display:block;position:relative;overflow:hidden}.hb i u{position:absolute;inset:0 auto 0 0;background:var(--sky)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rec{background:#fff;border:1px solid var(--line);border-radius:16px;padding:2px 14px}
+.ri{display:flex;gap:10px;padding:11px 0;border-top:1px solid var(--line)}.ri:first-child{border-top:0}
+.ri .n{flex:1;min-width:0}.ri b{font-size:14px;font-weight:600;line-height:1.3;display:block}
+.ri span{font-size:12px;color:var(--mut)}.ri .a{font-weight:700;font-size:14px;white-space:nowrap}
+.st{font-weight:600}.st.u{color:#5B677D}.st.o{color:var(--red)}.st.p{color:var(--green)}.st.pp{color:var(--ot)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:66px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--mut)}
+.nav div{text-align:center}.nav .on{color:var(--navy);font-weight:700}
+.nav i{display:block;width:22px;height:22px;margin:0 auto 3px;border-radius:6px;background:#CBD5E1}.nav .on i{background:var(--or)}
+.fade{position:absolute;left:0;right:0;bottom:66px;height:30px;background:linear-gradient(transparent,var(--mist))}
+/* invoices */
+.search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;height:42px;padding:0 12px;color:var(--mut);font-size:14px}
+.sum{display:flex;justify-content:space-between;background:var(--st);border:1px solid var(--sl);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}.sum b{font-weight:700}
+.mh{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.04em;margin:14px 2px 6px}
+.menu{position:absolute;right:26px;top:150px;width:220px;background:#fff;border-radius:14px;box-shadow:0 18px 40px -12px rgba(11,26,51,.4);padding:6px;font-size:14px;z-index:3}
+.menu div{padding:10px 12px;border-radius:9px;display:flex;justify-content:space-between}.menu .on{background:var(--st);font-weight:600}
+.menu small{display:block;font-size:11px;color:var(--mut);padding:6px 12px 2px;letter-spacing:.04em;font-weight:700}
+</style></head>
+<body>
+<h1>New Home screen and Invoices list (mock-up)</h1>
+<p class="sub">Sample business Malnad Kitchen with made-up customers. Phone 1 and 2 are one Home screen, scrolled. Same layout in dark mode, with dark-mode colours.</p>
+<div class="row">
+
+<!-- PHONE 1 -->
+<div><p class="cap">Home, top</p><div class="ph"><div class="sc">
+<div class="status"><span>10:42</span><span>●●● 82%</span></div>
+<div class="hdr"><div class="logo">LOGO</div><div><div class="hi">Good morning</div><div class="bn">Malnad Kitchen</div></div>
+<div class="ib"><span><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><path d="M4 4v6h6"/><path d="M20 12a8 8 0 1 1-2.3-5.7L20 9"/></svg></span></div></div>
+<div class="in">
+ <div class="hero">
+  <div class="l">To collect</div>
+  <div class="big">₹28,100.00</div>
+  <div class="s">from 4 unpaid invoices</div>
+  <div class="split"><span style="width:33%;background:#F87171"></span><span style="width:67%;background:var(--sky)"></span></div>
+  <div class="leg"><span><i class="dot" style="background:#F87171"></i>Overdue <b>₹9,400</b> · 2</span><span><i class="dot" style="background:var(--sky)"></i>Not due yet <b>₹18,700</b> · 2</span></div>
+  <div class="btn">+ &nbsp;New invoice</div>
+ </div>
+ <div class="sec"><h3>Create new</h3></div>
+ <div class="qa">
+  <div><i style="background:var(--st)"><svg class="i" viewBox="0 0 24 24" style="stroke:var(--sx)"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><b>+</b></i>Quotation</div>
+  <div><i style="background:#EEF2FF"><svg class="i" viewBox="0 0 24 24" style="stroke:#312E81"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><b>+</b></i>Customer</div>
+  <div><i style="background:#FFF1E8"><svg class="i" viewBox="0 0 24 24" style="stroke:var(--ot)"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h2M3 10h18"/></svg><b>+</b></i>Payment</div>
+  <div><i style="background:#F0FDF4"><svg class="i" viewBox="0 0 24 24" style="stroke:var(--green)"><path d="M4 8h16v12H4zM3 4h18v4H3zM10 12h4"/></svg><b>+</b></i>Item</div>
+ </div>
+ <div class="sec"><h3>This month</h3></div>
+ <div class="chips"><span class="chip">Today</span><span class="chip">Week</span><span class="chip on">Month</span><span class="chip">Year</span><span class="chip">Custom</span></div>
+ <div class="kpis">
+  <div class="k"><div class="t">Sales</div><div class="v">₹46,650</div><div class="d" style="color:var(--green)">▲ 12% vs Nov</div></div>
+  <div class="k"><div class="t">Collected</div><div class="v">₹32,000</div><div class="d" style="color:var(--mut)">69% of sales</div></div>
+  <div class="k"><div class="t">Invoices</div><div class="v">9</div><div class="d" style="color:var(--mut)">2 quotes</div></div>
+ </div>
+ <div class="card" style="margin-top:10px;position:relative">
+  <div class="ct"><b>Last 7 days</b><span style="color:var(--mut)">₹44,100</span></div>
+  <div class="bars">
+   <div><span style="height:34%"></span><em>Sun</em></div><div><span style="height:3%"></span><em>Mon</em></div><div><span style="height:67%"></span><em>Tue</em></div><div><span style="height:49%"></span><em>Wed</em></div><div><span style="height:100%"></span><em>Thu</em></div><div><span style="height:26%"></span><em>Fri</em></div><div class="today"><span style="height:77%"></span><em>Today</em></div>
+  </div>
+  <div class="tip" style="left:96px;top:30px">Thu 17 Dec · ₹12,500 · 3 invoices</div>
+ </div>
+</div>
+<div class="fade"></div>
+<div class="nav"><div class="on"><i></i>Home</div><div><i></i>Invoices</div><div><i></i>Customers</div><div><i></i>Items</div><div><i></i>More</div></div>
+</div></div></div>
+
+<!-- PHONE 2 -->
+<div><p class="cap">Home, scrolled down</p><div class="ph"><div class="sc">
+<div class="status"><span>10:42</span><span>●●● 82%</span></div>
+<div class="in">
+ <div class="sec" style="margin-top:10px"><h3>Needs attention</h3><a>See all dues</a></div>
+ <div class="card" style="padding:12px 14px">
+  <div class="att"><div class="n"><b>Hotel Sahyadri</b><span>INV/2026-27/P1-14 · <span class="st o">12 days overdue</span></span></div><div class="a">₹6,200</div><span class="rem">Remind</span></div>
+  <div class="att"><div class="n"><b>Ravi Kumar</b><span>INV/2026-27/P1-17 · <span class="st o">5 days overdue</span></span></div><div class="a">₹3,200</div><span class="rem">Remind</span></div>
+  <div class="att"><div class="n"><b>Green Leaf Caterers</b><span>Quotation QTN/2026-27/05 · expires tomorrow</span></div><div class="a">₹18,000</div><span class="rem" style="color:var(--sx);border-color:var(--sl);background:var(--st)">Follow up</span></div>
+ </div>
+ <div class="sec"><h3>Money in this month</h3><a>Report</a></div>
+ <div class="card">
+  <div class="ct"><b>₹32,000 collected</b><span style="color:var(--mut)">12 payments</span></div>
+  <div class="stack"><span style="width:62%;background:var(--navy2)"></span><span style="width:25%;background:var(--or)"></span><span style="width:13%;background:var(--sky)"></span></div>
+  <div class="lg"><div><i class="dot" style="background:var(--navy2)"></i>UPI<b>₹19,800</b>62%</div><div><i class="dot" style="background:var(--or)"></i>Cash<b>₹8,000</b>25%</div><div><i class="dot" style="background:var(--sky)"></i>Bank<b>₹4,200</b>13%</div></div>
+ </div>
+ <div class="two" style="margin-top:10px">
+  <div class="card" style="padding:12px"><div class="ct"><b>Top customers</b></div>
+   <div class="hb"><div><span>Sahyadri</span><b>₹14.6k</b><i><u style="width:100%"></u></i></div><div><span>Sri Lakshmi</span><b>₹11.2k</b><i><u style="width:77%"></u></i></div><div><span>Green Leaf</span><b>₹8.9k</b><i><u style="width:61%"></u></i></div></div></div>
+  <div class="card" style="padding:12px"><div class="ct"><b>Best sellers</b></div>
+   <div class="hb"><div><span>Catering/plate</span><b>340</b><i><u style="width:100%;background:var(--or)"></u></i></div><div><span>Lunch thali</span><b>120</b><i><u style="width:35%;background:var(--or)"></u></i></div><div><span>Snacks box</span><b>80</b><i><u style="width:24%;background:var(--or)"></u></i></div></div></div>
+ </div>
+ <div class="sec"><h3>Recent invoices</h3><a>View all</a></div>
+ <div class="rec">
+  <div class="ri"><div class="n"><b>Vrushika Technologies Private Limited</b><span>INV/2026-27/P1-18 · 19 Dec · <span class="st u">● Unpaid</span></span></div><div class="a">₹13,000</div></div>
+  <div class="ri"><div class="n"><b>Sri Lakshmi Stores</b><span>INV/2026-27/P1-17 · 18 Dec · <span class="st p">● Paid</span></span></div><div class="a">₹4,800</div></div>
+  <div class="ri"><div class="n"><b>Hotel Sahyadri</b><span>INV/2026-27/P1-16 · 17 Dec · <span class="st pp">● Part paid</span></span></div><div class="a">₹7,800</div></div>
+ </div>
+</div>
+<div class="fade"></div>
+<div class="nav"><div class="on"><i></i>Home</div><div><i></i>Invoices</div><div><i></i>Customers</div><div><i></i>Items</div><div><i></i>More</div></div>
+</div></div></div>
+
+<!-- PHONE 3 -->
+<div><p class="cap">Invoices list: filters and sort</p><div class="ph"><div class="sc">
+<div class="status"><span>10:43</span><span>●●● 82%</span></div>
+<div class="in">
+ <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 12px"><div class="bn" style="font-size:26px">Invoices</div>
+  <span class="chip" style="display:flex;gap:6px;align-items:center;color:var(--navy)"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M3 6h18M6 12h12M10 18h4"/></svg>Newest first</span></div>
+ <div class="search"><svg class="i" viewBox="0 0 24 24" style="stroke:var(--mut)"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search customer or invoice no.</div>
+ <div class="chips" style="margin-top:10px"><span class="chip">All 24</span><span class="chip on">Unpaid 4</span><span class="chip">Overdue 2</span><span class="chip">Part paid 1</span><span class="chip">Paid 16</span></div>
+ <div class="chips" style="margin-top:8px"><span class="chip">Draft 1</span><span class="chip" style="color:var(--navy)">📅 This month ▾</span><span class="chip" style="color:var(--navy)">Customer: All ▾</span></div>
+ <div class="sum"><span>4 unpaid invoices</span><span><b>₹28,100</b> due</span></div>
+ <div class="mh">DECEMBER 2026</div>
+ <div class="rec">
+  <div class="ri"><div class="n"><b>Vrushika Technologies Private Limited</b><span>INV/2026-27/P1-18 · 19 Dec · due 26 Dec · <span class="st u">● Unpaid</span></span></div><div class="a">₹13,000</div></div>
+  <div class="ri"><div class="n"><b>Hotel Sahyadri</b><span>INV/2026-27/P1-14 · 2 Dec · <span class="st o">● Overdue 12 days</span></span></div><div class="a">₹6,200</div></div>
+  <div class="ri"><div class="n"><b>Nandi Electricals</b><span>INV/2026-27/P1-15 · 9 Dec · due 23 Dec · <span class="st u">● Unpaid</span></span></div><div class="a">₹5,700</div></div>
+  <div class="ri"><div class="n"><b>Ravi Kumar</b><span>INV/2026-27/P1-17 · 9 Dec · <span class="st o">● Overdue 5 days</span></span></div><div class="a">₹3,200</div></div>
+ </div>
+</div>
+<div class="menu"><small>SORT BY</small><div class="on">Newest first <span>✓</span></div><div>Oldest first</div><div>Amount: high to low</div><div>Amount: low to high</div><div>Due date: soonest</div><div>Customer A–Z</div></div>
+<div class="nav"><div><i></i>Home</div><div class="on"><i></i>Invoices</div><div><i></i>Customers</div><div><i></i>Items</div><div><i></i>More</div></div>
+</div></div></div>
+
+</div>
+</body></html>

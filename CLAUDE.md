@@ -11,6 +11,10 @@ Where they differ from `BUILD-STANDARDS.md`, they win. Everything they don't men
 
 ## Work queue, in this order
 
+**From 20 Dec 2026: next, do `docs/CHANGE_REQUEST_2026-12-20_ROUND2.md`** (R1–R21: bugs first,
+then screens, reports and GSTR-1 JSON, the live demo and website, and simple stock). The 13 Dec file is done
+(see `WEEKLY_SUMMARY_2026-12-13_TO_20.md`). Every change applies to the phone app and the web app.
+
 **From 13 Dec 2026: work from `docs/CHANGE_REQUEST_2026-12-13_ALL.md`.** It's the owner's single
 list of all remaining work, in order: commit the 11–13 Dec work, prices, 16 new changes (C1–C16),
 website parts 2 and 3, switch to GST and offline, and the iOS app. It replaces the order of items
