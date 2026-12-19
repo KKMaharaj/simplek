@@ -56,9 +56,7 @@
   `old-site-redirect.yml`), and the normal deploy goes only to the company
   account. Keep the old Cloudflare project: deleting it ends the forwarding.
   **Still to do:** send www.simplek.in to simplek.in (it opens the same site
-  now, but Supabase's list has only simplek.in); deploy the function
-  `accountant-invite` (owner), which until then still puts the old address in
-  invite emails.
+  now, but Supabase's list has only simplek.in).
 - **Changing a login email: not built** (owner, 19 Dec 2026: "Not now").
   Simplek has no way to change an account's login email. The owner is checking
   whether the Malnad Kitchen login or the admin login uses the old personal
@@ -138,6 +136,10 @@
   column, so "side by side" would not be true.
 
 - **C5 and C8, deploy two new Edge Functions (owner, two commands).**
+  *Done by the owner on 19 Dec 2026, with `tally-export` below; all three
+  checked running (accountant-invite and admin-login-alert version 1,
+  tally-export version 4). Not yet tried by hand: an invite end to end, the
+  admin alert email, a Tally import.*
   `accountant-invite` (C5) and `admin-login-alert` (C8). My deploy was
   blocked by a permission check, so they aren't running yet. Without
   `admin-login-alert` the admin login works but no alert email is sent. Without
