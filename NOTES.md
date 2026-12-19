@@ -59,6 +59,11 @@
   now, but Supabase's list has only simplek.in); deploy the function
   `accountant-invite` (owner), which until then still puts the old address in
   invite emails.
+- **Changing a login email: not built** (owner, 19 Dec 2026: "Not now").
+  Simplek has no way to change an account's login email. The owner is checking
+  whether the Malnad Kitchen login or the admin login uses the old personal
+  email, which goes away soon; if so, a password login still works, but
+  reset codes and emails would stop. Changing it may need the old inbox too.
 - **Encryption uses gpg (AES-256)**, the change request's second choice:
   `age` only reads a passphrase from a keyboard, so it can't run unattended.
 
