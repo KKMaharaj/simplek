@@ -65,7 +65,7 @@ Future<bool> showInvoiceWarning(
                       Icons.warning_amber_rounded,
                       size: 20,
                       color: dark
-                          ? SimplekColors.orange
+                          ? SimplekColors.orangeOnDark
                           : SimplekColors.orangeText,
                     ),
                     const SizedBox(width: 10),

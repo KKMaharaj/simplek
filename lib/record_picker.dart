@@ -381,7 +381,10 @@ class _PickerActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: SimplekColors.orangeTint,
+    // R4: a tint that reads in both themes.
+    color: Theme.of(context).brightness == Brightness.dark
+        ? const Color(0x33F26B1D)
+        : SimplekColors.orangeTint,
     borderRadius: BorderRadius.circular(12),
     child: InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -408,18 +411,18 @@ class _PickerActionRow extends StatelessWidget {
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: SimplekColors.navy,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   Text(
                     detail,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: SimplekColors.slate,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -596,7 +599,7 @@ class _PickedRecordField extends StatelessWidget {
                               Icons.edit_outlined,
                               size: 20,
                               color: theme.brightness == Brightness.dark
-                                  ? SimplekColors.orange
+                                  ? SimplekColors.orangeOnDark
                                   : SimplekColors.orangeText,
                             ),
                           ),

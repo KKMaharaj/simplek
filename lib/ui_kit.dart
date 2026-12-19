@@ -143,7 +143,10 @@ class SectionCard extends StatelessWidget {
     case 'partial':
     case 'overdue':
       return dark
-          ? (background: const Color(0x33F26B1D), text: SimplekColors.orange)
+          ? (
+              background: const Color(0x33F26B1D),
+              text: SimplekColors.orangeOnDark,
+            )
           : (
               background: SimplekColors.orangeTint,
               text: SimplekColors.orangeText,
@@ -202,6 +205,80 @@ class StatusChip extends StatelessWidget {
   }
 }
 
+/// R4 (20 Dec 2026): a notice on a tint, such as "Choose your district and
+/// PIN code…", readable in light and dark mode (text 4.5:1 or more).
+enum NoticeTone { info, warning, error }
+
+class NoticeBox extends StatelessWidget {
+  const NoticeBox({
+    super.key,
+    required this.message,
+    this.tone = NoticeTone.warning,
+    this.icon,
+    this.action,
+  });
+  final String message;
+  final NoticeTone tone;
+  final IconData? icon;
+
+  /// An optional button under the message, e.g. "Fix".
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final (Color background, Color accent) = switch (tone) {
+      NoticeTone.info => dark
+          ? (const Color(0x337CCBFF), SimplekColors.sky)
+          : (SimplekColors.skyTint, SimplekColors.skyText),
+      NoticeTone.warning => dark
+          ? (const Color(0x33F26B1D), SimplekColors.orangeOnDark)
+          : (SimplekColors.orangeTint, SimplekColors.orangeText),
+      NoticeTone.error => dark
+          ? (const Color(0x33E5484D), SimplekColors.dangerOnDark)
+          : (const Color(0xFFFDECEC), SimplekColors.dangerText),
+    };
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon ??
+                switch (tone) {
+                  NoticeTone.info => Icons.info_outline,
+                  NoticeTone.warning => Icons.info_outline,
+                  NoticeTone.error => Icons.error_outline,
+                },
+            color: accent,
+            size: 22,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                if (action != null) ...[const SizedBox(height: 4), action!],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The three tints that icon tiles and initials cycle through.
 enum TileTone { orange, sky, navy }
 
@@ -213,7 +290,7 @@ enum TileTone { orange, sky, navy }
     dark
         ? (
             background: const Color(0x33F26B1D),
-            foreground: SimplekColors.orange,
+            foreground: SimplekColors.orangeOnDark,
           )
         : (
             background: SimplekColors.orangeTint,
@@ -437,9 +514,8 @@ class DangerAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final colour = onTap == null
-        ? SimplekColors.danger.withValues(alpha: 0.5)
-        : SimplekColors.danger;
+    final red = SimplekColors.dangerFor(theme.brightness == Brightness.dark);
+    final colour = onTap == null ? red.withValues(alpha: 0.5) : red;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -680,7 +756,7 @@ class SectionLabel extends StatelessWidget {
           FontWeight.w700,
           muted
               ? Theme.of(context).colorScheme.onSurfaceVariant
-              : (dark ? SimplekColors.orange : SimplekColors.orangeText),
+              : (dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText),
         ).copyWith(letterSpacing: 0.8),
       ),
     );

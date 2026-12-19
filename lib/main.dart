@@ -1414,7 +1414,7 @@ class _Sidebar extends StatelessWidget {
                   icon,
                   size: 22,
                   color: isSelected
-                      ? (dark ? SimplekColors.orange : SimplekColors.orangeText)
+                      ? (dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText)
                       : scheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 14),
@@ -1576,7 +1576,7 @@ class _Sidebar extends StatelessWidget {
                       icon: Icon(
                         Icons.logout,
                         color: dark
-                            ? SimplekColors.orange
+                            ? SimplekColors.orangeOnDark
                             : SimplekColors.orangeText,
                       ),
                     ),
@@ -1780,7 +1780,7 @@ class _MorePage extends StatelessWidget {
             onPressed: () => _confirmLogout(context),
             style: OutlinedButton.styleFrom(
               foregroundColor: theme.brightness == Brightness.dark
-                  ? SimplekColors.orange
+                  ? SimplekColors.orangeOnDark
                   : SimplekColors.orangeText,
               side: BorderSide(color: theme.colorScheme.outlineVariant),
               minimumSize: const Size.fromHeight(52),
@@ -3105,10 +3105,10 @@ class _EmailLinkWaitingPageState extends State<EmailLinkWaitingPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(
+                Icon(
                   Icons.mark_email_read_outlined,
                   size: 72,
-                  color: Colors.indigo,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -4945,7 +4945,7 @@ class _CustomersPageState extends State<CustomersPage>
               13.5,
               FontWeight.w700,
               due > Paise.zero
-                  ? (dark ? SimplekColors.orange : SimplekColors.orangeText)
+                  ? (dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText)
                   : (dark ? SimplekColors.sky : SimplekColors.skyText),
             ),
           ),
@@ -6323,26 +6323,11 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                   SectionLabel('Business address'),
                   const SizedBox(height: 8),
                   if (_addressNeedsCompleting)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: SimplekColors.orangeTint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: SimplekColors.orangeText,
-                          ),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Choose your district and PIN code to complete your address.',
-                            ),
-                          ),
-                        ],
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: NoticeBox(
+                        message:
+                            'Choose your district and PIN code to complete your address.',
                       ),
                     ),
                   _BusinessAddressFields(
@@ -6430,7 +6415,9 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                               color:
                                   _ifscLookupMessage?.startsWith('Bank and') ==
                                       true
-                                  ? Colors.green.shade700
+                                  ? Theme.of(
+                                      context,
+                                    ).colorScheme.onSecondaryContainer
                                   : Theme.of(context).colorScheme.error,
                             ),
                           ),
@@ -12380,7 +12367,7 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
                         : null,
                     color: view.balance > 0
                         ? (dark
-                              ? SimplekColors.orange
+                              ? SimplekColors.orangeOnDark
                               : SimplekColors.orangeText)
                         : null,
                   ),
@@ -13463,9 +13450,11 @@ class _AddProductPageState extends State<AddProductPage> {
                   ),
                   if (_hsnSacMasterUnavailable) ...[
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'The HSN/SAC master has not been created in Supabase yet. Apply the project migration, then import the official GSTN master before using GST classification.',
-                      style: TextStyle(color: Colors.red),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ],
                   if (_selectedHsnSac != null) ...[

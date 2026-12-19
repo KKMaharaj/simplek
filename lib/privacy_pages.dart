@@ -942,7 +942,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                       Icon(
                         Icons.warning_amber_rounded,
                         color: dark
-                            ? SimplekColors.orange
+                            ? SimplekColors.orangeOnDark
                             : SimplekColors.orangeText,
                       ),
                       const SizedBox(width: 8),

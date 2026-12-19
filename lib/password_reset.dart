@@ -311,7 +311,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                             fontSize: 22,
                             letterSpacing: 6,
                             fontWeight: FontWeight.w600,
-                            color: _wrong ? SimplekColors.danger : null,
+                            color: _wrong ? Theme.of(context).colorScheme.error : null,
                           ),
                           decoration: const InputDecoration(
                             hintText: 'Code from the email',

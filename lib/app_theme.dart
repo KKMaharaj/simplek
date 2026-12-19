@@ -25,6 +25,16 @@ abstract final class SimplekColors {
   /// Errors only.
   static const danger = Color(0xFFE5484D);
 
+  // R4 (20 Dec 2026): text colours that keep 4.5:1 contrast. Orange and red
+  // text on the dark navy cards use the lighter shades; red text on white
+  // uses the deeper one (danger itself is 3.9:1 on white).
+  static const orangeOnDark = Color(0xFFFFA06A);
+  static const dangerText = Color(0xFFC62828);
+  static const dangerOnDark = Color(0xFFFF8A8D);
+
+  /// Red for error text and red labels in the current theme.
+  static Color dangerFor(bool dark) => dark ? dangerOnDark : dangerText;
+
   // Older names, kept so every screen maps onto the three colours.
   static const brand = orange;
   static const brandDeep = navy;
@@ -83,7 +93,7 @@ ThemeData simplekTheme(Brightness brightness) {
   const primary = SimplekColors.orange;
   const onPrimary = SimplekColors.navy;
   final tint = dark ? SimplekColors.navyDeep : SimplekColors.orangeTint;
-  final onTint = dark ? SimplekColors.orange : SimplekColors.orangeText;
+  final onTint = dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText;
 
   final scheme =
       ColorScheme.fromSeed(seedColor: primary, brightness: brightness).copyWith(
@@ -112,7 +122,7 @@ ThemeData simplekTheme(Brightness brightness) {
             : SimplekColors.grey,
         outline: muted,
         outlineVariant: border,
-        error: SimplekColors.danger,
+        error: SimplekColors.dangerFor(dark),
         shadow: const Color(0x140B1A33),
       );
   final base = ThemeData(
@@ -202,7 +212,7 @@ ThemeData simplekTheme(Brightness brightness) {
       hintStyle: inter(16, FontWeight.w400, muted),
       labelStyle: inter(16, FontWeight.w400, muted),
       helperStyle: inter(12.5, FontWeight.w400, muted),
-      errorStyle: inter(12.5, FontWeight.w500, SimplekColors.danger),
+      errorStyle: inter(12.5, FontWeight.w500, SimplekColors.dangerFor(dark)),
       prefixIconColor: muted,
       suffixIconColor: muted,
       helperMaxLines: 3,
@@ -308,7 +318,7 @@ ThemeData simplekTheme(Brightness brightness) {
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
               ? muted.withValues(alpha: 0.6)
-              : (dark ? SimplekColors.orange : SimplekColors.orangeText),
+              : (dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText),
         ),
         overlayColor: WidgetStatePropertyAll(tint),
         side: focusSide(),

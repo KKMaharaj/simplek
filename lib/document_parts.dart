@@ -519,7 +519,7 @@ class _TotalsCard extends StatelessWidget {
                   style: inter(
                     17,
                     FontWeight.w700,
-                    dark ? SimplekColors.orange : SimplekColors.orangeText,
+                    dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText,
                   ),
                 ),
               ),
@@ -528,7 +528,7 @@ class _TotalsCard extends StatelessWidget {
                 style: inter(
                   19,
                   FontWeight.w700,
-                  dark ? SimplekColors.orange : SimplekColors.orangeText,
+                  dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText,
                 ),
               ),
             ],

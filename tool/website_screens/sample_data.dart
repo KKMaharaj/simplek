@@ -410,7 +410,7 @@ abstract final class Sample {
         customer,
         lines,
         status: 'paid',
-        method: i.isEven ? 'upi' : 'bank',
+        method: i.isEven ? 'upi' : 'bank_transfer',
       );
     }
     _invoice(17, DateTime(2026, 11, 30), 2, [(3, 60)], status: 'overdue');
