@@ -135,7 +135,11 @@ class _StaggerInState extends State<StaggerIn>
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (motionOff(context)) {
+    // R1 (20 Dec 2026): only rows on screen when a list opens animate. Rows
+    // that scroll into view later appear at once, so nothing moves under the
+    // finger and a phone's long screenshot can line the rows up.
+    final scrolled = (Scrollable.maybeOf(context)?.position.pixels ?? 0) > 0;
+    if (motionOff(context) || scrolled) {
       _controller.value = 1;
     } else {
       _controller.forward();

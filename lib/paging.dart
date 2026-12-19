@@ -29,6 +29,20 @@ String searchTerm(String text) => text
 String ilikeAny(List<String> columns, String term) =>
     columns.map((column) => '$column.ilike."*$term*"').join(',');
 
+/// [rows] with each `id` once, in their order (R1, 20 Dec 2026): the first
+/// copy wins. Rows without an id are kept as they are.
+///
+/// Pages are asked for by position, so a row saved or deleted between two
+/// pages shifts the next page by one, and the phone's offline copy can hold
+/// a row the server page also has. Either way a list shows it once.
+List<Map<String, dynamic>> uniqueById(Iterable<Map<String, dynamic>> rows) {
+  final seen = <String>{};
+  return [
+    for (final row in rows)
+      if (row['id'] == null || seen.add('${row['id']}')) row,
+  ];
+}
+
 /// One page of rows and the number of rows that match in all.
 class PageResult {
   const PageResult(this.rows, this.total);
@@ -123,7 +137,7 @@ class PagedRows extends ChangeNotifier {
       }
       page = target;
       total = result.total;
-      rows = result.rows;
+      rows = uniqueById(result.rows);
     } catch (e) {
       if (request != _request) return;
       error = e;
@@ -149,7 +163,11 @@ class PagedRows extends ChangeNotifier {
       final result = await fetch(from, from + _size - 1);
       if (request != _request) return;
       total = result.total;
-      rows = [...rows, ...result.rows];
+      final before = rows.length;
+      rows = uniqueById([...rows, ...result.rows]);
+      // Every row of this page was already shown (rows shifted between
+      // pages): stop asking for more, or the list would ask forever.
+      if (rows.length == before) total = rows.length;
       page = pagesShown;
     } catch (e) {
       if (request != _request) return;
