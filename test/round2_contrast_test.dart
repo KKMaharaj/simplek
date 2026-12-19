@@ -64,6 +64,15 @@ void main() {
         }
       });
 
+      test('text in a locked field (PAN, State) reads', () {
+        final fill = SimplekColors.lockedFieldFor(dark);
+        expect(contrast(scheme.onSurface, fill), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(scheme.onSurfaceVariant, fill),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+
       test('body text, muted text and error text on cards and the page', () {
         for (final under in [card, page]) {
           expect(contrast(scheme.onSurface, under), greaterThanOrEqualTo(4.5));

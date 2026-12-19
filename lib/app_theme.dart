@@ -48,6 +48,10 @@ abstract final class SimplekColors {
   static const darkField = Color(0xFF0F2652);
   static const darkLine = Color(0xFF2A4A86);
   static const darkMuted = Color(0xFFB9C6DD);
+
+  /// R4: the fill of a locked (read-only) field. In dark mode it is the
+  /// page navy, so the white text on it stays readable.
+  static Color lockedFieldFor(bool dark) => dark ? navy : navyTint;
 }
 
 /// Inter for everything, Fraunces 600 for screen titles. Both are variable
@@ -77,10 +81,7 @@ Widget _pressScale(
   BuildContext context,
   Set<WidgetState> states,
   Widget? child,
-) => PressScale(
-  pressed: states.contains(WidgetState.pressed),
-  child: child,
-);
+) => PressScale(pressed: states.contains(WidgetState.pressed), child: child);
 
 ThemeData simplekTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;

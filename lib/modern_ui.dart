@@ -397,7 +397,11 @@ class SearchablePickerField extends StatelessWidget {
                     errorText: field.errorText,
                     helperText: helperText,
                     filled: true,
-                    fillColor: readOnly ? SimplekColors.navyTint : null,
+                    fillColor: readOnly
+                        ? SimplekColors.lockedFieldFor(
+                            theme.brightness == Brightness.dark,
+                          )
+                        : null,
                     suffixIcon: Icon(
                       readOnly ? Icons.lock_outline : Icons.expand_more,
                     ),

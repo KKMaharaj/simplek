@@ -29,29 +29,35 @@ Widget _labeledText(
   label: label,
   required: required,
   optional: optional,
-  child: TextFormField(
-    controller: controller,
-    enabled: enabled,
-    readOnly: readOnly,
-    minLines: lines,
-    maxLines: lines,
-    keyboardType: keyboardType,
-    textCapitalization: textCapitalization,
-    autofillHints: autofillHints,
-    style: const TextStyle(fontSize: 16),
-    inputFormatters: [
-      ...?inputFormatters,
-      if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
-    ],
-    autovalidateMode: AutovalidateMode.onUnfocus,
-    onChanged: onChanged,
-    validator: validator == null ? null : (value) => validator(value ?? ''),
-    decoration: InputDecoration(
-      hintText: hint,
-      helperText: helper,
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: readOnly ? SimplekColors.navyTint : null,
+  child: Builder(
+    builder: (context) => TextFormField(
+      controller: controller,
+      enabled: enabled,
+      readOnly: readOnly,
+      minLines: lines,
+      maxLines: lines,
+      keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      autofillHints: autofillHints,
+      style: const TextStyle(fontSize: 16),
+      inputFormatters: [
+        ...?inputFormatters,
+        if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
+      ],
+      autovalidateMode: AutovalidateMode.onUnfocus,
+      onChanged: onChanged,
+      validator: validator == null ? null : (value) => validator(value ?? ''),
+      decoration: InputDecoration(
+        hintText: hint,
+        helperText: helper,
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: readOnly
+            ? SimplekColors.lockedFieldFor(
+                Theme.of(context).brightness == Brightness.dark,
+              )
+            : null,
+      ),
     ),
   ),
 );
@@ -265,8 +271,7 @@ class _BusinessAddressFieldsState extends State<_BusinessAddressFields> {
       // A GST business's state comes from its GSTIN: a PIN in another state
       // fills nothing but says so.
       final locked = widget.lockedState;
-      if (found.state == null ||
-          (locked != null && found.state != locked)) {
+      if (found.state == null || (locked != null && found.state != locked)) {
         setState(() {
           _lookupFailed = true;
           _lookupMessage = found.state == null
@@ -297,8 +302,11 @@ class _BusinessAddressFieldsState extends State<_BusinessAddressFields> {
       }
       setState(() {
         _draft.state = found.state;
-        final city = found.cityFor(district) ??
-            (found.districts.isEmpty ? null : found.cityFor(found.districts.first));
+        final city =
+            found.cityFor(district) ??
+            (found.districts.isEmpty
+                ? null
+                : found.cityFor(found.districts.first));
         if (city != null) _draft.city.text = city;
         _draft.district = district;
         _districtText.text = district ?? '';
