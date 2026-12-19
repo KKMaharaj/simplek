@@ -363,3 +363,43 @@ Version **1.9.2 (build 20261221)**. No database change. `flutter analyze` clean,
 | V2 | Accountant access → an accountant's menu → **Copy invite link** (owner's request, 19 Dec): copies the current link, and says Resend makes a new one | Done (1.9.3); **Needs hand test** | More → Accountant access → ⋮ |
 | V3 | "This invite link is not valid" now says an older link stops when the invite is resent; a link with a full stop or other text stuck to its end still opens | Done (1.9.3, `test/c5_accountant_invites_test.dart`) | Open an old invite link |
 | V4 | Resend invite emails again an accountant who never finished joining (Supabase's own invite); before, it sent nothing until Admin → Integrations → Email was set up | Done in code; **Owner's step:** deploy `accountant-invite` again. **Needs hand test**; if no email arrives, check Spam and Supabase → Logs → Auth | More → Accountant access → ⋮ → Resend invite |
+
+## Change request of 20 Dec 2026, round 2 (`docs/CHANGE_REQUEST_2026-12-20_ROUND2.md`)
+
+Every change is for the phone app and the web app. Screens are checked with
+`tool/round2_check/check_test.dart` (the real app against the sample server,
+Malnad Kitchen data) at 360, 390, 1024 and 1440 px, light and dark, and it
+lists any overflow.
+
+### Part A: bugs (version 1.9.4, build 20261223)
+
+Before the push: `flutter analyze` clean, `flutter test` 382 pass (24 skipped), all 29 SQL tests pass in rolled-back runs on the live database. No database change.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| R1 | Each invoice once in every list: rows are kept by id, so a page that repeats a row (an invoice saved between two pages, or the phone's offline copy serving the next page) adds it once, and "Show more" stops when a page only repeats rows. Rows that scroll into view no longer fade in (only the first screen animates). The owner's picture is a phone long screenshot: its 18 rows are the 10 invoices stitched twice at the seams where the orange button sits | Done (`test/round2_part_a_test.dart`: offline copy and server page together); **Needs hand test**: scroll the Invoices list on the phone | Invoices, Customers, Items, Quotations |
+| R2 | Nothing drawn over rows: the floating Create / New customer / New quotation / Add item button shrinks to a round "+" once the list scrolls, and lists leave 112 px under the last row so it scrolls above the button | Done (widget test); **Needs hand test** | Any list, scroll down |
+| R3 | Customer History: invoices open the invoice view (Share, Download, Record payment, Edit, Delete; drafts open to be finished), quotations open their preview, and a new Payments list opens each payment's invoice; also offline from the phone's copy | Done; **Needs hand test** | Customers → a customer |
+| R4 | Dark mode: the address notice, Customer History totals and every notice, tile, chip and error use theme colours; orange and red text are lighter in dark mode and red is deeper on white, so all text is 4.5:1 or more. Locked fields (PAN, State from the GSTIN) are navy under white text in dark mode (they were pale with white text) | Done (`test/round2_contrast_test.dart`, screens checked) | Settings → Business address; Customer History; dark mode everywhere |
+| R5 | A 6-digit PIN fills State, District and City/Town with no post office list. India Post's old district names map to the LGD names for every state (Shimoga → Shivamogga, Mysore → Mysuru…). City/Town is the taluk or the district HQ, editable. A PIN in two districts asks between those two only. No internet, failure or 5 seconds: the spinner stops and says "Couldn't find this PIN code. Choose the state and district yourself." | Done (tests, including the owner's 577201 and the full Karnataka list); **Needs hand test** with a live PIN. The customer form has one free-text address and no PIN field (see `NOTES.md`) | Onboarding, Settings, Business details (R8) |
+| R6 | Items: the search box and All / Products / Services chips stay in full under the title (they used to scroll up under it); the same on Customers, Quotations and Invoices | Done (screens checked) | Items |
+| R7 | Settings → Lock after: the label on its own line and the choice under it, full width; every Settings row checked at 360 and 390 px, light and dark | Done (widget test at 360 and 390 px, light and dark; Settings checked in `tool/round2_check`) | Settings → App lock (phone only) |
+
+### Parts B to E
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| R8 | More: logo, full business name, pencil; short Business details screen | Not started | |
+| R9 | Settings: colour picker 3 per row, sample button, Save and unsaved changes | Not started | |
+| R10 | Home redesign | Not started | |
+| R11 | Lists without letter boxes, full names, quiet status | Not started | |
+| R12 | "Sent" becomes "Unpaid"; quiet status text | Not started | |
+| R13 | Invoices list: filters, sort and summary | Not started | |
+| R14 | Reports: a grouped list of reports | Not started | |
+| R15 | GSTR-1 with a JSON file for the GST portal (beta) | Not started | |
+| R16 | Live demo with no sign-up | Not started | |
+| R17 | Website badge row | Not started | |
+| R18 | Ask on WhatsApp (hidden until the number is set) | Not started | |
+| R19 | Two more website questions | Not started | |
+| R20 | Website shows the new features | Not started | |
+| R21 | Simple stock for products | Not started | |

@@ -1,5 +1,29 @@
 # Notes: decisions, placeholders and open questions
 
+## Round 2 (change request of 20 Dec 2026): open questions and decisions
+
+- **R1, the doubled Invoices list:** the owner's picture
+  (`34-invoices-list.jpg`) is a phone "long screenshot", which the phone
+  stitches from several screens. Its 18 rows are the 10 real invoices, with
+  some repeated at the stitch seams (the orange half-pills are the Create
+  button cut at those seams). No data was doubled. The list now keeps one row
+  per invoice anyway (a page could repeat a row when an invoice is saved
+  between two pages), rows no longer fade in while scrolling, and the button
+  shrinks while scrolling (R2). **Hand test:** scroll the Invoices list by
+  hand (not a long screenshot) and check each invoice shows once.
+- **R5, the customer address:** customers have one free-text address box and
+  no PIN code, State or District fields, so there's nothing for a PIN to
+  fill there. The PIN fill works in onboarding, Settings and Business details.
+  **Question:** should customers get the same split address (PIN, City,
+  District, State)? It needs a database change and changes the PDF's "Bill
+  to" block.
+- **R5, a PIN in another state than the GSTIN:** a GST business's state comes
+  from its GSTIN, so such a PIN fills nothing and says "This PIN code is in
+  …, but your GSTIN is from …".
+- **The GSTR-1 recording** (`docs/design/2026-12-20/30-gstr1-other-app.mp4`,
+  10 MB, another app's screens) stays on this PC and isn't in the public
+  repository; its frames (`30-gstr1-frames.jpg`) are.
+
 ## Replace before launch
 
 - (CR-25) The LGD district list was imported on 26 Nov 2026; to refresh it
