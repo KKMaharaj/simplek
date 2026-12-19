@@ -4837,7 +4837,11 @@ class _CustomersPageState extends State<CustomersPage>
     return Scaffold(
       floatingActionButton: BusinessAccess.readOnly
           ? null
-          : CreateButton(label: 'New customer', onPressed: _addCustomer),
+          : CreateButton(
+              label: 'New customer',
+              onPressed: _addCustomer,
+              collapsed: fabCollapsed,
+            ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -8828,7 +8832,11 @@ class _QuotationsPageState extends State<QuotationsPage>
     return Scaffold(
       floatingActionButton: BusinessAccess.readOnly
           ? null
-          : CreateButton(label: 'New quotation', onPressed: _newQuotation),
+          : CreateButton(
+              label: 'New quotation',
+              onPressed: _newQuotation,
+              collapsed: fabCollapsed,
+            ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -10185,7 +10193,11 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
     return Scaffold(
       floatingActionButton: BusinessAccess.readOnly
           ? null
-          : CreateButton(label: 'Create', onPressed: _newInvoice),
+          : CreateButton(
+              label: 'Create',
+              onPressed: _newInvoice,
+              collapsed: fabCollapsed,
+            ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -12823,7 +12835,11 @@ class _ProductsPageState extends State<ProductsPage>
     return Scaffold(
       floatingActionButton: BusinessAccess.readOnly
           ? null
-          : CreateButton(label: 'Add item', onPressed: _addProduct),
+          : CreateButton(
+              label: 'Add item',
+              onPressed: _addProduct,
+              collapsed: fabCollapsed,
+            ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

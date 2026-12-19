@@ -61,6 +61,10 @@ mixin _ServerList<W extends StatefulWidget> on State<W> {
   );
   final search = TextEditingController();
   Timer? _searchTimer;
+
+  /// R11: true while the list is scrolled away from its top, so the
+  /// floating "Create" button shrinks to a round "+".
+  final fabCollapsed = ValueNotifier(false);
   bool? _numbered;
 
   /// The `tab` value this list owns in the web address.
@@ -98,6 +102,7 @@ mixin _ServerList<W extends StatefulWidget> on State<W> {
       ..dispose();
     invoiceChanges.removeListener(_liveChange);
     search.dispose();
+    fabCollapsed.dispose();
   }
 
   @override
@@ -160,7 +165,9 @@ mixin _ServerList<W extends StatefulWidget> on State<W> {
     required Widget empty,
     required Widget noMatch,
     required bool filtered,
-    EdgeInsets padding = const EdgeInsets.fromLTRB(16, 0, 16, 96),
+    // R11: room under the last row for the floating button (56 px tall,
+    // 16 px from the edge), so it never has to sit over a row.
+    EdgeInsets padding = const EdgeInsets.fromLTRB(16, 0, 16, 112),
     String noun = 'rows',
   }) {
     final theme = Theme.of(context);
@@ -168,6 +175,10 @@ mixin _ServerList<W extends StatefulWidget> on State<W> {
     final loadingFirst = rows.loading && list.isEmpty && rows.error == null;
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
+        if (notification.depth == 0 &&
+            notification.metrics.axis == Axis.vertical) {
+          fabCollapsed.value = notification.metrics.pixels > 24;
+        }
         if (!numbered && notification.metrics.extentAfter < 600) {
           rows.loadMore();
         }

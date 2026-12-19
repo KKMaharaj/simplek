@@ -6,7 +6,8 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -758,18 +759,34 @@ class CreateButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon = Icons.add,
+    this.collapsed,
   });
   final String label;
   final VoidCallback? onPressed;
   final IconData icon;
 
+  /// R11 (20 Dec 2026): true while the list is scrolled away from its top;
+  /// the button is then a round "+" so it covers less of the rows.
+  final ValueListenable<bool>? collapsed;
+
   @override
-  Widget build(BuildContext context) => FloatingActionButton.extended(
-    heroTag: null,
-    onPressed: onPressed,
-    icon: Icon(icon),
-    label: Text(label, maxLines: 1),
-  );
+  Widget build(BuildContext context) {
+    final collapsed = this.collapsed;
+    Widget button(bool small) => FloatingActionButton.extended(
+      heroTag: null,
+      onPressed: onPressed,
+      tooltip: small ? label : null,
+      isExtended: !small,
+      extendedPadding: small ? const EdgeInsets.all(16) : null,
+      icon: Icon(icon),
+      label: Text(label, maxLines: 1),
+    );
+    if (collapsed == null) return button(false);
+    return ValueListenableBuilder<bool>(
+      valueListenable: collapsed,
+      builder: (_, small, _) => button(small),
+    );
+  }
 }
 
 /// Empty list: a short message and the next action.
