@@ -379,27 +379,49 @@ class AppLockAfterChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: AppLock.lockAfterMinutes,
-    builder: (context, minutes, _) => ListTile(
-      leading: const Icon(Icons.timer_outlined),
-      title: const Text('Lock after'),
-      trailing: DropdownButton<int>(
-        key: const ValueKey('app-lock-after'),
-        value: minutes,
-        underline: const SizedBox.shrink(),
-        items: [
-          for (final (value, label) in AppLock.lockAfterChoices)
-            DropdownMenuItem(
-              value: value,
-              child: Text(
-                value == AppLock.defaultLockAfterMinutes
-                    ? '$label (default)'
-                    : label,
+    // R7 (20 Dec 2026): the label on its own line and the choice under
+    // it, full width, so neither is squeezed on a narrow phone.
+    builder: (context, minutes, _) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.timer_outlined,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-            ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  'Lock after',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            key: const ValueKey('app-lock-after'),
+            initialValue: minutes,
+            isExpanded: true,
+            items: [
+              for (final (value, label) in AppLock.lockAfterChoices)
+                DropdownMenuItem(
+                  value: value,
+                  child: Text(
+                    value == AppLock.defaultLockAfterMinutes
+                        ? '$label (default)'
+                        : label,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) AppLock.setLockAfter(value);
+            },
+          ),
         ],
-        onChanged: (value) {
-          if (value != null) AppLock.setLockAfter(value);
-        },
       ),
     ),
   );

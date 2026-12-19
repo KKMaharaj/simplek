@@ -110,14 +110,16 @@ const sizes = [
 /// One screen: [tab] opens it; [go] then taps to the place to check.
 typedef Go = Future<void> Function(WidgetTester tester, bool phone);
 
-void screen(String name, int tab, [Go? go]) {
+void screen(String name, int tab, [Go? go, double tall = 0]) {
   final only = _only;
   if (only != null && !only.split(',').contains(name)) return;
   for (final (width, size) in sizes) {
     for (final dark in [false, true]) {
       final id = '$name-$width-${dark ? 'dark' : 'light'}';
       testWidgets(id, skip: !_enabled, (tester) async {
-        tester.view.physicalSize = size;
+        tester.view.physicalSize = tall > 0
+            ? Size(size.width, tall)
+            : size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         DesignSettings.destination.value = tab;
@@ -130,22 +132,31 @@ void screen(String name, int tab, [Go? go]) {
           final text = details.exceptionAsString();
           _problems.add('$id: ${text.split('\n').first}');
         };
-        addTearDown(() => FlutterError.onError = previous);
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: _boundary,
-            child: const MyApp(home: AuthGate()),
-          ),
-        );
-        await _settle(tester);
-        BusinessSettings.themeMode.value = dark
-            ? ThemeMode.dark
-            : ThemeMode.light;
-        await _settle(tester, frames: 5);
-        if (go != null) await go(tester, size.width < 600);
-        await _settle(tester, frames: 10);
-        await _shot(tester, id);
-        await _finish(tester);
+        try {
+          await tester.pumpWidget(
+            RepaintBoundary(
+              key: _boundary,
+              child: const MyApp(home: AuthGate()),
+            ),
+          );
+          await _settle(tester);
+          BusinessSettings.themeMode.value = dark
+              ? ThemeMode.dark
+              : ThemeMode.light;
+          await _settle(tester, frames: 5);
+          if (go != null) {
+            try {
+              await go(tester, size.width < 600);
+            } catch (error) {
+              _problems.add('$id: could not get there: $error');
+            }
+          }
+          await _settle(tester, frames: 10);
+          await _shot(tester, id);
+          await _finish(tester);
+        } finally {
+          FlutterError.onError = previous;
+        }
       });
     }
   }
@@ -167,7 +178,7 @@ Future<void> scrollTo(WidgetTester tester, Pattern text) async {
   final finder = text is String
       ? find.text(text)
       : find.textContaining(text);
-  for (var n = 0; n < 40 && finder.evaluate().isEmpty; n++) {
+  for (var n = 0; n < 25 && finder.evaluate().isEmpty; n++) {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
     await _settle(tester, frames: 2);
   }
@@ -224,7 +235,6 @@ void main() {
   screen('more', 4);
   screen('reports', 7);
   screen('history', 2, (tester, phone) => tapText(tester, 'Hotel Sahyadri'));
-  screen('settings', 8);
-  screen('settings-lock', 8, (tester, phone) => scrollTo(tester, 'Lock after'));
-  screen('settings-address', 8, (tester, phone) => scrollTo(tester, RegExp('PIN code')));
+  // Settings in one tall picture, so every row can be checked.
+  screen('settings', 8, null, 7000);
 }

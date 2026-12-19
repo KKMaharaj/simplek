@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simplek/district_names.dart';
 import 'package:simplek/india_states.dart';
+import 'package:simplek/app_lock.dart';
 import 'package:simplek/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simplek/app_theme.dart';
@@ -306,6 +307,43 @@ void main() {
         }
       }
     });
+  });
+
+  group('R7: Settings → Lock after', () {
+    for (final width in [360.0, 390.0]) {
+      for (final dark in [false, true]) {
+        testWidgets('label on its own line, choice under it, ${width.toInt()} px '
+            '${dark ? 'dark' : 'light'}', (tester) async {
+          tester.view.physicalSize = Size(width, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: simplekTheme(dark ? Brightness.dark : Brightness.light),
+              home: const Scaffold(
+                body: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Card(child: AppLockAfterChoice()),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final label = tester.getRect(find.text('Lock after'));
+          final choice = tester.getRect(
+            find.byKey(const ValueKey('app-lock-after')),
+          );
+          // One line of text, not one letter per line.
+          expect(label.height, lessThan(30));
+          expect(label.width, greaterThan(60));
+          // The choice sits under the label, nearly the full width.
+          expect(choice.top, greaterThanOrEqualTo(label.bottom));
+          expect(choice.width, greaterThan(width - 80));
+          expect(find.textContaining('(default)'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   });
 
   group('R2: the floating button', () {
