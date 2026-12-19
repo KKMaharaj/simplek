@@ -2247,6 +2247,19 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
         return;
       }
       final made = await AccountantInvites.link(id);
+      if (how == 'copy') {
+        // Owner's request, 19 Dec 2026: the link itself, to paste anywhere.
+        await Clipboard.setData(ClipboardData(text: '${made['link']}'));
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Invite link copied. It works once, within 7 days. Resend '
+              'invite makes a new link and stops this one.',
+            ),
+          ),
+        );
+        return;
+      }
       final text = accountantInviteMessage(
         '${made['business_name'] ?? 'my business'}',
         '${made['link']}',
@@ -2395,6 +2408,10 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
                                   const PopupMenuItem(
                                     value: 'sms',
                                     child: Text('Send by SMS'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'copy',
+                                    child: Text('Copy invite link'),
                                   ),
                                   const PopupMenuItem(
                                     value: 'email',

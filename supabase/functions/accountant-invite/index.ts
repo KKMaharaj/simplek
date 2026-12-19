@@ -189,7 +189,12 @@ Deno.serve(async (request) => {
   let emailed = false;
   let message = '';
   try {
-    if (!invite.has_account) {
+    // Supabase's own invite also goes again to an account that was invited
+    // but never finished (no password): has_account alone would skip it,
+    // and Resend would send nothing until Integrations → Email is set up.
+    const found = await admin.rpc('auth_user_for_email', { p_email: invite.email });
+    const hasPassword = (found.data as { has_password?: boolean } | null)?.has_password === true;
+    if (!hasPassword) {
       // Supabase's invite: "Invite user" template, the project's SMTP. The
       // template's button goes to {{ .RedirectTo }} (this link); see NOTES.md.
       const sent = await admin.auth.admin.inviteUserByEmail(invite.email, {
@@ -211,13 +216,13 @@ Deno.serve(async (request) => {
         subject,
         `${invite.business_name} has added you as their accountant on Simplek, so you can ` +
           `view their invoices, GST reports and Tally export.\n\nOpen Simplek: ${link}\n\n` +
-          (invite.has_account
+          (hasPassword
             ? 'Log in with your Simplek account; the company is in My clients.'
             : 'The link works once and expires in 7 days.'),
         `<p>${escapeHtml(invite.business_name)} has added you as their accountant on Simplek, ` +
           `so you can view their invoices, GST reports and Tally export.</p>` +
           button('Open Simplek', link) +
-          `<p>${invite.has_account
+          `<p>${hasPassword
             ? 'Log in with your Simplek account; the company is in My clients.'
             : 'The link works once and expires in 7 days.'}</p>`,
       );

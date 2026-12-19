@@ -111,9 +111,15 @@ String inviteReturnUrl(String base, String token) {
       .toString();
 }
 
+/// The invite code in a link's `accept` value. A link copied from a
+/// message can pick up a full stop or other text at its end.
+String inviteToken(String raw) =>
+    RegExp(r'[0-9a-f]{64}').firstMatch(raw.toLowerCase())?.group(0) ?? raw;
+
 /// An invite link opened in the web app (`?accept=<token>`).
-Future<void> openAccountantInvite(BuildContext context, String token) async {
+Future<void> openAccountantInvite(BuildContext context, String raw) async {
   UrlState.drop('accept');
+  final token = inviteToken(raw);
   Future<void> tell(String title, String message) => showDialog<void>(
     context: context,
     builder: (dialog) => AlertDialog(
@@ -229,7 +235,8 @@ Future<void> openAccountantInvite(BuildContext context, String token) async {
     default:
       await tell(
         'This invite link is not valid',
-        'Ask the business owner to resend the invite.',
+        'It may be an older link: when an invite is resent, only the newest '
+            'link works. Ask the business owner for the newest link.',
       );
   }
 }

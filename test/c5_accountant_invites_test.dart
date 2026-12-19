@@ -30,6 +30,15 @@ void main() {
     );
   });
 
+  test('a copied link with extra text at its end still opens', () {
+    final code = 'ab' * 32;
+    expect(inviteToken(code), code);
+    expect(inviteToken('$code.'), code);
+    expect(inviteToken('$code%20thanks'), code);
+    expect(inviteToken(code.toUpperCase()), code);
+    expect(inviteToken('short'), 'short');
+  });
+
   test('the sign-in link for an invite comes back with the invite', () {
     // 19 Dec 2026: the invite link alone lets nobody in; the accountant
     // proves the email, and the same invite is then used.
