@@ -83,57 +83,38 @@ Future<Map<String, dynamic>> _lookupGstin(String gstin) async {
   }
 }
 
-/// One post office returned by the PIN code lookup.
-class _PostOffice {
-  const _PostOffice(this.name, this.block, this.district, this.state);
-  final String name, block, district, state;
-
-  /// The town to suggest for City: the block (taluk) when India Post gives
-  /// one, else the district.
-  String get city {
-    final clean = block.trim();
-    return clean.isEmpty || clean.toUpperCase() == 'NA'
-        ? _titleCase(district.toLowerCase())
-        : _titleCase(clean.toLowerCase());
-  }
-}
-
-Future<List<_PostOffice>> _lookupPincode(String pincode) async {
+/// The post offices for [pincode], from the `pincode-lookup` edge function.
+/// R5: gives up after 5 seconds; any failure (no internet, not found, the
+/// service down) throws a [StateError] with [pincodeNotFound].
+Future<List<PostOffice>> _lookupPincode(String pincode) async {
   try {
     final response = await Supabase.instance.client.functions
         .invoke('pincode-lookup', body: {'pincode': pincode})
-        .timeout(const Duration(seconds: 10));
+        .timeout(const Duration(seconds: 5));
     final body = response.data;
-    if (body is! Map || body['success'] != true) {
-      throw StateError(
-        body is Map
-            ? body['error']?.toString() ?? _pincodeNotFound
-            : _pincodeNotFound,
-      );
+    if (body is! Map || body['success'] != true || body['offices'] is! List) {
+      throw StateError(pincodeNotFound);
     }
-    return [
+    final offices = [
       for (final office in (body['offices'] as List).cast<Map>())
-        _PostOffice(
+        PostOffice(
           office['name']?.toString() ?? '',
           office['block']?.toString() ?? '',
           office['district']?.toString() ?? '',
           office['state']?.toString() ?? '',
         ),
     ];
-  } on FunctionException catch (error) {
-    throw StateError(
-      error.details is Map
-          ? error.details['error']?.toString() ?? _pincodeNotFound
-          : _pincodeNotFound,
-    );
-  } on TimeoutException {
-    throw StateError(
-      'The PIN code service did not answer. Tap Retry, or fill the address by hand.',
-    );
+    if (offices.isEmpty) throw StateError(pincodeNotFound);
+    return offices;
+  } catch (error) {
+    if (error is StateError) rethrow;
+    throw StateError(pincodeNotFound);
   }
 }
 
-const _pincodeNotFound = "We couldn't find this PIN code; please check it.";
+/// R5: the one message for a PIN code that can't be looked up.
+const pincodeNotFound =
+    "Couldn't find this PIN code. Choose the state and district yourself.";
 
 String? _pincodeError(String value, {bool required = true}) {
   final pin = value.trim();
@@ -275,46 +256,50 @@ class _BusinessAddressFieldsState extends State<_BusinessAddressFields> {
       _lookupFailed = false;
     });
     try {
+      await IndiaDistricts.load(
+        () => rootBundle.loadString(IndiaDistricts.assetPath),
+      );
       final offices = await _lookupPincode(pin);
       if (!mounted) return;
-      var office = offices.first;
-      if (offices.length > 1) {
-        final chosen = await showDialog<_PostOffice>(
+      final found = PinAddress.from(offices);
+      // A GST business's state comes from its GSTIN: a PIN in another state
+      // fills nothing but says so.
+      final locked = widget.lockedState;
+      if (found.state == null ||
+          (locked != null && found.state != locked)) {
+        setState(() {
+          _lookupFailed = true;
+          _lookupMessage = found.state == null
+              ? pincodeNotFound
+              : 'This PIN code is in ${found.state}, but your GSTIN is from $locked. Check the PIN code.';
+        });
+        return;
+      }
+      // R5: stop the spinner before any question.
+      setState(() => _lookingUp = false);
+      var district = found.district;
+      if (found.districts.length > 1) {
+        // Rare: the PIN crosses a district line. Choose between those only.
+        district = await showDialog<String>(
           context: context,
           builder: (dialogContext) => SimpleDialog(
-            title: Text('Choose the post office for $pin'),
+            title: Text('Which district is your address in?'),
             children: [
-              for (final option in offices)
+              for (final option in found.districts)
                 SimpleDialogOption(
                   onPressed: () => Navigator.of(dialogContext).pop(option),
-                  child: Text(
-                    '${option.name} · ${option.city}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(option),
                 ),
             ],
           ),
         );
-        if (chosen == null || !mounted) {
-          setState(() => _lookingUp = false);
-          return;
-        }
-        office = chosen;
+        if (!mounted) return;
       }
-      final foundState = stateNamed(office.state)?.name;
       setState(() {
-        _draft.city.text = office.city;
-        if (widget.lockedState == null && foundState != null) {
-          _draft.state = foundState;
-        }
-        final state = _draft.state;
-        final typed = state != null && IndiaDistricts.of(state).isEmpty;
-        final district = state == null
-            ? null
-            : typed
-            ? _titleCase(office.district.toLowerCase())
-            : IndiaDistricts.match(state, office.district);
+        _draft.state = found.state;
+        final city = found.cityFor(district) ??
+            (found.districts.isEmpty ? null : found.cityFor(found.districts.first));
+        if (city != null) _draft.city.text = city;
         _draft.district = district;
         _districtText.text = district ?? '';
         _lookupMessage = district == null
@@ -325,9 +310,7 @@ class _BusinessAddressFieldsState extends State<_BusinessAddressFields> {
       if (!mounted) return;
       setState(() {
         _lookupFailed = true;
-        _lookupMessage = error is StateError
-            ? error.message
-            : 'The PIN code service is not answering. Tap Retry, or fill the address by hand.';
+        _lookupMessage = error is StateError ? error.message : pincodeNotFound;
       });
     } finally {
       if (mounted) setState(() => _lookingUp = false);

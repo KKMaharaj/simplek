@@ -18,6 +18,7 @@ import 'signature_pad.dart';
 import 'image_editor.dart';
 
 import 'app_version.dart';
+import 'pin_address.dart';
 import 'offline/device_series.dart';
 import 'offline/local_queries.dart';
 import 'offline/local_tables.dart';

@@ -14,6 +14,10 @@ library;
 
 import 'dart:convert';
 
+import 'district_names.dart';
+
+export 'district_names.dart' show districtKey;
+
 class IndiaState {
   const IndiaState({
     required this.name,
@@ -123,6 +127,9 @@ IndiaState? stateNamed(String name) {
   for (final state in indiaStates) {
     if (_key(state.name) == key) return state;
   }
+  // R5: India Post's older names ("Orissa", "Pondicherry", "Daman & Diu").
+  final alias = stateAliases[districtKey(name)];
+  if (alias != null) return stateNamed(alias);
   return null;
 }
 
@@ -208,15 +215,18 @@ abstract final class IndiaDistricts {
     return code == null ? const [] : (_byGstCode[code] ?? const []);
   }
 
-  /// The district as spelt in the list, matching case and punctuation
-  /// loosely, or null when it isn't in [state].
+  /// The district as spelt in the list, or null when it isn't in [state].
+  /// Matches case and punctuation loosely, and (R5) the old or alternative
+  /// names India Post uses: "Shimoga" → "Shivamogga" (see
+  /// lib/district_names.dart).
   static String? match(String state, String district) {
-    final key = _key(district);
-    if (key.isEmpty) return null;
-    for (final name in of(state)) {
-      if (_key(name) == key) return name;
-    }
-    return null;
+    final code = gstStateCode(state);
+    return matchDistrictName(
+      of(state),
+      district,
+      aliases: districtAliases[code] ?? const {},
+      stateName: stateNamed(state)?.name ?? state,
+    );
   }
 }
 

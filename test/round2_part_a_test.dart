@@ -1,7 +1,15 @@
 // Change request of 20 Dec 2026 (round 2), Part A: bugs R1 to R7.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:simplek/district_names.dart';
+import 'package:simplek/india_states.dart';
+import 'package:simplek/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:simplek/app_theme.dart';
 import 'package:simplek/motion.dart';
+import 'package:simplek/pin_address.dart';
 import 'package:simplek/paging.dart';
 import 'package:simplek/ui_kit.dart';
 
@@ -114,6 +122,189 @@ void main() {
             .first,
       );
       expect(fade.opacity.value, 1);
+    });
+  });
+
+  group('R5: the PIN code fills State, District and City/Town', () {
+    setUpAll(() {
+      IndiaDistricts.loadFromJson(
+        File('assets/data/states_districts.json').readAsStringSync(),
+      );
+    });
+
+    test("the owner's list: old names map to the LGD district", () {
+      for (final (old, lgd) in [
+        ('Shimoga', 'Shivamogga'),
+        ('Mysore', 'Mysuru'),
+        ('Bangalore', 'Bengaluru Urban'),
+        ('Bangalore Rural', 'Bengaluru Rural'),
+        ('Belgaum', 'Belagavi'),
+        ('Gulbarga', 'Kalaburagi'),
+        ('Bellary', 'Ballari'),
+        ('Bijapur', 'Vijayapura'),
+        ('Tumkur', 'Tumakuru'),
+        ('Chikmagalur', 'Chikkamagaluru'),
+        ('Chamrajnagar', 'Chamarajanagar'),
+        ('Davangere', 'Davanagere'),
+        ('Bagalkot', 'Bagalkote'),
+        ('Chickballapur', 'Chikkaballapura'),
+        ('Ramanagar', 'Bengaluru South'),
+        ('Yadgiri', 'Yadgir'),
+        ('SHIVAMOGGA', 'Shivamogga'),
+        ('Dakshina Kannada', 'Dakshina Kannada'),
+        ('Udupi', 'Udupi'),
+      ]) {
+        expect(IndiaDistricts.match('Karnataka', old), lgd, reason: old);
+      }
+    });
+
+    test('other states, and names used in two states', () {
+      for (final (state, old, lgd) in [
+        ('Kerala', 'Trivandrum', 'Thiruvananthapuram'),
+        ('Kerala', 'Calicut', 'Kozhikode'),
+        ('Tamil Nadu', 'Tuticorin', 'Thoothukkudi'),
+        ('Tamil Nadu', 'Nilgiris', 'The Nilgiris'),
+        ('Tamil Nadu', 'Kanyakumari', 'Kanniyakumari'),
+        ('Maharashtra', 'Ahmednagar', 'Ahilyanagar'),
+        ('Maharashtra', 'Aurangabad', 'Chhatrapati Sambhajinagar'),
+        ('Maharashtra', 'Osmanabad', 'Dharashiv'),
+        ('Bihar', 'Aurangabad', 'Aurangabad'),
+        ('Chhattisgarh', 'Bijapur', 'Bijapur'),
+        ('Haryana', 'Gurgaon', 'Gurugram'),
+        ('Uttar Pradesh', 'Allahabad', 'Prayagraj'),
+        ('Uttar Pradesh', 'Faizabad', 'Ayodhya'),
+        ('Madhya Pradesh', 'Hoshangabad', 'Narmadapuram'),
+        ('Odisha', 'Cuttack', 'Kataka'),
+        ('Odisha', 'Balasore', 'Baleshwar'),
+        ('Andhra Pradesh', 'Anantapur', 'Ananthapuramu'),
+        ('Andhra Pradesh', 'Cuddapah', 'Y.s.r. Kadapa'),
+        ('Telangana', 'K.V.Rangareddy', 'Ranga Reddy'),
+        ('Gujarat', 'Kutch', 'Kachchh'),
+        ('Gujarat', 'Panchmahals', 'Panch Mahals'),
+        ('Punjab', 'Mohali', 'S.a.s Nagar'),
+        ('West Bengal', 'Calcutta', 'Kolkata'),
+        ('West Bengal', 'North 24 Parganas', 'North 24 Parganas'),
+        ('Delhi', 'South Delhi', 'South'),
+        ('Delhi', 'New Delhi', 'New Delhi'),
+        ('Jharkhand', 'East Singhbhum', 'East Singhbum'),
+        ('Rajasthan', 'Chittaurgarh', 'Chittorgarh'),
+      ]) {
+        expect(IndiaDistricts.match(state, old), lgd, reason: '$state $old');
+      }
+    });
+
+    test('near spellings match; unrelated names do not', () {
+      expect(IndiaDistricts.match('Kerala', 'Pathanamthita'), 'Pathanamthitta');
+      expect(IndiaDistricts.match('Tamil Nadu', 'Tiruchirapalli'),
+          'Tiruchirappalli');
+      expect(IndiaDistricts.match('Karnataka', 'Bhadravathi'), isNull);
+      expect(IndiaDistricts.match('Karnataka', 'Sagar'), isNull);
+      expect(IndiaDistricts.match('Karnataka', ''), isNull);
+    });
+
+    test("India Post's old state names are known", () {
+      expect(stateNamed('Orissa')?.name, 'Odisha');
+      expect(stateNamed('Pondicherry')?.name, 'Puducherry');
+      expect(stateNamed('Chattisgarh')?.name, 'Chhattisgarh');
+      expect(stateNamed('Daman & Diu')?.name,
+          'Dadra and Nagar Haveli and Daman and Diu');
+      expect(districtKey('S.A.S. Nagar'), 'sasnagar');
+    });
+
+    test('577201: Karnataka, Shivamogga, City Shivamogga, no post office list',
+        () {
+      // As India Post answers for 577201 (the owner's picture).
+      final found = PinAddress.from([
+        for (final name in [
+          'Jayanagar ND',
+          'Ravindranagr-shimoga',
+          'Shimoga',
+          'Shimoga Ambedkarnagar',
+          'Shimoga District Office',
+          'Shimoga Railway Station',
+        ])
+          PostOffice(name, 'Shimoga', 'Shimoga', 'Karnataka'),
+      ]);
+      expect(found.state, 'Karnataka');
+      expect(found.districts, ['Shivamogga']);
+      expect(found.district, 'Shivamogga');
+      expect(found.cityFor(), 'Shivamogga');
+    });
+
+    test('the taluk is the town; "NA" falls back to the district', () {
+      final taluk = PinAddress.from([
+        const PostOffice('Bhadravathi', 'Bhadravathi', 'Shimoga', 'Karnataka'),
+        const PostOffice('New Town', 'Bhadravathi', 'Shimoga', 'Karnataka'),
+      ]);
+      expect(taluk.cityFor(), 'Bhadravathi');
+      final none = PinAddress.from([
+        const PostOffice('Kasba', 'NA', 'Mysore', 'Karnataka'),
+      ]);
+      expect(none.district, 'Mysuru');
+      expect(none.cityFor(), 'Mysuru');
+    });
+
+    test('two districts for one PIN: those two only, to choose from', () {
+      final found = PinAddress.from([
+        const PostOffice('A', 'Hosanagara', 'Shimoga', 'Karnataka'),
+        const PostOffice('B', 'Hosanagara', 'Shimoga', 'Karnataka'),
+        const PostOffice('C', 'Koppa', 'Chikmagalur', 'Karnataka'),
+      ]);
+      expect(found.districts, ['Shivamogga', 'Chikkamagaluru']);
+      expect(found.district, isNull);
+      expect(found.cityFor('Chikkamagaluru'), 'Koppa');
+    });
+
+    test('an unknown state fills nothing', () {
+      final found = PinAddress.from([
+        const PostOffice('X', 'Y', 'Z', 'Atlantis'),
+      ]);
+      expect(found.state, isNull);
+      expect(found.districts, isEmpty);
+    });
+
+    testWidgets('no server: the spinner stops and says what to do',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: simplekTheme(Brightness.dark),
+          home: const BusinessOnboardingPage(
+            ownerName: 'Akshay',
+            businessName: 'Malnad Kitchen',
+            mobile: '9036426630',
+            minimal: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pin = find.widgetWithText(TextFormField, '6 digits, e.g. 577201');
+      await tester.scrollUntilVisible(
+        pin,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(pin, '577201');
+      await tester.pump();
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(find.text(pincodeNotFound), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.textContaining('post office'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('every alias names a real LGD district of its state', () {
+      for (final MapEntry(key: code, value: aliases)
+          in districtAliases.entries) {
+        final state = stateForGstCode(code)!.name;
+        final list = IndiaDistricts.of(state);
+        for (final lgd in aliases.values) {
+          expect(list, contains(lgd), reason: '$state: $lgd');
+        }
+      }
     });
   });
 
