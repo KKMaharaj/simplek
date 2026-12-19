@@ -352,3 +352,11 @@ Version **1.9.1 (build 20261220)**. No database change. `flutter analyze` clean,
 | W3 | Supabase allows sign-in links back to simplek.in/app | Done by the owner 16 Dec (redirect URLs and Site URL). **Needs hand test:** sign up and reset a password on simplek.in/app | Supabase → Authentication → URL Configuration |
 | W4 | simplek.pages.dev sends every page to the same page on simplek.in, invite links included; the normal deploy goes only to the company account | Done (checked live 16 Dec) | https://simplek.pages.dev |
 | W5 | www.simplek.in sends people to simplek.in (it opens the same site now) | Not started | Cloudflare → simplek.in → Rules |
+
+### Accountant invite: prove the email first (owner's chat request, 19 Dec 2026)
+
+Version **1.9.2 (build 20261221)**. No database change. `flutter analyze` clean, `flutter test` 351 pass, 24 skipped; function tests 27 pass.
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
+| V1 | Opening an invite link no longer signs anyone in by itself: for an email without a password, Simplek emails a sign-in link to the invited address first, and the invite is used only by someone signed in as that email. The business owner opening their own link is not let in | Done in code and tests (`supabase/functions/accountant-invite/accept_test.ts`, `test/c5_accountant_invites_test.dart`); **Owner's step:** deploy `accountant-invite` again. **Needs hand test:** invite a second email of your own, open the link, confirm by email | More → Accountant access → Give access |

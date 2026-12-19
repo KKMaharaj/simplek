@@ -187,12 +187,15 @@
   sent through Admin → Integrations → Email, which isn't filled in yet. Enter
   the same SMTP you set up in Supabase (port 465) or a Brevo key. Until then
   the app says the email couldn't be sent and offers WhatsApp/SMS.
-- **C5, who holds the link can set the password.** The WhatsApp/SMS invite
-  carries the same single-use link as the email, so whoever opens it first
-  chooses the password for that email (only for an email with no Simplek
-  account yet). The real owner of the email can always take it back with
-  Forgot password. Fully automatic WhatsApp/SMS needs a paid provider (later,
-  in Admin → Integrations → WhatsApp).
+- **C5, the invite link alone lets nobody in** (owner's decision, 19 Dec
+  2026; was: whoever opened it first chose the password). The business owner
+  holds every link, so it isn't proof of the accountant's email. Opening it
+  now asks "Confirm your email"; Simplek emails a sign-in link to the
+  invited address (Supabase's Magic Link / Confirm signup email), and only
+  someone signed in as that email uses the invite and sets a password. It
+  must be opened in the same browser. Accounts with a password just log in,
+  as before. Fully automatic WhatsApp/SMS needs a paid provider (later, in
+  Admin → Integrations → WhatsApp).
 - **C8, admin login without the two-step code** (your decision of 9 Dec) is
   live on the server: the admin area asks for your password again, locks for
   15 minutes after 5 wrong passwords and logs every try. The login alert

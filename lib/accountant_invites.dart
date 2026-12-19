@@ -100,6 +100,17 @@ abstract final class MyClients {
   static final hasOwnBusiness = ValueNotifier(true);
 }
 
+/// Where the sign-in link for an invite returns: the web app with the same
+/// invite, so it is used once the accountant is signed in. Off the web the
+/// link opens the app, which has no invite to carry.
+String inviteReturnUrl(String base, String token) {
+  if (!base.startsWith('http')) return base;
+  final uri = Uri.parse(base);
+  return uri
+      .replace(queryParameters: {...uri.queryParameters, 'accept': token})
+      .toString();
+}
+
 /// An invite link opened in the web app (`?accept=<token>`).
 Future<void> openAccountantInvite(BuildContext context, String token) async {
   UrlState.drop('accept');
@@ -136,17 +147,65 @@ Future<void> openAccountantInvite(BuildContext context, String token) async {
   final email = result['email']?.toString() ?? '';
   switch (result['status']) {
     case 'ok':
-      final auth = Supabase.instance.client.auth;
-      if (auth.currentUser != null &&
-          auth.currentUser!.email?.toLowerCase() != email) {
-        await auth.signOut(scope: SignOutScope.local);
+      // Back from the sign-in link, as the invited email: the server has
+      // asked for a password; AuthGate shows "Set a new password", then My
+      // clients. (An older server answers 'ok' to anyone: then there's no
+      // session here, and nothing is let in.)
+      if (Supabase.instance.client.auth.currentSession == null) {
+        await tell(
+          'Could not open the invite',
+          'Please open the link again in a minute.',
+        );
+        return;
       }
-      // Opening the link is the proof: signed in, then "Set a new password"
-      // and My clients follow (AuthGate).
-      await auth.verifyOTP(
-        type: OtpType.magiclink,
-        tokenHash: result['token_hash'].toString(),
+      await Supabase.instance.client.auth.refreshSession();
+    case 'verify':
+      // 19 Dec 2026: the link alone lets nobody in. A sign-in link goes to
+      // the invited inbox and comes back here with the invite.
+      final send = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Confirm your email'),
+          content: Text(
+            "To keep $business's data safe, we'll email a sign-in link to "
+            '$email. Open it on this device to finish.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Send link'),
+            ),
+          ],
+        ),
       );
+      if (send != true || !context.mounted) return;
+      final auth = Supabase.instance.client.auth;
+      try {
+        if (auth.currentUser != null) {
+          await auth.signOut(scope: SignOutScope.local);
+        }
+        await auth.signInWithOtp(
+          email: email,
+          shouldCreateUser: true,
+          emailRedirectTo: inviteReturnUrl(_authRedirectUrl, token),
+        );
+      } catch (error) {
+        if (context.mounted) {
+          await tell('Could not send the email', signupEmailError(error));
+        }
+        return;
+      }
+      if (context.mounted) {
+        await tell(
+          'Check your email',
+          'We sent a sign-in link to $email. Open it on this device, in this '
+              'browser, to join $business on Simplek.',
+        );
+      }
     case 'existing':
       final preferences = await SharedPreferences.getInstance();
       await preferences.setString('auth_remembered_email', email);

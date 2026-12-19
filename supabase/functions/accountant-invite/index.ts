@@ -9,14 +9,16 @@
 // POST { action: 'remove', access_id }  (owner)  ends access at once and
 //   emails "{Business} has removed your access on Simplek".
 // POST { action: 'accept', token }  (anyone with the link)  works once, within
-//   7 days. A new accountant is signed in (a one-time sign-in code comes back
-//   for the app) and asked to set a password; an existing account is sent to
-//   log in.
+//   7 days. An account with a password is sent to log in. Otherwise the link
+//   alone lets nobody in (19 Dec 2026): it answers 'verify', the app emails a
+//   sign-in link to the invited address, and the accountant comes back signed
+//   in as that email; only then is the invite used and a password asked for.
 //
 // Owner checks run in the database with the caller's own token; the service
 // role is used only for the account steps.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
+import { acceptStep, tokenHash } from './accept.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -93,37 +95,53 @@ Deno.serve(async (request) => {
   if (action === 'accept') {
     const token = String(body.token ?? '');
     if (!/^[0-9a-f]{64}$/.test(token)) return reply({ status: 'unknown' });
+    // Look first; the invite is only used once the step below allows it.
+    const looked = await admin
+      .from('business_access')
+      .select('owner_id, accountant_email, invite_used_at, invite_expires_at')
+      .eq('invite_token_hash', await tokenHash(token))
+      .maybeSingle();
+    if (looked.error) return reply({ error: looked.error.message }, 500);
+    const row = looked.data as {
+      owner_id: string; accountant_email: string; invite_used_at: string | null; invite_expires_at: string;
+    } | null;
+    if (!row) return reply({ status: 'unknown' });
+    const profile = await admin
+      .from('business_profiles')
+      .select('business_name')
+      .eq('user_id', row.owner_id)
+      .maybeSingle();
+    const businessName = String(profile.data?.business_name ?? '').trim() || 'your client';
+    if (row.invite_used_at) return reply({ status: 'used', business_name: businessName });
+    if (new Date(row.invite_expires_at) <= new Date()) {
+      return reply({ status: 'expired', business_name: businessName });
+    }
+    const email = row.accountant_email;
+    const found = await admin.rpc('auth_user_for_email', { p_email: email });
+    const user = (found.data ?? null) as { id: string; has_password: boolean } | null;
+    // Who is asking: an accountant back from the sign-in link sent to their
+    // inbox, or anyone else (no login, or the business owner's own login).
+    const jwt = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const caller = jwt ? (await admin.auth.getUser(jwt)).data.user : null;
+    const step = acceptStep({ inviteEmail: email, hasPassword: user?.has_password === true, callerEmail: caller?.email });
+    if (step === 'verify') {
+      // The app sends a sign-in link to this email; it comes back here signed in.
+      return reply({ status: 'verify', email, business_name: businessName });
+    }
     const accepted = await admin.rpc('accept_accountant_invite', { p_token: token });
     if (accepted.error) return reply({ error: accepted.error.message }, 500);
     const result = accepted.data as Record<string, string>;
     if (result.status !== 'ok') return reply(result);
-    const email = result.email;
-    const found = await admin.rpc('auth_user_for_email', { p_email: email });
-    const user = (found.data ?? null) as { id: string; has_password: boolean } | null;
-    if (user?.has_password) {
+    if (step === 'existing') {
       // An existing account logs in as usual; the company is in My clients.
-      return reply({ status: 'existing', email, business_name: result.business_name });
+      return reply({ status: 'existing', email, business_name: businessName });
     }
-    const metadata = { must_change_password: true, accountant_invite: true };
-    if (user) {
-      const updated = await admin.auth.admin.updateUserById(user.id, {
-        email_confirm: true,
-        user_metadata: metadata,
-      });
-      if (updated.error) return reply({ error: updated.error.message }, 500);
-    } else {
-      const created = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: metadata });
-      if (created.error) return reply({ error: created.error.message }, 500);
-    }
-    // Opening the emailed or shared link is the proof: sign in straight away.
-    const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
-    if (link.error) return reply({ error: link.error.message }, 500);
-    return reply({
-      status: 'ok',
-      email,
-      business_name: result.business_name,
-      token_hash: link.data.properties.hashed_token,
+    // Signed in as the invited email, proven by its inbox: choose a password.
+    const updated = await admin.auth.admin.updateUserById(caller!.id, {
+      user_metadata: { must_change_password: true, accountant_invite: true },
     });
+    if (updated.error) return reply({ error: updated.error.message }, 500);
+    return reply({ status: 'ok', email, business_name: businessName });
   }
 
   // The rest is for the business owner.

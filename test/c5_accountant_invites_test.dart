@@ -30,6 +30,24 @@ void main() {
     );
   });
 
+  test('the sign-in link for an invite comes back with the invite', () {
+    // 19 Dec 2026: the invite link alone lets nobody in; the accountant
+    // proves the email, and the same invite is then used.
+    expect(
+      inviteReturnUrl('https://simplek.in/app/', 'abc'),
+      'https://simplek.in/app/?accept=abc',
+    );
+    expect(
+      inviteReturnUrl('https://simplek.in/app/?tab=home', 'abc'),
+      'https://simplek.in/app/?tab=home&accept=abc',
+    );
+    // Off the web the link opens the app itself.
+    expect(
+      inviteReturnUrl('simplek://login-callback/', 'abc'),
+      'simplek://login-callback/',
+    );
+  });
+
   test('the WhatsApp and SMS invite carries the link', () {
     final text = accountantInviteMessage(
       'Malnad Kitchen',
