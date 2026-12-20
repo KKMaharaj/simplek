@@ -536,3 +536,113 @@ Map<String, dynamic> localHomeSummary({
     ],
   };
 }
+
+/// R12: an invoice's one state, as the server's `invoice_list` works it
+/// out: draft, cancelled, paid, overdue (money still due after the due
+/// date), part_paid or unpaid.
+String invoiceListState(LocalRow invoice, DateTime today) {
+  final status = invoice['status']?.toString() ?? '';
+  if (status == 'draft') return 'draft';
+  if (status == 'cancelled') return 'cancelled';
+  if (status == 'paid' || Paise.parse(invoice['balance_amount']).value <= 0) {
+    return 'paid';
+  }
+  final due = _day(invoice['due_date']);
+  if (due.isNotEmpty && due.compareTo(_dbDay(today)!) < 0) return 'overdue';
+  if (status == 'partial') return 'part_paid';
+  return 'unpaid';
+}
+
+/// R13: the Invoices list on the phone, the same as the server's
+/// `invoice_list` (supabase/migrations/20261221000002_invoice_list.sql):
+/// a page of rows, the count of each state, and the chosen state's count,
+/// total and money due.
+Map<String, dynamic> localInvoicePage(
+  Iterable<LocalRow> invoices, {
+  String state = 'all',
+  DateTime? from,
+  DateTime? to,
+  String customer = '',
+  String term = '',
+  bool gst = false,
+  required DateTime today,
+  String sort = 'newest',
+  int offset = 0,
+  int limit = 30,
+}) {
+  final start = _dbDay(from);
+  final end = _dbDay(to);
+  final who = customer.trim().toLowerCase();
+  final base =
+      [
+        for (final invoice in invoices)
+          if (invoice['deleted_at'] == null)
+            {...invoice, 'state': invoiceListState(invoice, today)},
+      ].where((invoice) {
+        final day = _day(invoice['invoice_date']);
+        if (start != null && day.compareTo(start) < 0) return false;
+        if (end != null && day.compareTo(end) > 0) return false;
+        if (who.isNotEmpty &&
+            '${invoice['customer_name'] ?? ''}'.trim().toLowerCase() != who) {
+          return false;
+        }
+        return _matches(invoice, [
+          'invoice_number',
+          'customer_name',
+          if (gst) 'customer_gstin',
+        ], term.trim());
+      }).toList();
+  final chosen = [
+    for (final invoice in base)
+      if (state == 'all' || invoice['state'] == state) invoice,
+  ];
+  int newest(LocalRow a, LocalRow b) {
+    final day = _day(b['invoice_date']).compareTo(_day(a['invoice_date']));
+    if (day != 0) return day;
+    return '${b['created_at'] ?? ''}'.compareTo('${a['created_at'] ?? ''}');
+  }
+
+  int money(LocalRow a, LocalRow b) => Paise.parse(
+    a['total_amount'],
+  ).value.compareTo(Paise.parse(b['total_amount']).value);
+  chosen.sort((a, b) {
+    final first = switch (sort) {
+      'oldest' => -newest(a, b),
+      'amount_desc' => money(b, a),
+      'amount_asc' => money(a, b),
+      'due' => () {
+        final x = _day(a['due_date']);
+        final y = _day(b['due_date']);
+        if (x.isEmpty || y.isEmpty) {
+          return x.isEmpty == y.isEmpty ? 0 : (x.isEmpty ? 1 : -1);
+        }
+        return x.compareTo(y);
+      }(),
+      'customer' =>
+        '${a['customer_name'] ?? ''}'.trim().toLowerCase().compareTo(
+          '${b['customer_name'] ?? ''}'.trim().toLowerCase(),
+        ),
+      _ => 0,
+    };
+    return first != 0 ? first : newest(a, b);
+  });
+  int count(String name) => base.where((i) => i['state'] == name).length;
+  return {
+    'rows': chosen.skip(offset).take(limit).toList(),
+    'total': chosen.length,
+    'amount': _sum(chosen, 'total_amount').inRupees,
+    'due': _sum([
+      for (final invoice in chosen)
+        if (const {'unpaid', 'overdue', 'part_paid'}.contains(invoice['state']))
+          invoice,
+    ], 'balance_amount').inRupees,
+    'counts': {
+      'all': base.length,
+      'unpaid': count('unpaid'),
+      'overdue': count('overdue'),
+      'part_paid': count('part_paid'),
+      'paid': count('paid'),
+      'draft': count('draft'),
+    },
+  };
+}

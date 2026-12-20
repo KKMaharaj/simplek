@@ -162,45 +162,50 @@ class SectionCard extends StatelessWidget {
   }
 }
 
-/// "● Paid": a small dot and the word, so colour is never the only signal.
+/// R12 (20 Dec 2026): "● Unpaid", "● Part paid": small coloured text with a
+/// dot, no pill and no extra row height. The word is always shown, so colour
+/// is never the only signal. Invoice statuses use the new names ("sent" is
+/// Unpaid, "partial" is Part paid); others (quotations, plans) keep theirs.
 class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});
   final String status;
 
+  /// The word shown for a stored status.
+  static String wordFor(String status) => switch (status.toLowerCase()) {
+    'sent' || 'unpaid' => InvoiceState.unpaid.word,
+    'partial' || 'part_paid' || 'part paid' => InvoiceState.partPaid.word,
+    '' => '',
+    final other => other[0].toUpperCase() + other.substring(1),
+  };
+
   @override
   Widget build(BuildContext context) {
-    final colors = statusColors(
-      status,
-      Theme.of(context).brightness == Brightness.dark,
-    );
-    final word = status.isEmpty
-        ? ''
-        : status[0].toUpperCase() + status.substring(1).toLowerCase();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final key = status.toLowerCase();
+    final color = switch (key) {
+      'sent' || 'unpaid' => invoiceStateColor(InvoiceState.unpaid, dark),
+      'partial' ||
+      'part_paid' ||
+      'part paid' => invoiceStateColor(InvoiceState.partPaid, dark),
+      'paid' || 'accepted' => invoiceStateColor(InvoiceState.paid, dark),
+      'overdue' ||
+      'expired' ||
+      'rejected' => invoiceStateColor(InvoiceState.overdue, dark),
+      _ => statusColors(status, dark).text,
+    };
+    return Text.rich(
+      TextSpan(
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: colors.text,
-              shape: BoxShape.circle,
-            ),
+          TextSpan(
+            text: '● ',
+            style: TextStyle(fontSize: 10, color: color),
           ),
-          const SizedBox(width: 5),
-          Text(
-            word,
-            maxLines: 1,
-            style: inter(12, FontWeight.w600, colors.text),
-          ),
+          TextSpan(text: wordFor(status)),
         ],
       ),
+      maxLines: 1,
+      softWrap: false,
+      style: inter(12.5, FontWeight.w600, color),
     );
   }
 }
@@ -229,15 +234,18 @@ class NoticeBox extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final (Color background, Color accent) = switch (tone) {
-      NoticeTone.info => dark
-          ? (const Color(0x337CCBFF), SimplekColors.sky)
-          : (SimplekColors.skyTint, SimplekColors.skyText),
-      NoticeTone.warning => dark
-          ? (const Color(0x33F26B1D), SimplekColors.orangeOnDark)
-          : (SimplekColors.orangeTint, SimplekColors.orangeText),
-      NoticeTone.error => dark
-          ? (const Color(0x33E5484D), SimplekColors.dangerOnDark)
-          : (const Color(0xFFFDECEC), SimplekColors.dangerText),
+      NoticeTone.info =>
+        dark
+            ? (const Color(0x337CCBFF), SimplekColors.sky)
+            : (SimplekColors.skyTint, SimplekColors.skyText),
+      NoticeTone.warning =>
+        dark
+            ? (const Color(0x33F26B1D), SimplekColors.orangeOnDark)
+            : (SimplekColors.orangeTint, SimplekColors.orangeText),
+      NoticeTone.error =>
+        dark
+            ? (const Color(0x33E5484D), SimplekColors.dangerOnDark)
+            : (const Color(0xFFFDECEC), SimplekColors.dangerText),
     };
     return Container(
       padding: const EdgeInsets.all(12),
@@ -377,7 +385,7 @@ class InitialTile extends StatelessWidget {
 class ListRowTile extends StatelessWidget {
   const ListRowTile({
     super.key,
-    required this.leading,
+    this.leading,
     required this.title,
     this.subtitle = '',
     this.trailingTop,
@@ -387,7 +395,9 @@ class ListRowTile extends StatelessWidget {
     this.showChevron = false,
   });
 
-  final Widget leading;
+  /// R11: lists of customers, items and documents have none (no letter
+  /// boxes); menus such as More keep their icons.
+  final Widget? leading;
   final String title;
   final String subtitle;
 
@@ -414,28 +424,22 @@ class ListRowTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
+            // R11: names wrap; the amount stays level with the first line.
+            crossAxisAlignment: leading == null
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
-              leading,
-              const SizedBox(width: 12),
+              if (leading != null) ...[leading!, const SizedBox(width: 12)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
-                    ),
+                    // R11: never cut with "…"; long names wrap.
+                    Text(title, style: theme.textTheme.titleMedium),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      Text(subtitle, style: theme.textTheme.bodySmall),
                     ],
                   ],
                 ),
@@ -1008,17 +1012,22 @@ enum InvoiceState {
 InvoiceState invoiceStateOf(Map<String, dynamic> row, {DateTime? today}) {
   final status = row['status']?.toString().toLowerCase() ?? '';
   if (status == 'draft') return InvoiceState.draft;
-  if (status == 'paid') return InvoiceState.paid;
+  final balance = num.tryParse('${row['balance_amount'] ?? ''}');
+  // As the server's invoice_list: nothing left to pay is Paid.
+  if (status == 'paid' || (balance != null && balance <= 0)) {
+    return InvoiceState.paid;
+  }
   final due = DateTime.tryParse('${row['due_date'] ?? ''}');
   final day = today ?? DateTime.now();
-  final balance = num.tryParse('${row['balance_amount'] ?? ''}');
   final owing = balance == null || balance > 0;
   if (status == 'overdue' ||
       (owing &&
           due != null &&
-          DateTime(due.year, due.month, due.day).isBefore(
-            DateTime(day.year, day.month, day.day),
-          ))) {
+          DateTime(
+            due.year,
+            due.month,
+            due.day,
+          ).isBefore(DateTime(day.year, day.month, day.day)))) {
     return InvoiceState.overdue;
   }
   if (status == 'partial') return InvoiceState.partPaid;
@@ -1041,13 +1050,12 @@ int daysOverdue(Map<String, dynamic> row, {DateTime? today}) {
 /// The text colour of a status: Unpaid grey, Part paid orange, Paid green,
 /// Overdue red (4.5:1 or more on cards and the page, light and dark).
 Color invoiceStateColor(InvoiceState state, bool dark) => switch (state) {
-  InvoiceState.paid =>
-    dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
+  InvoiceState.paid => dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
   InvoiceState.partPaid =>
     dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText,
   InvoiceState.overdue => SimplekColors.dangerFor(dark),
-  InvoiceState.unpaid || InvoiceState.draft =>
-    dark ? SimplekColors.darkMuted : SimplekColors.slate,
+  InvoiceState.unpaid ||
+  InvoiceState.draft => dark ? SimplekColors.darkMuted : SimplekColors.slate,
 };
 
 /// "● Unpaid", "● Overdue 12 days": small coloured text with a dot, never
@@ -1081,6 +1089,35 @@ class StatusText extends StatelessWidget {
         ],
       ),
       style: inter(size, FontWeight.w600, color),
+    );
+  }
+}
+
+/// R11: "Product" (orange) or "Service" (blue), a small text tag on an
+/// invoice's item card.
+class KindTag extends StatelessWidget {
+  const KindTag({super.key, required this.service});
+  final bool service;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final text = service
+        ? (dark ? SimplekColors.sky : SimplekColors.skyText)
+        : (dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText);
+    final fill = service
+        ? (dark ? const Color(0x337CCBFF) : SimplekColors.skyTint)
+        : (dark ? const Color(0x33F26B1D) : SimplekColors.orangeTint);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        service ? 'Service' : 'Product',
+        style: inter(11.5, FontWeight.w700, text),
+      ),
     );
   }
 }

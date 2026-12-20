@@ -514,6 +514,23 @@ abstract final class Sample {
           today: day('p_today'),
           days: (params['p_days'] as num?)?.toInt() ?? 7,
         );
+      case 'invoice_list':
+        // R13: the phone's own version of the list, on the sample data.
+        DateTime? date(String key) =>
+            params[key] == null ? null : DateTime.parse(params[key] as String);
+        return localInvoicePage(
+          invoices,
+          state: params['p_state'] as String? ?? 'all',
+          from: date('p_from'),
+          to: date('p_to'),
+          customer: params['p_customer'] as String? ?? '',
+          term: params['p_term'] as String? ?? '',
+          gst: params['p_with_gstin'] == true,
+          today: date('p_today') ?? today,
+          sort: params['p_sort'] as String? ?? 'newest',
+          offset: (params['p_offset'] as num?)?.toInt() ?? 0,
+          limit: (params['p_limit'] as num?)?.toInt() ?? 30,
+        );
       case 'dashboard_totals':
         var rows = _inRange(params);
         final customer = params['p_customer'] as String?;

@@ -4939,15 +4939,9 @@ class _CustomersPageState extends State<CustomersPage>
     final dark = theme.brightness == Brightness.dark;
     final name = customer['name'] as String? ?? 'Unnamed customer';
     final due = _dues[name.trim().toLowerCase()] ?? Paise.zero;
-    final gstin = BusinessSettings.isGstRegistered.value
-        ? (customer['gstin'] as String? ?? '')
-        : '';
-    final contact = [
-      (customer['phone'] as String?) ?? '',
-      if (gstin.isNotEmpty) 'GSTIN $gstin',
-    ].where((part) => part.isNotEmpty).join(' · ');
+    // R11: the second line is the mobile (the email when there is none).
+    final contact = ((customer['phone'] as String?) ?? '').trim();
     return ListRowTile(
-      leading: InitialTile(name),
       title: name,
       subtitle: contact.isEmpty
           ? (customer['email'] as String? ?? '')
@@ -4966,7 +4960,7 @@ class _CustomersPageState extends State<CustomersPage>
                   ? (dark
                         ? SimplekColors.orangeOnDark
                         : SimplekColors.orangeText)
-                  : (dark ? SimplekColors.sky : SimplekColors.skyText),
+                  : invoiceStateColor(InvoiceState.paid, dark),
             ),
           ),
           if (!BusinessAccess.readOnly)
@@ -5242,7 +5236,8 @@ class _CustomerHistoryPageState extends State<CustomerHistoryPage> {
                         number: '',
                         date: parseStoredDate(invoice['invoice_date']),
                         amount: Paise.parse(invoice['total_amount']).inRupees,
-                        status: invoice['status']?.toString() ?? 'draft',
+                        // R12: the same word as the Invoices list.
+                        status: invoiceStateOf(invoice).word,
                         waitingId: '${invoice['id']}',
                         onTap: () => _openInvoice(invoice),
                       ),
@@ -7715,9 +7710,6 @@ class _UnpaidInvoicePickerState extends State<_UnpaidInvoicePicker> {
                     children: [
                       for (final invoice in list)
                         ListRowTile(
-                          leading: InitialTile(
-                            invoice['customer_name']?.toString() ?? '',
-                          ),
                           title: invoice['customer_name']?.toString() ?? '',
                           subtitle:
                               '${invoice['invoice_number']} · ${screenDate(parseStoredDate(invoice['invoice_date']))}',
@@ -8069,7 +8061,8 @@ class _ReportsPageState extends State<ReportsPage> {
       invoice['customer_name'],
       if (_gst) invoice['customer_gstin'],
       if (_gst) invoice['place_of_supply'],
-      invoice['status'],
+      // R12: the words people see (Unpaid, Part paid, Overdue…).
+      invoiceStateOf(invoice).word,
       if (_gst) money('subtotal'),
       if (_gst) money('cgst_amount'),
       if (_gst) money('sgst_amount'),
@@ -10151,57 +10144,92 @@ class InvoiceHistoryPage extends StatefulWidget {
 
 class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
     with _ServerList<InvoiceHistoryPage> {
-  static const _filters = ['All', 'Unpaid', 'Partial', 'Paid', 'Drafts'];
+  // R13: the states (with counts on the chips) and the sort menu.
+  static const _states = [
+    ('all', 'All'),
+    ('unpaid', 'Unpaid'),
+    ('overdue', 'Overdue'),
+    ('part_paid', 'Part paid'),
+    ('paid', 'Paid'),
+    ('draft', 'Draft'),
+  ];
   static const _sorts = [
     ('newest', 'Newest first'),
     ('oldest', 'Oldest first'),
-    ('amount', 'Highest amount'),
-    ('due', 'Most due'),
+    ('amount_desc', 'Amount: high to low'),
+    ('amount_asc', 'Amount: low to high'),
+    ('due', 'Due date: soonest'),
+    ('customer', 'Customer A–Z'),
   ];
 
-  String _filter = 'All';
-  String _sort = 'newest';
-  DatePeriod _period = DatePeriod.all;
-  _Totals _totals = _Totals.empty;
-  _Totals _thisMonth = _Totals.empty;
+  // R13: filters and sort stay while the app is open.
+  static String _lastState = 'all';
+  static String _lastSort = 'newest';
+  static DatePeriod _lastPeriod = DatePeriod.all;
+  static String _lastCustomer = '';
+  static String _lastSearch = '';
+
+  String _filter = _lastState;
+  String _sort = _lastSort;
+  DatePeriod _period = _lastPeriod;
+  String _customer = _lastCustomer;
+  Map<String, int> _counts = const {};
+  ({int count, Paise amount, Paise due})? _summary;
 
   @override
   String get urlTab => 'invoices';
 
   @override
   Map<String, String> get urlFilters => {
-    'status': _filter == 'All' ? '' : _filter.toLowerCase(),
+    'status': _filter == 'all' ? '' : _filter,
     'sort': _sort == 'newest' ? '' : _sort,
+    'customer': _customer,
     ..._period.toUrl(),
   };
 
   @override
   void readUrlFilters(Map<String, String> params) {
-    final status = params['status'] ?? '';
-    _filter = _filters.firstWhere(
-      (filter) => filter.toLowerCase() == status,
-      orElse: () => 'All',
-    );
+    // Older addresses said "partial" and "drafts".
+    final status = switch (params['status'] ?? '') {
+      'partial' => 'part_paid',
+      'drafts' => 'draft',
+      final other => other,
+    };
+    _filter = _states.any((s) => s.$1 == status) ? status : 'all';
     _sort = _sorts.any((sort) => sort.$1 == params['sort'])
         ? params['sort']!
         : 'newest';
+    _customer = params['customer'] ?? '';
     _period = DatePeriod.fromUrl(params);
+    _remember();
+  }
+
+  void _remember() {
+    _lastState = _filter;
+    _lastSort = _sort;
+    _lastPeriod = _period;
+    _lastCustomer = _customer;
   }
 
   @override
   void initState() {
     super.initState();
+    search.text = _lastSearch;
     initServerList();
-    invoiceChanges.addListener(_loadTotals);
     _syncDrafts();
-    _loadTotals();
   }
 
   @override
   void dispose() {
-    invoiceChanges.removeListener(_loadTotals);
+    _lastSearch = search.text;
     disposeServerList();
     super.dispose();
+  }
+
+  void _changed(VoidCallback change) {
+    setState(change);
+    _remember();
+    filtersChanged();
   }
 
   /// Sends invoices saved offline, then shows the list again.
@@ -10229,103 +10257,133 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
     }
   }
 
-  /// "To collect" over all invoices, "Paid this month" over this month's.
-  Future<void> _loadTotals() async {
-    try {
-      final now = DateTime.now();
-      final results = await Future.wait([
-        _Totals.load(),
-        _Totals.load(
-          from: DateTime(now.year, now.month),
-          to: DateTime(now.year, now.month + 1, 0),
-        ),
-      ]);
-      if (mounted) {
-        setState(() {
-          _totals = results[0];
-          _thisMonth = results[1];
-        });
-      }
-    } catch (_) {
-      // The tiles keep their last values; the list shows its own error.
-    }
-  }
-
   @override
   Future<PageResult> fetchPage(int from, int to) async {
-    PostgrestFilterBuilder<PostgrestList> query = Supabase.instance.client
-        .from('invoices')
-        .select(
-          'id, invoice_number, customer_name, customer_gstin, invoice_date, due_date, status, total_amount, paid_amount, balance_amount, terms, place_of_supply, created_at, is_tax_invoice',
-        );
-    switch (_filter) {
-      case 'Unpaid':
-        query = query
-            .gt('balance_amount', 0)
-            .neq('status', 'cancelled')
-            .neq('status', 'draft');
-      case 'Drafts':
-        query = query.eq('status', 'draft');
-      case 'Partial':
-        query = query.eq('status', 'partial');
-      case 'Paid':
-        query = query.eq('status', 'paid');
-    }
-    if (_period.fromDb != null) {
-      query = query
-          .gte('invoice_date', _period.fromDb!)
-          .lte('invoice_date', _period.toDb!);
-    }
+    final today = DateUtils.dateOnly(DateTime.now());
     final term = _searchTerm(search.text);
-    if (term.isNotEmpty) {
-      query = query.or(
-        _ilikeAny([
-          'invoice_number',
-          'customer_name',
-          if (BusinessSettings.isGstRegistered.value) 'customer_gstin',
-        ], term),
-      );
-    }
-    final ordered = switch (_sort) {
-      'oldest' =>
-        query
-            .order('invoice_date', ascending: true)
-            .order('invoice_number', ascending: true),
-      'amount' =>
-        query
-            .order('total_amount', ascending: false)
-            .order('invoice_date', ascending: false),
-      'due' =>
-        query
-            .order('balance_amount', ascending: false)
-            .order('invoice_date', ascending: false),
-      _ =>
-        query
-            .order('invoice_date', ascending: false)
-            .order('invoice_number', ascending: false),
-    };
+    final gst = BusinessSettings.isGstRegistered.value;
+    Map<String, dynamic> result;
     try {
-      final page = await _pageOf(ordered, from, to);
+      final reply = await Supabase.instance.client
+          .rpc(
+            'invoice_list',
+            params: {
+              'p_state': _filter,
+              'p_from': _period.fromDb,
+              'p_to': _period.toDb,
+              'p_customer': _customer.isEmpty ? null : _customer,
+              'p_term': term.isEmpty ? null : term,
+              'p_with_gstin': gst,
+              'p_today': DatePeriod.dbDate(today),
+              'p_sort': _sort,
+              'p_offset': from,
+              'p_limit': to - from + 1,
+            },
+          )
+          .timeout(const Duration(seconds: 15));
       OfflineSync.servedLocally.value = false;
-      return page;
+      result = Map<String, dynamic>.from(reply as Map);
     } catch (error) {
-      // Part O3: offline, the phone's copy with the same filters and order.
+      // Part O3: offline, the phone's copy with the same rules.
       final copy = OfflineSync.localFor(error);
       if (copy == null) rethrow;
-      final rows = localInvoiceList(
+      result = localInvoicePage(
         copy.rows('invoices'),
-        filter: _filter,
+        state: _filter,
         from: _period.from,
         to: _period.to,
+        customer: _customer,
         term: term,
-        gst: BusinessSettings.isGstRegistered.value,
+        gst: gst,
+        today: today,
         sort: _sort,
-      );
-      return PageResult(
-        rows.skip(from).take(to - from + 1).toList(),
-        rows.length,
+        offset: from,
+        limit: to - from + 1,
       );
     }
+    final counts = Map<String, dynamic>.from(result['counts'] as Map? ?? {});
+    final total = (result['total'] as num?)?.toInt() ?? 0;
+    if (mounted) {
+      setState(() {
+        _counts = {
+          for (final e in counts.entries) e.key: (e.value as num).toInt(),
+        };
+        _summary = (
+          count: total,
+          amount: Paise.parse(result['amount']),
+          due: Paise.parse(result['due']),
+        );
+      });
+    }
+    return PageResult([
+      for (final row in (result['rows'] as List? ?? const []))
+        Map<String, dynamic>.from(row as Map),
+    ], total);
+  }
+
+  /// "4 unpaid invoices · ₹28,100 due", for the chips and filters chosen.
+  String _summaryText() {
+    final summary = _summary;
+    if (summary == null) return '';
+    final word = switch (_filter) {
+      'unpaid' => 'unpaid ',
+      'overdue' => 'overdue ',
+      'part_paid' => 'part-paid ',
+      'paid' => 'paid ',
+      'draft' => 'draft ',
+      _ => '',
+    };
+    final count =
+        '${summary.count} $word'
+        'invoice${summary.count == 1 ? '' : 's'}';
+    if (_filter == 'draft') return count;
+    if (summary.due.value > 0 && _filter != 'paid') {
+      return '$count · ${wholeRupees(summary.due.inRupees)} due';
+    }
+    return '$count · ${wholeRupees(summary.amount.inRupees)}';
+  }
+
+  /// The customers to filter by: every saved customer, by name.
+  Future<void> _chooseCustomer() async {
+    List<String> names;
+    try {
+      final rows = await Supabase.instance.client
+          .from('customers')
+          .select('name')
+          .order('name')
+          .timeout(const Duration(seconds: 15));
+      names = [for (final row in rows) '${row['name'] ?? ''}'.trim()];
+    } catch (error) {
+      final copy = OfflineSync.localFor(error);
+      if (copy == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                _connectionMessage(
+                  error,
+                  fallback: 'Unable to load customers.',
+                ),
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      names = [
+        for (final row in copy.rows('customers')) '${row['name'] ?? ''}'.trim(),
+      ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    }
+    names = names.where((name) => name.isNotEmpty).toSet().toList();
+    if (!mounted) return;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _CustomerFilterSheet(names: names),
+    );
+    if (chosen == null || !mounted) return;
+    _changed(() => _customer = chosen);
   }
 
   Future<void> _newInvoice() async {
@@ -10387,37 +10445,55 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
   }
 
   Widget _row(Map<String, dynamic> invoice) {
-    final status = invoice['status']?.toString() ?? 'draft';
     final readOnly = BusinessAccess.readOnly;
-    return _DocumentRow(
-      title: invoice['customer_name']?.toString() ?? '',
-      number: invoiceNumberOrDraft(invoice),
-      date: parseStoredDate(invoice['invoice_date']),
-      amount: Paise.parse(invoice['total_amount']).inRupees,
-      status: status,
-      waitingId: '${invoice['id']}',
-      onTap: () => _openInvoice(invoice),
-      menu: PopupMenuButton<String>(
-        popUpAnimationStyle: Motion.menu,
-        tooltip: 'Invoice actions',
-        onSelected: (value) {
-          if (value == 'preview') {
-            _openInvoice(invoice);
-          } else if (value == 'edit') {
-            _editInvoice(invoice);
-          } else if (value == 'duplicate') {
-            _duplicateInvoice(invoice);
-          } else if (value == 'delete') {
-            _deleteInvoice(invoice);
-          }
-        },
-        itemBuilder: (_) => [
-          const PopupMenuItem(value: 'preview', child: Text('Preview')),
-          if (!readOnly) ...const [
-            PopupMenuItem(value: 'edit', child: Text('Edit invoice')),
-            PopupMenuItem(value: 'duplicate', child: Text('Duplicate invoice')),
-            PopupMenuItem(value: 'delete', child: Text('Delete invoice')),
-          ],
+    return Padding(
+      key: ValueKey('invoice-row-${invoice['id']}'),
+      padding: const EdgeInsets.only(left: 14, right: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InvoiceListRow(
+            row: invoice,
+            today: DateUtils.dateOnly(DateTime.now()),
+            showDueDate: true,
+            onTap: () => _openInvoice(invoice),
+            trailing: SizedBox(
+              width: 36,
+              height: 36,
+              child: PopupMenuButton<String>(
+                popUpAnimationStyle: Motion.menu,
+                tooltip: 'Invoice actions',
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                onSelected: (value) {
+                  if (value == 'preview') {
+                    _openInvoice(invoice);
+                  } else if (value == 'edit') {
+                    _editInvoice(invoice);
+                  } else if (value == 'duplicate') {
+                    _duplicateInvoice(invoice);
+                  } else if (value == 'delete') {
+                    _deleteInvoice(invoice);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'preview', child: Text('Preview')),
+                  if (!readOnly) ...const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit invoice')),
+                    PopupMenuItem(
+                      value: 'duplicate',
+                      child: Text('Duplicate invoice'),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Delete invoice'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          WaitingFor('${invoice['id']}'),
         ],
       ),
     );
@@ -10425,8 +10501,15 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final filtered =
-        hasSearch || _filter != 'All' || _period.preset != DatePreset.all;
+        hasSearch ||
+        _filter != 'all' ||
+        _customer.isNotEmpty ||
+        _period.preset != DatePreset.all;
+    final sortLabel = _sorts.firstWhere((s) => s.$1 == _sort).$2;
+    final summary = _summaryText();
     return Scaffold(
       floatingActionButton: BusinessAccess.readOnly
           ? null
@@ -10442,13 +10525,42 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
             _PageHeader(
               title: 'Invoices',
               actions: [
-                _SortButton(
-                  options: _sorts,
-                  selected: _sort,
-                  onSelected: (value) {
-                    setState(() => _sort = value);
-                    filtersChanged();
-                  },
+                PopupMenuButton<String>(
+                  key: const ValueKey('invoices-sort'),
+                  tooltip: 'Sort: $sortLabel',
+                  onSelected: (value) => _changed(() => _sort = value),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem<String>(
+                      enabled: false,
+                      height: 32,
+                      child: Text('SORT BY'),
+                    ),
+                    for (final (value, label) in _sorts)
+                      CheckedPopupMenuItem(
+                        value: value,
+                        checked: value == _sort,
+                        child: Text(label),
+                      ),
+                  ],
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.sort, size: 20),
+                        const SizedBox(width: 6),
+                        Text(sortLabel, style: theme.textTheme.labelLarge),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -10459,48 +10571,86 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
                 pinned: [
                   _ListSearch(
                     controller: search,
-                    hint: 'Search invoices, customers',
-                    onChanged: onSearchChanged,
-                  ),
-                  const SizedBox(height: 10),
-                  _FilterChips(
-                    options: _filters,
-                    selected: _filter,
-                    onSelected: (value) {
-                      setState(() => _filter = value);
-                      filtersChanged();
-                    },
-                  ),
-                ],
-                header: [
-                  _PeriodButton(
-                    period: _period,
-                    onChanged: (period) {
-                      setState(() => _period = period);
-                      filtersChanged();
+                    hint: 'Search customer or invoice no.',
+                    onChanged: (text) {
+                      _lastSearch = text;
+                      onSearchChanged(text);
                     },
                   ),
                   const SizedBox(height: 10),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      Expanded(
-                        child: StatTile(
-                          label: 'To collect',
-                          value: rupees(_totals.money('to_collect').inRupees),
-                          tone: TileTone.orange,
+                      for (final (value, label) in _states)
+                        ChoiceChip(
+                          key: ValueKey('invoice-state-$value'),
+                          label: Text(
+                            _counts.containsKey(value)
+                                ? '$label ${_counts[value]}'
+                                : label,
+                          ),
+                          selected: value == _filter,
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) {
+                            HapticFeedback.selectionClick();
+                            _changed(() => _filter = value);
+                          },
                         ),
+                      _ListFilterChip(
+                        key: const ValueKey('invoice-dates'),
+                        icon: Icons.calendar_month_outlined,
+                        label: _period.preset == DatePreset.all
+                            ? 'All dates'
+                            : _period.preset == DatePreset.custom
+                            ? _period.rangeText
+                            : _period.preset.label,
+                        active: _period.preset != DatePreset.all,
+                        onTap: () async {
+                          final chosen = await pickDatePeriod(context, _period);
+                          if (chosen != null) _changed(() => _period = chosen);
+                        },
+                        onClear: () => _changed(() => _period = DatePeriod.all),
+                        clearTooltip: 'Show all dates',
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: StatTile(
-                          label: 'Paid this month',
-                          value: rupees(_thisMonth.money('collected').inRupees),
-                          tone: TileTone.sky,
-                        ),
+                      _ListFilterChip(
+                        key: const ValueKey('invoice-customer'),
+                        icon: Icons.person_outline,
+                        label: _customer.isEmpty ? 'Customer' : _customer,
+                        active: _customer.isNotEmpty,
+                        onTap: _chooseCustomer,
+                        onClear: () => _changed(() => _customer = ''),
+                        clearTooltip: 'Show all customers',
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                ],
+                header: [
+                  if (summary.isNotEmpty && rows.rows.isNotEmpty) ...[
+                    Container(
+                      key: const ValueKey('invoice-summary'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: dark
+                            ? const Color(0x337CCBFF)
+                            : SimplekColors.skyTint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        summary,
+                        style: inter(
+                          14,
+                          FontWeight.w600,
+                          dark ? Colors.white : SimplekColors.navy,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                 ],
                 empty: EmptyState(
                   icon: Icons.receipt_long_outlined,
@@ -10520,6 +10670,161 @@ class _InvoiceHistoryPageState extends State<InvoiceHistoryPage>
                         RowGroup(children: [for (final row in list) _row(row)]),
                       ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// R13: a small filter chip with an icon and ▾ ("This month ▾",
+/// "Customer ▾"); once set, a ✕ clears it.
+class _ListFilterChip extends StatelessWidget {
+  const _ListFilterChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    required this.onClear,
+    required this.clearTooltip,
+  });
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final VoidCallback onClear;
+  final String clearTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final colour = active
+        ? (dark ? SimplekColors.sky : SimplekColors.skyText)
+        : theme.colorScheme.onSurface;
+    return Container(
+      decoration: BoxDecoration(
+        color: active
+            ? (dark ? const Color(0x337CCBFF) : SimplekColors.skyTint)
+            : theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: active
+              ? (dark ? SimplekColors.sky : SimplekColors.skyLine)
+              : theme.colorScheme.outlineVariant,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(12, 6, active ? 4 : 10, 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 18, color: colour),
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: Text(
+                        label,
+                        style: inter(14, FontWeight.w600, colour),
+                      ),
+                    ),
+                    if (!active)
+                      Icon(Icons.expand_more, size: 18, color: colour),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (active)
+            IconButton(
+              tooltip: clearTooltip,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              iconSize: 18,
+              color: colour,
+              onPressed: onClear,
+              icon: const Icon(Icons.close),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// R13: pick one customer to see only their invoices.
+class _CustomerFilterSheet extends StatefulWidget {
+  const _CustomerFilterSheet({required this.names});
+  final List<String> names;
+
+  @override
+  State<_CustomerFilterSheet> createState() => _CustomerFilterSheetState();
+}
+
+class _CustomerFilterSheetState extends State<_CustomerFilterSheet> {
+  String _term = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final shown = [
+      for (final name in widget.names)
+        if (name.toLowerCase().contains(_term.toLowerCase())) name,
+    ];
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.7,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Show invoices for',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                autofocus: false,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search customers',
+                ),
+                onChanged: (text) => setState(() => _term = text.trim()),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: shown.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        widget.names.isEmpty
+                            ? 'No customers yet.'
+                            : 'No customers match this search.',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: shown.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) => ListTile(
+                        title: Text(shown[index]),
+                        onTap: () => Navigator.of(context).pop(shown[index]),
+                      ),
+                    ),
             ),
           ],
         ),
@@ -12017,7 +12322,6 @@ class _DocumentRow extends StatelessWidget {
     final theme = Theme.of(context);
     final name = title.trim();
     return ListRowTile(
-      leading: InitialTile(name),
       title: name.isEmpty ? 'Customer' : name,
       subtitle: [
         if (number.isNotEmpty) number,
@@ -13175,20 +13479,16 @@ class _ProductsPageState extends State<ProductsPage>
     final gst = BusinessSettings.isGstRegistered.value;
     final service = product['product_type'] == 'service';
     final price = product['selling_price'];
+    final unit = product['uqc_code']?.toString().trim() ?? '';
+    // R11: "Service · ₹2,500 · 18% GST", "Product · NOS · ₹450 · 5% GST".
     final details = [
       service ? 'Service' : 'Product',
+      if (!service && unit.isNotEmpty) unit,
+      if (price != null) rupees(Paise.parse(price).inRupees),
       if (gst && product['gst_rate'] != null)
-        'GST ${percent(num.tryParse('${product['gst_rate']}') ?? 0)}',
-      if (gst && product['hsn_sac_code'] != null)
-        '${service ? 'SAC' : 'HSN'} ${product['hsn_sac_code']}',
-      if (product['uqc_code'] != null) product['uqc_code'].toString(),
+        '${percent(num.tryParse('${product['gst_rate']}') ?? 0)} GST',
     ].join(' · ');
     return ListRowTile(
-      leading: IconTile(
-        service ? Icons.sell_outlined : Icons.inventory_2_outlined,
-        tone: service ? TileTone.sky : TileTone.orange,
-        size: 42,
-      ),
       title: product['name']?.toString() ?? 'Unnamed item',
       subtitle: details,
       // An accountant (view only) opens the item's invoices instead.
@@ -13198,16 +13498,6 @@ class _ProductsPageState extends State<ProductsPage>
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (price != null)
-            Text(
-              rupees(Paise.parse(price).inRupees),
-              maxLines: 1,
-              style: inter(
-                15,
-                FontWeight.w700,
-                Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
           if (!BusinessAccess.readOnly)
             PopupMenuButton<String>(
               popUpAnimationStyle: Motion.menu,

@@ -766,7 +766,7 @@ class _HomePicture extends StatelessWidget {
             runSpacing: 6,
             children: [
               _tourChip('Paid', dot: SimplekColors.skyText),
-              _tourChip('Partial', dot: SimplekColors.orange),
+              _tourChip('Part paid', dot: SimplekColors.orange),
               _tourChip('Overdue', dot: SimplekColors.danger),
             ],
           ),

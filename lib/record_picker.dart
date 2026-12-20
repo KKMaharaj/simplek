@@ -482,17 +482,17 @@ class _PickedRecordField extends StatelessWidget {
     required this.onPick,
     required this.emptyError,
     this.icon = Icons.inventory_2_outlined,
-    this.leading,
+    this.tag,
     this.showLabel = true,
     this.showChange = true,
   });
 
+  /// R11: a small text tag over the name ("Product", "Service"), in place
+  /// of any icon once something is chosen.
+  final Widget? tag;
+
   final String label;
   final String placeholder;
-
-  /// Shown in place of [icon] once something is chosen (C15: the item's
-  /// product or service tile).
-  final Widget? leading;
 
   /// False when the card draws the label itself (the item cards).
   final bool showLabel;
@@ -547,14 +547,15 @@ class _PickedRecordField extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        if (!empty && leading != null)
-                          leading!
-                        else
+                        if (!empty && tag != null)
+                          const SizedBox.shrink()
+                        else ...[
                           Icon(
                             empty ? Icons.search : icon,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-                        const SizedBox(width: 12),
+                          const SizedBox(width: 12),
+                        ],
                         Expanded(
                           child: empty
                               ? Text(
@@ -570,6 +571,10 @@ class _PickedRecordField extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    if (tag != null) ...[
+                                      tag!,
+                                      const SizedBox(height: 4),
+                                    ],
                                     // The full name, on two lines if needed (C15 a, d).
                                     Text(
                                       title,

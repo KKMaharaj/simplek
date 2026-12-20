@@ -1691,12 +1691,12 @@ class InvoiceListRow extends StatelessWidget {
     final name = '${row['customer_name'] ?? ''}'.trim();
     final parts = [
       number.isEmpty ? 'Draft' : number,
-      if (date != null) screenDate(date),
+      if (date != null) screenDate(date).replaceAll(' ', '\u00A0'),
       if (showDueDate &&
           due != null &&
           state != InvoiceState.paid &&
           state != InvoiceState.overdue)
-        'due ${screenDate(due)}',
+        'due\u00A0${screenDate(due).replaceAll(' ', '\u00A0')}',
     ];
     return InkWell(
       onTap: onTap,

@@ -368,11 +368,7 @@ class _LineItemCard extends StatelessWidget {
               title: item.productController.text,
               subtitle: item.summary,
               emptyError: 'Choose a product or service',
-              leading: IconTile(
-                service ? Icons.sell_outlined : Icons.inventory_2_outlined,
-                tone: service ? TileTone.sky : TileTone.orange,
-                size: 36,
-              ),
+              tag: item.productType == null ? null : KindTag(service: service),
               onPick: onPick,
             ),
             const SizedBox(height: 12),
@@ -519,7 +515,9 @@ class _TotalsCard extends StatelessWidget {
                   style: inter(
                     17,
                     FontWeight.w700,
-                    dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText,
+                    dark
+                        ? SimplekColors.orangeOnDark
+                        : SimplekColors.orangeText,
                   ),
                 ),
               ),

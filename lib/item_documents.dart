@@ -36,7 +36,7 @@ class ItemDocumentsPage extends StatefulWidget {
 }
 
 class _ItemDocumentsPageState extends State<ItemDocumentsPage> {
-  static const _statuses = ['All', 'Unpaid', 'Partial', 'Paid'];
+  static const _statuses = ['All', 'Unpaid', 'Part paid', 'Paid'];
 
   late final PagedRows _rows = PagedRows(_fetch)..appending = true;
   final _search = TextEditingController();
@@ -80,7 +80,7 @@ class _ItemDocumentsPageState extends State<ItemDocumentsPage> {
         'p_to': _period.toDb,
         'p_customer': _customer,
         'p_status': _kind == 'invoice' && _status != 'All'
-            ? _status.toLowerCase()
+            ? (_status == 'Part paid' ? 'partial' : _status.toLowerCase())
             : null,
         'p_search': _search.text.trim().isEmpty ? null : _search.text.trim(),
         'p_limit': to - from + 1,
@@ -359,12 +359,6 @@ class _ItemDocumentsPageState extends State<ItemDocumentsPage> {
     final number = row['number']?.toString() ?? '-';
     final total = rupees(Paise.parse(row['document_total']).inRupees);
     return ListRowTile(
-      leading: IconTile(
-        _kind == 'invoice'
-            ? Icons.receipt_long_outlined
-            : Icons.request_quote_outlined,
-        size: 40,
-      ),
       title: '$number · ${row['customer_name'] ?? '-'}',
       subtitle:
           '${screenDate(parseStoredDate(row['document_date']))} · $quantity · '
