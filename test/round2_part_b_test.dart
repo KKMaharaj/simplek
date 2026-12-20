@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simplek/app_theme.dart';
-import 'package:simplek/invoice_palette.dart';
 import 'package:simplek/main.dart';
 
 Future<void> _pump(
@@ -245,23 +244,9 @@ void r9Tests() {
           Scaffold(
             body: Padding(
               padding: const EdgeInsets.all(16),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final tile = (constraints.maxWidth - 20) / 3;
-                  return Wrap(
-                    spacing: 10,
-                    runSpacing: 12,
-                    children: [
-                      for (final palette in InvoicePalette.options)
-                        InvoiceColourSwatch(
-                          palette: palette,
-                          width: tile,
-                          selected: palette.id == 'black-grey',
-                          onTap: () {},
-                        ),
-                    ],
-                  );
-                },
+              child: InvoiceColourGrid(
+                selectedId: 'black-grey',
+                onSelected: (_) {},
               ),
             ),
           ),
@@ -269,11 +254,15 @@ void r9Tests() {
         );
         final tiles = find.byType(InvoiceColourSwatch);
         expect(tiles, findsNWidgets(10));
-        final heights = {
-          for (final e in tiles.evaluate())
-            tester.getSize(find.byWidget(e.widget)).height,
-        };
-        expect(heights, hasLength(1), reason: '$heights');
+        // Tiles in a row are the same height.
+        final all = tiles.evaluate().toList();
+        for (var start = 0; start < all.length; start += 3) {
+          final heights = {
+            for (final e in all.skip(start).take(3))
+              tester.getSize(find.byWidget(e.widget)).height,
+          };
+          expect(heights, hasLength(1), reason: '$heights');
+        }
         // Three on the first row.
         final tops = [
           for (final e in tiles.evaluate().take(4))

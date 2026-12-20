@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'document_defaults.dart';
 import 'document_text.dart';
 import 'document_sharing.dart';
@@ -54,6 +55,7 @@ part 'welcome_tour.dart';
 part 'business_forms.dart';
 part 'business_details.dart';
 part 'settings_save.dart';
+part 'home_dashboard.dart';
 part 'record_picker.dart';
 part 'customer_form.dart';
 part 'document_parts.dart';
@@ -4416,177 +4418,236 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  int _invoiceCount = 0;
-  int _customerCount = 0;
-  int _productCount = 0;
-  Paise _totalSales = Paise.zero;
-  Paise _outstanding = Paise.zero;
-  Paise _collected = Paise.zero;
-  int _unpaidCount = 0;
-  int _partlyPaidCount = 0;
-  List<Map<String, dynamic>> _recentInvoices = [];
-  bool _isLoadingSummary = true;
-  String? _summaryError;
-  int _summaryRequest = 0;
+  // R10: the period and chart days are remembered while the app is open.
+  static HomePeriod _lastPeriod = HomePeriod.month;
+  static DateTimeRange? _lastCustom;
+  static int _lastDays = 7;
+
+  HomeSummary _summary = HomeSummary.empty;
+  List<Map<String, dynamic>> _recent = [];
+  bool _loading = true;
+  String? _error;
+  int _request = 0;
+
+  DateTime get _today => DateUtils.dateOnly(DateTime.now());
+  HomeRange get _range =>
+      HomeRange.of(_lastPeriod, _today, custom: _lastCustom);
 
   @override
   void initState() {
     super.initState();
-    invoiceChanges.addListener(_loadSummary);
-    _loadSummary();
+    invoiceChanges.addListener(_load);
+    _load();
   }
 
   @override
   void dispose() {
-    invoiceChanges.removeListener(_loadSummary);
+    invoiceChanges.removeListener(_load);
     super.dispose();
   }
 
-  Future<void> _loadSummary() async {
-    final request = ++_summaryRequest;
+  Future<void> _load() async {
+    final request = ++_request;
     if (mounted) {
       setState(() {
-        _isLoadingSummary = true;
-        _summaryError = null;
+        _loading = true;
+        _error = null;
       });
     }
     try {
-      // Totals over all invoices are worked out on the server (CR-25B B2);
-      // only the five newest invoices are loaded for "Recent".
-      final client = Supabase.instance.client;
-      final results = await Future.wait<Object?>([
-        _Totals.load(),
-        client
-            .from('invoices')
-            .select(
-              'id, invoice_number, customer_name, invoice_date, status, total_amount',
-            )
-            .neq('status', 'draft')
-            .neq('status', 'cancelled')
-            .order('invoice_date', ascending: false)
-            .order('created_at', ascending: false)
-            .limit(5),
-        client
-            .from('customers')
-            .select('id')
-            .eq('is_active', true)
-            .count(CountOption.exact),
-        client
-            .from('products')
-            .select('id')
-            .eq('is_active', true)
-            .count(CountOption.exact),
-      ]).timeout(const Duration(seconds: 15));
-      final totals = results[0] as _Totals;
-      if (!mounted || request != _summaryRequest) return;
+      final summary = HomeSummary.load(_range, today: _today, days: _lastDays);
+      final recent = _loadRecent();
+      final loaded = await summary;
+      final rows = await recent;
+      if (!mounted || request != _request) return;
       setState(() {
-        _invoiceCount = totals.count('invoice_count');
-        _customerCount = (results[2] as PostgrestResponse).count;
-        _productCount = (results[3] as PostgrestResponse).count;
-        _totalSales = totals.money('total_sales');
-        _outstanding = totals.money('to_collect');
-        _collected = totals.money('collected');
-        _unpaidCount = totals.count('unpaid_count');
-        _partlyPaidCount = totals.count('partly_paid_count');
-        _recentInvoices = List<Map<String, dynamic>>.from(results[1] as List);
+        _summary = loaded;
+        _recent = rows;
       });
     } catch (error) {
-      // Part O3: offline, Home is worked out on the phone.
-      final copy = OfflineSync.localFor(error);
-      if (copy != null && mounted && request == _summaryRequest) {
-        final totals = _Totals(localDashboardTotals(copy.rows('invoices')));
-        final recent = countedInvoices(copy.rows('invoices')).toList()
-          ..sort((a, b) {
-            final day = '${b['invoice_date']}'.compareTo(
-              '${a['invoice_date']}',
-            );
-            return day != 0
-                ? day
-                : '${b['created_at']}'.compareTo('${a['created_at']}');
-          });
-        int active(String table) =>
-            copy.rows(table).where((row) => row['is_active'] != false).length;
-        setState(() {
-          _invoiceCount = totals.count('invoice_count');
-          _customerCount = active('customers');
-          _productCount = active('products');
-          _totalSales = totals.money('total_sales');
-          _outstanding = totals.money('to_collect');
-          _collected = totals.money('collected');
-          _unpaidCount = totals.count('unpaid_count');
-          _partlyPaidCount = totals.count('partly_paid_count');
-          _recentInvoices = recent.take(5).toList();
-        });
-      } else if (mounted && request == _summaryRequest) {
-        setState(() => _summaryError = error.toString());
+      if (mounted && request == _request) {
+        setState(() => _error = error.toString());
       }
     } finally {
-      if (mounted && request == _summaryRequest) {
-        setState(() => _isLoadingSummary = false);
-      }
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
-  String _money(Paise amount) => rupees(amount.inRupees);
+  /// The five newest invoices (no drafts or cancelled ones), as Reports
+  /// count them; offline from the phone's copy.
+  Future<List<Map<String, dynamic>>> _loadRecent() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('invoices')
+          .select(
+            'id, invoice_number, customer_name, invoice_date, due_date, '
+            'status, total_amount, balance_amount',
+          )
+          .neq('status', 'draft')
+          .neq('status', 'cancelled')
+          .order('invoice_date', ascending: false)
+          .order('created_at', ascending: false)
+          .limit(5)
+          .timeout(const Duration(seconds: 15));
+      return List<Map<String, dynamic>>.from(rows);
+    } catch (error) {
+      final copy = OfflineSync.localFor(error);
+      if (copy == null) rethrow;
+      final recent = countedInvoices(copy.rows('invoices')).toList()
+        ..sort((a, b) {
+          final day = '${b['invoice_date']}'.compareTo('${a['invoice_date']}');
+          return day != 0
+              ? day
+              : '${b['created_at']}'.compareTo('${a['created_at']}');
+        });
+      return recent.take(5).toList();
+    }
+  }
+
+  Future<void> _choosePeriod(HomePeriod period) async {
+    if (period == HomePeriod.custom) {
+      final now = DateTime.now();
+      final range = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(now.year - 10),
+        lastDate: DateTime(now.year, now.month, now.day),
+        initialDateRange: _lastCustom,
+        helpText: 'Select the dates',
+        saveText: 'Apply',
+      );
+      if (range == null) return;
+      _lastCustom = range;
+    }
+    _lastPeriod = period;
+    await _load();
+  }
+
+  Future<void> _openQuotation(String id) async {
+    Map<String, dynamic>? quotation;
+    try {
+      quotation = await Supabase.instance.client
+          .from('quotations')
+          .select()
+          .eq('id', id)
+          .maybeSingle();
+    } catch (error) {
+      final copy = OfflineSync.localFor(error);
+      if (copy == null) rethrow;
+      quotation = copy
+          .rows('quotations')
+          .where((row) => '${row['id']}' == id)
+          .firstOrNull;
+    }
+    if (quotation == null || !mounted) return;
+    _openPage(context, QuotationPreviewPage(quotation: quotation));
+  }
+
+  /// Opens WhatsApp with [message], to [phone] when it is a mobile number;
+  /// otherwise WhatsApp asks whom to send it to.
+  Future<void> _whatsApp(Object? phone, String message) async {
+    final number = whatsappNumber('${phone ?? ''}');
+    final uri = number == null
+        ? Uri.https('wa.me', '/', {'text': message})
+        : whatsappChatUri(number, message);
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Couldn't open WhatsApp.")));
+    }
+  }
+
+  void _remind(Map<String, dynamic> invoice) => _whatsApp(
+    invoice['phone'],
+    reminderMessage(
+      customerName: '${invoice['customer_name'] ?? ''}',
+      number: '${invoice['invoice_number'] ?? ''}',
+      from: businessMessageSender(),
+      balance: Paise.parse(invoice['balance_amount']),
+      dueDate: parseStoredDate(invoice['due_date']) ?? _today,
+    ),
+  );
+
+  void _followUp(Map<String, dynamic> quote) => _whatsApp(
+    quote['phone'],
+    followUpMessage(
+      customerName: '${quote['customer_name'] ?? ''}',
+      number: '${quote['quotation_number'] ?? ''}',
+      from: businessMessageSender(),
+      total: Paise.parse(quote['total_amount']),
+      validUntil: parseStoredDate(quote['valid_until']) ?? _today,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final readOnly = BusinessAccess.readOnly;
+    void reports() => _openPage(context, const ReportsPage());
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             const PlanCard(onlyWhenNear: true),
             const OfflineAsOfNote(),
-            Expanded(child: _overview(context)),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: ValueListenableBuilder<Map<String, String>>(
+                  valueListenable: BusinessSettings.profile,
+                  builder: (context, profile, _) => HomeView(
+                    profile: profile,
+                    summary: _summary,
+                    recent: _recent,
+                    period: _lastPeriod,
+                    range: _range,
+                    today: _today,
+                    onPeriod: _choosePeriod,
+                    chartDays: _lastDays,
+                    // The web app gets the 7 / 30 days switch.
+                    onChartDays: kIsWeb
+                        ? (days) {
+                            _lastDays = days;
+                            _load();
+                          }
+                        : null,
+                    loading: _loading,
+                    error: _error,
+                    readOnly: readOnly,
+                    actions: HomeActions(
+                      onNewInvoice: readOnly
+                          ? null
+                          : () =>
+                                _openPage(context, const InvoiceBuilderPage()),
+                      onNewQuotation: () =>
+                          _openPage(context, const QuotationBuilderPage()),
+                      onNewCustomer: () async {
+                        await _showCustomerForm(context);
+                        if (mounted) await _load();
+                      },
+                      onRecordPayment: () =>
+                          _openPage(context, const PaymentsPage()),
+                      onNewItem: () =>
+                          _openPage(context, const AddProductPage()),
+                      onSearch: () =>
+                          _openPage(context, const GlobalSearchPage()),
+                      onRefresh: _load,
+                      onDues: reports,
+                      onPaymentsReport: reports,
+                      onCustomersReport: reports,
+                      onItemsReport: reports,
+                      onInvoices: () => DesignSettings.destination.value = 1,
+                      onOpenInvoice: (id) =>
+                          _openPage(context, InvoiceViewPage(invoiceId: id)),
+                      onOpenQuotation: _openQuotation,
+                      onRemind: readOnly ? null : _remind,
+                      onFollowUp: readOnly ? null : _followUp,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _overview(BuildContext context) {
-    return Builder(
-      builder: (context) => ModernOverview(
-        businessName: BusinessSettings.profile.value['name'] ?? '',
-        readOnly: BusinessAccess.readOnly,
-        sales: _money(_totalSales),
-        outstanding: _money(_outstanding),
-        invoiceCount: '$_invoiceCount',
-        customerCount: '$_customerCount',
-        productCount: '$_productCount',
-        loading: _isLoadingSummary,
-        error: _summaryError,
-        recent: _recentInvoices
-            .map(
-              (row) => <String, String>{
-                'id': row['id']?.toString() ?? '',
-                'number': row['invoice_number']?.toString() ?? 'Invoice',
-                'customer': row['customer_name']?.toString() ?? '',
-                'amount': _money(Paise.parse(row['total_amount'])),
-                'status': row['status']?.toString() ?? 'draft',
-                'date': screenDate(parseStoredDate(row['invoice_date'])),
-              },
-            )
-            .toList(),
-        onNewInvoice: () => _openPage(context, const InvoiceBuilderPage()),
-        onNewQuotation: () => _openPage(context, const QuotationBuilderPage()),
-        onCustomer: () async {
-          await _showCustomerForm(context);
-          if (mounted) await _loadSummary();
-        },
-        onProduct: () => _openPage(context, const AddProductPage()),
-        onInvoices: () => DesignSettings.destination.value = 1,
-        onOpenInvoice: (id) =>
-            _openPage(context, InvoiceViewPage(invoiceId: id)),
-        onRefresh: _loadSummary,
-        onPayment: () => _openPage(context, const PaymentsPage()),
-        onSearch: () => _openPage(context, const GlobalSearchPage()),
-        onReports: () => _openPage(context, const ReportsPage()),
-        unpaidCount: _isLoadingSummary && _recentInvoices.isEmpty
-            ? null
-            : _unpaidCount,
-        collected: _money(_collected),
-        partlyPaidCount: _partlyPaidCount,
       ),
     );
   }
@@ -6317,26 +6378,9 @@ class _BusinessSettingsPageState extends State<BusinessSettingsPage> {
                   const SectionLabel('Invoice colour'),
                   // R9: 3 per row on phones (5 on wide screens), all the
                   // same height.
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final perRow = constraints.maxWidth >= 560 ? 5 : 3;
-                      final width =
-                          (constraints.maxWidth - 10 * (perRow - 1)) / perRow;
-                      return Wrap(
-                        spacing: 10,
-                        runSpacing: 12,
-                        children: [
-                          for (final palette in InvoicePalette.options)
-                            InvoiceColourSwatch(
-                              palette: palette,
-                              width: width,
-                              selected: _invoiceTheme == palette.id,
-                              onTap: () =>
-                                  setState(() => _invoiceTheme = palette.id),
-                            ),
-                        ],
-                      );
-                    },
+                  InvoiceColourGrid(
+                    selectedId: _invoiceTheme,
+                    onSelected: (id) => setState(() => _invoiceTheme = id),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -13861,12 +13905,58 @@ class _HsnSacSelection extends StatelessWidget {
   }
 }
 
+/// R9: the invoice colours, 3 per row on phones and 5 on wide screens.
+/// Each row is as tall as its tallest tile, so large text never overflows.
+class InvoiceColourGrid extends StatelessWidget {
+  const InvoiceColourGrid({
+    super.key,
+    required this.selectedId,
+    required this.onSelected,
+  });
+  final String selectedId;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final perRow = constraints.maxWidth >= 560 ? 5 : 3;
+      final width = (constraints.maxWidth - 10 * (perRow - 1)) / perRow;
+      final options = InvoicePalette.options;
+      return Column(
+        children: [
+          for (var start = 0; start < options.length; start += perRow) ...[
+            if (start > 0) const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, palette)
+                      in options.skip(start).take(perRow).indexed) ...[
+                    if (index > 0) const SizedBox(width: 10),
+                    InvoiceColourSwatch(
+                      palette: palette,
+                      width: width,
+                      selected: selectedId == palette.id,
+                      onTap: () => onSelected(palette.id),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+    },
+  );
+}
+
 /// One invoice colour theme as a small white invoice (C9): the name bar in
 /// the main colour, the title in the accent, a tinted row and the total
 /// bar, with the theme's name under it; an orange border and tick when
 /// chosen.
 class InvoiceColourSwatch extends StatelessWidget {
   const InvoiceColourSwatch({
+    super.key,
     required this.palette,
     required this.selected,
     required this.onTap,
@@ -13884,6 +13974,8 @@ class InvoiceColourSwatch extends StatelessWidget {
       selected: selected,
       label: palette.label,
       child: Stack(
+        // The row's height reaches the tile, so tiles in a row are even.
+        fit: StackFit.passthrough,
         clipBehavior: Clip.none,
         children: [
           Pressable(
@@ -13958,12 +14050,12 @@ class InvoiceColourSwatch extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  // R9: room for two lines of name and the tag line, so
-                  // every tile is the same height.
+                  // R9: the name (up to two lines) and the tag; the row
+                  // makes every tile the same height.
                   SizedBox(
-                    height: 44,
+                    width: double.infinity,
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           palette.label,

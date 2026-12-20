@@ -222,7 +222,7 @@ void main() {
     File('$_out/problems.txt').writeAsStringSync(_problems.join('\n'));
   });
 
-  screen('home', 0);
+  screen('home', 0, null, 3400);
   screen('invoices', 1);
   screen('customers', 2);
   screen('items', 3);

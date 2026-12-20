@@ -990,3 +990,97 @@ String monthHeading(DateTime date) {
   ];
   return '${names[date.month - 1]} ${date.year}';
 }
+
+/// R12 (20 Dec 2026): the five invoice statuses people see.
+enum InvoiceState {
+  draft('Draft'),
+  unpaid('Unpaid'),
+  partPaid('Part paid'),
+  paid('Paid'),
+  overdue('Overdue');
+
+  const InvoiceState(this.word);
+  final String word;
+}
+
+/// The status of an invoice row: overdue when money is still due after the
+/// due date ("sent" is shown as Unpaid, "partial" as Part paid).
+InvoiceState invoiceStateOf(Map<String, dynamic> row, {DateTime? today}) {
+  final status = row['status']?.toString().toLowerCase() ?? '';
+  if (status == 'draft') return InvoiceState.draft;
+  if (status == 'paid') return InvoiceState.paid;
+  final due = DateTime.tryParse('${row['due_date'] ?? ''}');
+  final day = today ?? DateTime.now();
+  final balance = num.tryParse('${row['balance_amount'] ?? ''}');
+  final owing = balance == null || balance > 0;
+  if (status == 'overdue' ||
+      (owing &&
+          due != null &&
+          DateTime(due.year, due.month, due.day).isBefore(
+            DateTime(day.year, day.month, day.day),
+          ))) {
+    return InvoiceState.overdue;
+  }
+  if (status == 'partial') return InvoiceState.partPaid;
+  return InvoiceState.unpaid;
+}
+
+/// Whole days an invoice is overdue on [today] (0 when not overdue).
+int daysOverdue(Map<String, dynamic> row, {DateTime? today}) {
+  final due = DateTime.tryParse('${row['due_date'] ?? ''}');
+  if (due == null) return 0;
+  final day = today ?? DateTime.now();
+  final days = DateTime.utc(
+    day.year,
+    day.month,
+    day.day,
+  ).difference(DateTime.utc(due.year, due.month, due.day)).inDays;
+  return days > 0 ? days : 0;
+}
+
+/// The text colour of a status: Unpaid grey, Part paid orange, Paid green,
+/// Overdue red (4.5:1 or more on cards and the page, light and dark).
+Color invoiceStateColor(InvoiceState state, bool dark) => switch (state) {
+  InvoiceState.paid =>
+    dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
+  InvoiceState.partPaid =>
+    dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText,
+  InvoiceState.overdue => SimplekColors.dangerFor(dark),
+  InvoiceState.unpaid || InvoiceState.draft =>
+    dark ? SimplekColors.darkMuted : SimplekColors.slate,
+};
+
+/// "● Unpaid", "● Overdue 12 days": small coloured text with a dot, never
+/// a chip. The word is always shown, so colour is never the only signal.
+class StatusText extends StatelessWidget {
+  const StatusText(this.state, {super.key, this.days = 0, this.size = 12.5});
+  final InvoiceState state;
+
+  /// For Overdue: the days it is overdue, shown after the word.
+  final int days;
+  final double size;
+
+  String get text => state == InvoiceState.overdue && days > 0
+      ? '${state.word} $days day${days == 1 ? '' : 's'}'
+      : state.word;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = invoiceStateColor(
+      state,
+      Theme.of(context).brightness == Brightness.dark,
+    );
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '● ',
+            style: TextStyle(fontSize: size * 0.8, color: color),
+          ),
+          TextSpan(text: text),
+        ],
+      ),
+      style: inter(size, FontWeight.w600, color),
+    );
+  }
+}

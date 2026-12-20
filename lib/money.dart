@@ -278,3 +278,23 @@ DateTime? parseStoredDate(Object? value) =>
 /// Sent with each invoice save so the server checks the amounts strictly
 /// against the same rule (see `save_invoice`).
 const moneyRuleVersion = 'paise-v1';
+
+/// R10: "₹46,650": rupees without paise (rounded), for Home's tiles.
+String wholeRupees(num amount) =>
+    rupees(amount.round()).replaceFirst(RegExp(r'\.00$'), '');
+
+/// R10: "₹850", "₹14.6k", "₹2.4L", "₹1.1Cr": short amounts for small
+/// charts, in Indian units.
+String shortRupees(num amount) {
+  final value = amount.abs();
+  final sign = amount < 0 ? '− ' : '';
+  String one(double v) {
+    final text = v.toStringAsFixed(1);
+    return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+
+  if (value >= 10000000) return '$sign₹${one(value / 10000000)}Cr';
+  if (value >= 100000) return '$sign₹${one(value / 100000)}L';
+  if (value >= 1000) return '$sign₹${one(value / 1000)}k';
+  return '$sign₹${value.round()}';
+}

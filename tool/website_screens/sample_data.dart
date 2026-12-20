@@ -4,6 +4,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:simplek/offline/local_queries.dart';
+
 abstract final class Sample {
   static const _terms =
       '1. Payment due within 7 days of the invoice date.\n'
@@ -488,6 +490,30 @@ abstract final class Sample {
     switch (name) {
       case 'is_super_admin_member' || 'is_super_admin' || 'consent_needed':
         return false;
+      case 'home_summary':
+        // R10: worked out with the phone's own rules (the same as the
+        // server's), from the sample data.
+        DateTime day(String key) => DateTime.parse(params[key] as String);
+        return localHomeSummary(
+          invoices: [
+            for (final invoice in invoices)
+              {
+                ...invoice,
+                'items': invoiceItems
+                    .where((i) => i['invoice_id'] == invoice['id'])
+                    .toList(),
+              },
+          ],
+          payments: payments,
+          quotations: const [],
+          customers: customers,
+          from: day('p_from'),
+          to: day('p_to'),
+          previousFrom: day('p_prev_from'),
+          previousTo: day('p_prev_to'),
+          today: day('p_today'),
+          days: (params['p_days'] as num?)?.toInt() ?? 7,
+        );
       case 'dashboard_totals':
         var rows = _inRange(params);
         final customer = params['p_customer'] as String?;

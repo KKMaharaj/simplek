@@ -110,6 +110,52 @@ String quotationMessage({
   );
 }
 
+/// R10: Home's Remind button for an overdue invoice, in the C2 layout.
+String reminderMessage({
+  required String customerName,
+  required String number,
+  required MessageSender from,
+  required Paise balance,
+  required DateTime dueDate,
+}) => _message(
+  customerName: customerName,
+  opening:
+      'This is a gentle reminder that invoice *$number* for '
+      '*${rupees(balance.inRupees)}* was due on ${_date(dueDate)}.',
+  middle: [
+    [
+      'Please pay using the bank or UPI details on the invoice. '
+          'If you have already paid, thank you, and please ignore this message.',
+    ],
+  ],
+  from: from,
+  footer: '_Invoice made with Simplek · simplek.in_',
+  forEmail: false,
+);
+
+/// R10: Home's Follow up button for a quotation about to expire.
+String followUpMessage({
+  required String customerName,
+  required String number,
+  required MessageSender from,
+  required Paise total,
+  required DateTime validUntil,
+}) => _message(
+  customerName: customerName,
+  opening:
+      'A quick follow-up on our quotation *$number* for '
+      '*${rupees(total.inRupees)}*${_fromPart(from)}.',
+  middle: [
+    [
+      'It is valid until *${_date(validUntil)}*.',
+      "Once you approve it, we'll send you the invoice.",
+    ],
+  ],
+  from: from,
+  footer: '_Quotation made with Simplek · simplek.in_',
+  forEmail: false,
+);
+
 String _message({
   required String customerName,
   required String opening,
