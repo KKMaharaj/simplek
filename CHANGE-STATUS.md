@@ -385,16 +385,23 @@ Before the push: `flutter analyze` clean, `flutter test` 382 pass (24 skipped), 
 | R6 | Items: the search box and All / Products / Services chips stay in full under the title (they used to scroll up under it); the same on Customers, Quotations and Invoices | Done (screens checked) | Items |
 | R7 | Settings → Lock after: the label on its own line and the choice under it, full width; every Settings row checked at 360 and 390 px, light and dark | Done (widget test at 360 and 390 px, light and dark; Settings checked in `tool/round2_check`) | Settings → App lock (phone only) |
 
-### Parts B to E
+### Part B: screens (version 1.10.0, build 20261224)
+
+Before the push: see the last line of this section. Database: `business_profiles.whatsapp` (R8), `home_summary` (R10) and `invoice_list` (R13), each applied live after a backup in `backups/`, each with its SQL test passing live.
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
-| R8 | More: logo, full business name, pencil; short Business details screen | Not started | |
-| R9 | Settings: colour picker 3 per row, sample button, Save and unsaved changes | Not started | |
-| R10 | Home redesign | Not started | |
-| R11 | Lists without letter boxes, full names, quiet status | Not started | |
-| R12 | "Sent" becomes "Unpaid"; quiet status text | Not started | |
-| R13 | Invoices list: filters, sort and summary | Not started | |
+| R8 | More shows the business logo (or initials), the full name wrapping, GSTIN or town, and a pencil. The pencil (and the business card at the bottom of the web sidebar) opens a short Business details screen: name, phone, WhatsApp number (optional), address with the PIN fill, the login email read-only with "To change your login email, write to support.simplek@gmail.com", GSTIN and PAN read-only, one Save, and "All business settings →". Saved offline, it uploads when back online | Done (`test/round2_part_b_test.dart`, screens checked); **Needs hand test** | More → pencil; web: the business name at the bottom of the sidebar |
+| R9 | Settings: invoice colours 3 per row on phones (5 on wide screens), even heights, names never cut, "Black & Grey" with "Best for printing"; a full-width "Preview sample invoice" button; one Save (top right and after the terms) that is on only after a change and covers due days, quotation days, GST pricing and terms; leaving with changes asks Save / Discard / Keep editing; App preferences apply at once with a ✓ Applied tick; offline save keeps the changes and uploads later | Done (tests at 360/390 px, light and dark, and at 130% text); **Needs hand test** | More → Settings |
+| R10 | New Home: logo, greeting and name, search and refresh; navy To collect card with the Overdue / Not due yet bar (opens Reports) and New invoice; Create new (Quotation, Customer, Payment, Item); Today / Week / Month / Year / Custom with Sales ▲▼ against the period before, Collected (% of sales), Invoices (quotations); Last 7 days bars (today in orange, tap for the day, the web app switches 7 / 30 days); Needs attention (overdue invoices with Remind, quotations expiring in 2 days with Follow up, both opening WhatsApp with a ready message); Money in by method; Top customers and Best sellers; Recent invoices. Same totals as Reports, also offline | Done (`home_summary` SQL test live; `test/round2_home_test.dart` checks the phone's offline figures match it; screens checked); **Needs hand test**: Remind and Follow up on the phone | Home |
+| R11 | Lists without letter boxes or icon tiles (Invoices, Customers, Items, Quotations, Customer History, Record payment picker, item history); names wrap, never "…"; second lines in full (Invoices: number · date · due date · status; Customers: mobile; Items: "Service · ₹2,500.00 · 18% GST" / "Product · NOS · ₹450.00 · 5% GST"); amounts on the right; Customers "₹… due" in orange or "All paid" in green; New invoice item cards show a small "Product" or "Service" tag | Done (screens checked at 360, 390, 1024, 1440 px, light and dark) | Every list; New invoice → choose an item |
+| R12 | Invoice statuses everywhere are Unpaid · Part paid · Paid · Overdue · Draft (the Excel/CSV export, Customer History, item history, the website); small coloured text with a dot, no pill: Unpaid grey, Part paid orange, Paid green, Overdue red | Done (`test/round2_invoice_list_test.dart` checks the row and the list agree) | Invoices; Customers → a customer; Reports → export |
+| R13 | Invoices list: search; chips All · Unpaid · Overdue · Part paid · Paid · Draft with counts; a date chip and a Customer chip (✕ clears); sort menu (Newest first, Oldest first, Amount high → low, low → high, Due date soonest, Customer A–Z); a strip such as "4 unpaid invoices · ₹28,100 due"; month headers; "● Overdue 12 days". Remembered while the app is open; served a page at a time by the server (`invoice_list`) and from the phone's copy offline | Done (`invoice_list` SQL test live; the phone's offline list gives the same answers); **Needs hand test** | Invoices |
+
+### Parts C to E
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
 | R14 | Reports: a grouped list of reports | Not started | |
 | R15 | GSTR-1 with a JSON file for the GST portal (beta) | Not started | |
 | R16 | Live demo with no sign-up | Not started | |

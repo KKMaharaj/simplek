@@ -23,6 +23,34 @@
 - **The GSTR-1 recording** (`docs/design/2026-12-20/30-gstr1-other-app.mp4`,
   10 MB, another app's screens) stays on this PC and isn't in the public
   repository; its frames (`30-gstr1-frames.jpg`) are.
+- **R8, the WhatsApp number:** Business details stores the business's
+  WhatsApp number (`business_profiles.whatsapp`, empty = same as the phone).
+  It isn't printed on invoices or used in messages yet. **Question:** should
+  invoices and shared messages show it when it differs from the phone?
+- **R9, one Save in Settings:** due days, quotation validity, "prices include
+  GST" and the terms now wait for Save (they used to save as you typed); the
+  theme, app lock and lock time still apply at once, with a ✓ Applied tick.
+  The bottom Save sits after the terms card. Leaving Settings (back, the
+  bottom bar or any sidebar link) with changes asks Save / Discard / Keep
+  editing.
+- **R10, Home:** "To collect", the overdue split and Needs attention are as of
+  today, whatever period chip is chosen; Sales, Collected, Invoices, Money in,
+  Top customers and Best sellers follow the chip. Month compares the 1st to
+  today with the same days of last month (31 March against 28 February); Year
+  is the financial year to date against the same days a year before. Remind
+  sends to the customer's saved mobile (matched by name); with no mobile,
+  WhatsApp asks whom to send it to. The tiles on Home and the dues split open
+  Reports for now; R14 gives them their own reports.
+- **R13, the status chips are separate:** Unpaid means not yet due, Overdue
+  means due date passed with money still owed (part-paid ones included), Part
+  paid means part paid and not yet due. Each invoice is under exactly one
+  chip, the same word its row shows. The list's old "To collect" and "Paid
+  this month" tiles gave way to the summary strip ("4 unpaid invoices ·
+  ₹28,100 due"); Home has To collect. The date chip starts on All dates, so no
+  old unpaid invoice is hidden; choose This month from it.
+- **R11, Items:** the price moved into the second line ("Service · ₹2,500.00 ·
+  18% GST"), as the change request writes it, so it isn't repeated on the
+  right; the HSN/SAC code is on the item's edit screen and still searchable.
 
 ## Replace before launch
 
