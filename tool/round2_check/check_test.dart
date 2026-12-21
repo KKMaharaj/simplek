@@ -19,6 +19,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:printing/src/interface.dart'; // ignore: implementation_imports
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:simplek/demo/demo_mode.dart';
 import 'package:simplek/main.dart';
 import 'package:simplek/modern_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -121,6 +122,9 @@ void screen(String name, int tab, [Go? go, double tall = 0]) {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         DesignSettings.destination.value = tab;
+        // R16: the demo's banner on top of the app.
+        DemoMode.on = name.startsWith('demo-');
+        addTearDown(() => DemoMode.on = false);
         SharedPreferences.setMockInitialValues({});
         FlutterSecureStorage.setMockInitialValues({});
         FocusManager.instance.highlightStrategy =
@@ -308,4 +312,17 @@ void main() {
     );
     await _settle(tester);
   }, 1800);
+
+  // Record payment for an invoice: the customer and date wrap, never cut.
+  screen('payment', 1, (tester, phone) async {
+    await tapText(tester, 'Hotel Sahyadri');
+    await tapText(tester, 'Record payment');
+  });
+  // R16: the live demo's banner, on Home.
+  screen('demo-home', 0);
+  // The item picker's whole title, on a phone too.
+  screen('picker-item', 0, (tester, phone) async {
+    await tapText(tester, 'New invoice');
+    await tapText(tester, 'Choose a product or service');
+  });
 }

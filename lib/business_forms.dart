@@ -103,6 +103,8 @@ const gstinOffline =
 /// R5: gives up after 5 seconds; any failure (no internet, not found, the
 /// service down) throws a [StateError] with [pincodeNotFound].
 Future<List<PostOffice>> _lookupPincode(String pincode) async {
+  // R16: the demo reaches nothing outside the app.
+  if (DemoMode.on) throw StateError(DemoMode.signUpMessage);
   try {
     final response = await Supabase.instance.client.functions
         .invoke('pincode-lookup', body: {'pincode': pincode})

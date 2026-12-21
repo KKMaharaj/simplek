@@ -232,7 +232,9 @@ List<ReportDef> reportDefs() => [
     group: 'Exports',
     title: 'Export for Tally',
     description: 'TallyPrime: sales and payments to import',
-    open: (context) => _openPage(context, const TallyExportPage()),
+    open: (context) {
+      if (!demoBlocked(context)) _openPage(context, const TallyExportPage());
+    },
   ),
   ReportDef(
     id: 'all-data',
@@ -1239,6 +1241,7 @@ Future<void> sendToAccountant(
   ReportFile file, {
   required String title,
 }) async {
+  if (demoBlocked(context)) return;
   var emails = <String>[];
   try {
     emails = [
@@ -1287,6 +1290,7 @@ Future<void> sendToAccountant(
 /// All data to Excel: one workbook with every invoice, item, payment,
 /// quotation, customer and item.
 Future<void> exportAllData(BuildContext context) async {
+  if (demoBlocked(context)) return;
   final messenger = ScaffoldMessenger.of(context);
   messenger.showSnackBar(
     const SnackBar(content: Text('Making the Excel file…')),
@@ -1573,6 +1577,7 @@ class _Gstr1PageState extends State<Gstr1Page> {
   }
 
   Future<void> _download(String format) async {
+    if (demoBlocked(context)) return;
     final gstr1 = _gstr1;
     if (gstr1 == null || _exporting) return;
     final json = format == 'json' || format == 'iff';

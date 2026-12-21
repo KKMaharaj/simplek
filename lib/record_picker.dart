@@ -219,10 +219,12 @@ class _RecordPickerPageState extends State<_RecordPickerPage> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          title: Text(
-            _source.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          // Round 2: the whole title, made smaller on narrow phones, never
+          // cut with an ellipsis.
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(_source.title, maxLines: 1),
           ),
           actions: [
             IconButton(

@@ -58,6 +58,11 @@ Future<bool> signOutEverywhereOnThisDevice(
   bool confirm = true,
   SignOutScope scope = SignOutScope.local,
 }) async {
+  // R16: leaving the demo is the login page; there is no account.
+  if (DemoMode.on) {
+    await DemoMode.leave();
+    return true;
+  }
   final navigator = Navigator.of(context, rootNavigator: true);
   var waiting = 0;
   try {

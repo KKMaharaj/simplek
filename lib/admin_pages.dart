@@ -4024,3 +4024,52 @@ class _DuplicatePansState extends State<_DuplicatePans> {
     );
   }
 }
+
+/// The support WhatsApp number from Admin → Platform settings, in digits with
+/// the country code, or null when none is set (round 2, R18).
+String? supportWhatsAppDigits([Map<String, dynamic>? contact]) {
+  final raw =
+      '${(contact ?? AccountStatus.current.value.supportContact)['whatsapp'] ?? ''}';
+  final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.length < 10) return null;
+  return digits.length == 10 ? '91$digits' : digits;
+}
+
+/// "+91 98765 43210" for an Indian number, else a plus and the digits.
+String supportWhatsAppText(String digits) =>
+    digits.startsWith('91') && digits.length == 12
+    ? '+91 ${digits.substring(2, 7)} ${digits.substring(7)}'
+    : '+$digits';
+
+/// More → Help → "Chat with us on WhatsApp", shown only once the support
+/// number is set, so there's never a broken link (R18).
+class SupportWhatsAppRow extends StatelessWidget {
+  const SupportWhatsAppRow({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<AccountStatus>(
+    valueListenable: AccountStatus.current,
+    builder: (context, status, _) {
+      final digits = supportWhatsAppDigits(status.supportContact);
+      if (digits == null) return const SizedBox.shrink();
+      return ListRowTile(
+        key: const ValueKey('help-whatsapp'),
+        leading: const IconTile(
+          Icons.chat_outlined,
+          tone: TileTone.sky,
+          size: 40,
+        ),
+        title: 'Chat with us on WhatsApp',
+        subtitle: supportWhatsAppText(digits),
+        showChevron: true,
+        onTap: () => launchUrl(
+          Uri.parse(
+            'https://wa.me/$digits?text='
+            '${Uri.encodeComponent('Hi, I have a question about Simplek.')}',
+          ),
+          mode: LaunchMode.externalApplication,
+        ),
+      );
+    },
+  );
+}

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'demo/demo_mode.dart';
+
 /// Keeps open screens current when the same account changes data on another
 /// device, for example an invoice saved in the web app while the phone app is
 /// open. Row-level security limits the events to the signed-in business.
@@ -18,6 +20,8 @@ abstract final class LiveSync {
 
   /// Starts listening for the signed-in user, or stops when signed out.
   static void sync() {
+    // R16: the demo has no server to listen to.
+    if (DemoMode.on) return;
     final client = Supabase.instance.client;
     final userId = client.auth.currentUser?.id;
     if (userId == _userId) return;

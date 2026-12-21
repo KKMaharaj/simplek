@@ -224,6 +224,13 @@ class _WelcomeTourPageState extends State<WelcomeTourPage> {
                           onPressed: () => _finish(false),
                           child: const Text('I already have an account'),
                         ),
+                        // R16: the sample business, with no sign-up.
+                        TextButton.icon(
+                          key: const ValueKey('tour-demo'),
+                          onPressed: DemoMode.open,
+                          icon: const Icon(Icons.play_circle_outline),
+                          label: const Text('Try the demo'),
+                        ),
                         const SizedBox(height: 10),
                         Text(
                           'First 50 invoices free · No card needed',

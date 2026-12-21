@@ -87,6 +87,7 @@ flutter:
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf
     - assets/data/states_districts.json
+    - assets/demo/malnad-kitchen-logo.png
 
   # Inter and Fraunces (SIL Open Font License, assets/fonts/OFL-*.txt), from
   # github.com/google/fonts. Bundled so the app looks the same offline.

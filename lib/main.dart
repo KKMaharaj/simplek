@@ -24,6 +24,7 @@ import 'offline/device_series.dart';
 import 'offline/local_queries.dart';
 import 'offline/local_tables.dart';
 import 'offline/outbox_order.dart';
+import 'demo/demo_mode.dart';
 import 'reports/gstr1.dart';
 import 'reports/report_builders.dart';
 import 'offline/offline_copy.dart';
@@ -72,6 +73,7 @@ part 'password_reset.dart';
 part 'gst_switch.dart';
 part 'offline_sync.dart';
 part 'offline_writes.dart';
+part 'demo_ui.dart';
 part 'reports_center.dart';
 part 'offline_status.dart';
 
@@ -539,10 +541,15 @@ Future<void> main() async {
   // Android: a background upload leaves the work to the running app.
   markAppRunning();
 
-  await Supabase.initialize(
-    url: supabaseUrl,
-    publishableKey: supabasePublishableKey,
-  );
+  if (DemoMode.requested) {
+    // R16: the live demo, on the sample business, with no server at all.
+    await DemoMode.start();
+  } else {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: supabasePublishableKey,
+    );
+  }
 
   await BusinessSettings.load();
   await AppLock.load();
@@ -568,6 +575,10 @@ class MyApp extends StatelessWidget {
         darkTheme: simplekTheme(Brightness.dark),
         debugShowCheckedModeBanner: false,
         title: 'Simplek',
+        // R16: the demo's banner stays on top of every screen.
+        builder: DemoMode.on
+            ? (context, child) => DemoFrame(child: child ?? const SizedBox())
+            : null,
         home: home ?? const AppLaunchSplash(),
       ),
     );
@@ -1731,6 +1742,8 @@ class _MorePage extends StatelessWidget {
                     showChevron: true,
                     onTap: () => _openPage(context, entry.$4),
                   ),
+                // R18: hidden until the admin sets the support number.
+                if (title == 'Help') const SupportWhatsAppRow(),
               ],
             ),
           ],
@@ -2099,6 +2112,7 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
 
   Future<void> _invite() async {
     if (!_formKey.currentState!.validate() || _saving) return;
+    if (demoBlocked(context)) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final email = _emailController.text.trim().toLowerCase();
@@ -2187,6 +2201,7 @@ class _AccountantAccessPageState extends State<AccountantAccessPage> {
 
   /// C5 b/c: the same single-use link by WhatsApp or SMS, or a new email.
   Future<void> _share(Map<String, dynamic> invite, String how) async {
+    if (demoBlocked(context)) return;
     final messenger = ScaffoldMessenger.of(context);
     final id = invite['id'].toString();
     final mobile = '${invite['accountant_mobile'] ?? ''}';
@@ -2663,6 +2678,15 @@ class _LoginPageState extends State<LoginPage> {
                     child: const Text('Create an account'),
                   ),
                 ],
+              ),
+              // R16: the sample business, with no sign-up.
+              Center(
+                child: TextButton.icon(
+                  key: const ValueKey('login-demo'),
+                  onPressed: DemoMode.open,
+                  icon: const Icon(Icons.play_circle_outline),
+                  label: const Text('Try the demo, no sign-up'),
+                ),
               ),
             ],
           ),
@@ -4548,6 +4572,7 @@ class _DashboardPageState extends State<DashboardPage> {
   /// Opens WhatsApp with [message], to [phone] when it is a mobile number;
   /// otherwise WhatsApp asks whom to send it to.
   Future<void> _whatsApp(Object? phone, String message) async {
+    if (demoBlocked(context)) return;
     final number = whatsappNumber('${phone ?? ''}');
     final uri = number == null
         ? Uri.https('wa.me', '/', {'text': message})
@@ -7339,8 +7364,8 @@ class _PaymentsPageState extends State<PaymentsPage> {
                                               invoice == null
                                                   ? '$_unpaidCount unpaid invoice${_unpaidCount == 1 ? '' : 's'}'
                                                   : '${invoice['customer_name']} · ${screenDate(parseStoredDate(invoice['invoice_date']))}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
+                                              // Round 2: wraps, never cut.
+                                              maxLines: 3,
                                               style: inter(
                                                 13,
                                                 FontWeight.w500,
@@ -9124,6 +9149,7 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
   }
 
   Future<void> _share() async {
+    if (demoBlocked(context)) return;
     final number =
         widget.quotation['quotation_number']?.toString() ?? 'quotation';
     await Printing.sharePdf(
@@ -9152,6 +9178,7 @@ class _QuotationPreviewPageState extends State<QuotationPreviewPage> {
   String get _message => _text();
 
   Future<void> _openWhatsApp() async {
+    if (demoBlocked(context)) return;
     final phone = _customerPhone.replaceAll(RegExp(r'[^0-9]'), '');
     if (phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -11762,6 +11789,7 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
 
   Future<void> _sendAttachment(String target, String recipient) async {
     if (_sharing) return;
+    if (demoBlocked(context)) return;
     setState(() => _sharing = true);
     try {
       final bytes = await _generatePdf(PdfPageFormat.a4);
@@ -11795,6 +11823,7 @@ class _InvoicePreviewPageState extends State<InvoicePreviewPage> {
   }
 
   Future<void> _openWhatsApp() async {
+    if (demoBlocked(context)) return;
     final phone = whatsappNumber(widget.customerPhone);
     if (phone == null) {
       ScaffoldMessenger.of(context).showSnackBar(

@@ -289,7 +289,8 @@ abstract final class WebStorageNotice {
   static const _key = 'web_storage_notice_seen';
 
   static Future<void> showIfNeeded(BuildContext context) async {
-    if (!kIsWeb) return;
+    // R16: the demo keeps nothing in the browser.
+    if (!kIsWeb || DemoMode.on) return;
     final preferences = await SharedPreferences.getInstance();
     if (preferences.getBool(_key) ?? false) return;
     if (!context.mounted) return;
@@ -368,6 +369,7 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
   }
 
   Future<void> _download() async {
+    if (demoBlocked(context)) return;
     if (_progress != null) return;
     setState(() => _progress = 'Getting your data…');
     try {
@@ -1234,6 +1236,7 @@ class _BackupDownloadCardState extends State<_BackupDownloadCard> {
   }
 
   Future<void> _download() async {
+    if (demoBlocked(context)) return;
     setState(() => _progress = 'Getting your data…');
     try {
       await DataExport.run(

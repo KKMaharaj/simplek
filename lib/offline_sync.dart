@@ -94,6 +94,8 @@ abstract final class OfflineSync {
 
   /// The phone apps keep a copy; the web app doesn't.
   static bool get supported =>
+      // R16: the demo never opens a copy on this device.
+      !DemoMode.on &&
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
