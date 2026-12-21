@@ -102,6 +102,41 @@
      file → wait for "Processed" → check the summary, then file as usual.
   5. Tell us any error text word for word. Only after one real month passes
      may the app and website say "upload straight to the GST portal".
+- **R16, the live demo:** `simplek.in/app/?demo=1` opens the real web app as
+  Malnad Kitchen, with no login. It runs against an in-memory stand-in
+  (`lib/demo/`), started in place of Supabase with a server name that can't
+  be reached (`demo.simplek.invalid`), so no request can reach Supabase or
+  anyone else; nothing is kept in the browser (settings live in memory), and
+  the phone's offline copy and live updates never start. Saves (invoices,
+  payments, quotations, customers, items, settings) work until the page is
+  closed or "Reset demo" is tapped. The dates move with today: 12 invoices
+  in the last 30 days (Unpaid, Part paid, Paid, Overdue and a Draft), older
+  paid ones across the year, 3 quotations and 7 items with HSN/SAC. Sharing,
+  WhatsApp reminders, accountant invites, Tally, GSTR-1 downloads, Download
+  my data, Send to accountant and GSTIN/PIN lookups say "This works after
+  you sign up" with a Start free button; the invoice PDF can be downloaded
+  and printed, and report files can be downloaded. In the phone apps, "Try
+  the demo" opens the web demo in the browser (the demo is a web page).
+  Log out in the demo goes to the login page.
+- **R17/R18, WhatsApp:** the support WhatsApp number isn't given yet, so
+  every WhatsApp link stays hidden: the website's "Help on WhatsApp" badge
+  (the other two badges show), the Questions and pricing lines, the footer
+  link and the round chat button on phones, and the app's More → Help →
+  "Chat with us on WhatsApp". **Owner to-do:** send us the number. To turn
+  them on: (1) Admin → Platform settings → Support contact → WhatsApp
+  number → Save contact (the app); (2) `SUPPORT_WHATSAPP` near the end of
+  `website/index.html` (the website), then push.
+- **R20, pictures:** the welcome tour has no pictures (icons and text), so
+  only the website's pictures are remade, with the same script
+  (`tool/website_screens/screens_test.dart`; the sample business now moves
+  with the date it runs on). Python isn't installed on this PC, so the WebP
+  files were made in the browser (at most 120 KB each, as before) and the
+  four pictures that show the invoice PDF (invoice-page-1, m-invoice-view,
+  w-invoice-view, m-share) stay as they were; the invoice hasn't changed.
+  The GSTR-1 JSON feature line waits for the accountant's test (R15).
+- **Round 2, two "…" fixed on the way:** the item and customer pickers' title
+  shrinks to fit instead of "Choose a product or ser…", and Record payment
+  shows the whole customer name and date.
 
 ## Replace before launch
 

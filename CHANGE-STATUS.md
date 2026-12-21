@@ -402,16 +402,21 @@ Before the push: see the last line of this section. Database: `business_profiles
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
-| R14 | Reports: Summary card, search, and 21 reports in Sales, Customers, GST, Items and Exports; each with dates, search, tiles, a table with the first column and totals fixed, rows that open the invoice or customer, PDF / Excel / CSV and Send to accountant | Done (needs hand test) | Reports tab. Hand test: open Sale report, Dues with ageing and a Customer statement; share a PDF and an Excel file on the phone. Tests: `test/round2_reports_test.dart`, `supabase/tests/20261222_report_data_regressions.sql` |
+| R14 | Reports: Summary card, search, and 20 reports (21 rows: Items by customer is under Customers and Items) in Sales, Customers, GST and Items, plus Exports; each with dates, search, tiles, a table with the first column and totals fixed, rows that open the invoice or customer, PDF / Excel / CSV and Send to accountant | Done (needs hand test) | Reports tab. Hand test: open Sale report, Dues with ageing and a Customer statement; share a PDF and an Excel file on the phone. Tests: `test/round2_reports_test.dart`, `supabase/tests/20261222_report_data_regressions.sql` |
 | R15 | GSTR-1: month or quarter, Sale and Credit notes tabs, "Treat non-GST items as exempt", checks with Fix links, Excel / PDF / CSV and JSON (b2b, b2cl, b2cs, nil, hsn B2B and B2C, doc_issue) and IFF JSON, labelled beta; turnover setting in Business details | Done; JSON is beta until the accountant uploads a real month (steps in NOTES) | Reports → GSTR-1. Tests: `test/round2_gstr1_test.dart` |
 
-### Parts D and E
+### Part D: demo, website and help (version 1.12.0, build 20261226)
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
-| R16 | Live demo with no sign-up | Not started | |
-| R17 | Website badge row | Not started | |
-| R18 | Ask on WhatsApp (hidden until the number is set) | Not started | |
-| R19 | Two more website questions | Not started | |
-| R20 | Website shows the new features | Not started | |
+| R16 | Live demo with no sign-up: Malnad Kitchen in memory, banner with Start free · Reset demo, outside actions say "This works after you sign up"; Try the demo on the website (hero, See it in action, final call to action), the welcome tour and the login page | Done (needs hand test) | simplek.in/app/?demo=1. Tests: `test/round2_demo_test.dart` (saves, and no request leaves the app); checked in the browser: no request to Supabase |
+| R17 | Website badge row: No setup fee, Help on WhatsApp, Your data saved safely online; wraps on phones | Done; the WhatsApp badge shows once the number is set (R18) | Website hero |
+| R18 | Ask on WhatsApp: website badge, Questions, pricing, footer and round button on phones; app More → Help → Chat with us on WhatsApp; all hidden until the number is set | Done; waiting for the owner's number (NOTES) | Admin → Platform settings → Support contact; `SUPPORT_WHATSAPP` in website/index.html |
+| R19 | Two more website questions (plan ends, upgrade later), in the page and the FAQ data | Done | Website → Questions → Getting started. Test: `test/website_content_test.dart` |
+| R20 | Website pictures remade from the current app (Home, lists, Reports, payment, new invoice, settings) and feature lines for payment reminders and reports for your accountant | Done, except the 4 pictures of the invoice PDF (they need Python, not on this PC; the invoice itself hasn't changed) and the GSTR-1 JSON line (waits for R15's test) | Website → See it in action, Features |
+
+### Part E: simple stock
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
 | R21 | Simple stock for products | Not started | |
