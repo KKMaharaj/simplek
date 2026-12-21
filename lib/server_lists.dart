@@ -324,8 +324,9 @@ class _PeriodButton extends StatelessWidget {
             color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              // Round 2: as tall as the label, which may take two lines.
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
@@ -342,8 +343,6 @@ class _PeriodButton extends StatelessWidget {
                   Expanded(
                     child: Text(
                       period.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: inter(
                         15,
                         FontWeight.w600,

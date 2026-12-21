@@ -227,7 +227,47 @@ void main() {
   screen('customers', 2);
   screen('items', 3);
   screen('more', 4);
-  screen('reports', 7);
+  screen('reports', 7, null, 2600);
+  // R14: a wide report, a report with ageing columns, the HSN summary and a
+  // customer statement.
+  Future<void> Function(WidgetTester, bool) report(String id, [String? who]) =>
+      (tester, phone) async {
+        final row = find.byKey(ValueKey('report-$id'));
+        await Scrollable.ensureVisible(tester.element(row.first));
+        await _settle(tester, frames: 3);
+        await tester.tap(row.first);
+        await _settle(tester);
+        if (who != null) {
+          await tester.tap(find.byKey(const ValueKey('report-customer')));
+          await _settle(tester);
+          await tapText(tester, who);
+        }
+      };
+  screen('report-sale', 7, report('sale'));
+  screen('report-dues', 7, report('dues'));
+  screen('report-hsn', 7, report('hsn'));
+  screen('report-statement', 7, report('statement', 'Hotel Sahyadri'));
+  // R15: GSTR-1 and its checks.
+  screen('gstr1', 7, report('gstr1'));
+  // A real phone's height: the page scrolls and the table keeps room.
+  screen('gstr1-short', 7, report('gstr1'), 760);
+  screen('gstr1-checks', 7, (tester, phone) async {
+    await report('gstr1')(tester, phone);
+    await tester.tap(find.byKey(const ValueKey('gstr1-issues')));
+    await _settle(tester);
+  });
+  screen('details-gst', 4, (tester, phone) async {
+    final more = find.byKey(const ValueKey('more-edit-business'));
+    await tester.tap(
+      more.evaluate().isEmpty
+          ? find.byKey(const ValueKey('sidebar-business'))
+          : more,
+    );
+    await _settle(tester);
+    if (find.byKey(const ValueKey('details-turnover')).evaluate().isEmpty) {
+      throw StateError('No turnover switch');
+    }
+  }, 1800);
   screen('history', 2, (tester, phone) => tapText(tester, 'Hotel Sahyadri'));
   // Settings in one tall picture, so every row can be checked.
   screen('settings', 8, null, 7000);

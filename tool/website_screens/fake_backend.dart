@@ -26,9 +26,11 @@ class FakeBackend extends http.BaseClient {
     int? total;
     if (path.startsWith('/rest/v1/rpc/')) {
       final name = path.substring('/rest/v1/rpc/'.length);
-      final params = body.isEmpty
-          ? <String, dynamic>{}
-          : Map<String, dynamic>.from(jsonDecode(body) as Map);
+      // A call with no parameters sends the body `null`.
+      final decoded = body.isEmpty ? null : jsonDecode(body);
+      final params = decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : <String, dynamic>{};
       reply = Sample.rpc(name, params);
       if (reply == Sample.unknown) {
         unknownRequests.add('rpc $name');

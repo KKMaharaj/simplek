@@ -66,7 +66,10 @@ void main() {
   });
 
   test('the old one-line Tally export is gone', () {
-    final main = File('lib/main.dart').readAsStringSync();
+    // Round 2 R14: the Reports list is in reports_center.dart, a part of main.
+    final main =
+        File('lib/main.dart').readAsStringSync() +
+        File('lib/reports_center.dart').readAsStringSync();
     expect(main, isNot(contains('_exportTallyXml')));
     expect(main, isNot(contains('Export TallyPrime XML')));
     expect(main, contains('Export for Tally'));

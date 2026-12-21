@@ -32,11 +32,15 @@ PreferredSizeWidget _simplekAppBar(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.headlineSmall,
+              // Round 2: a long title shrinks a little to fit, never "…".
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: theme.textTheme.headlineSmall,
+                ),
               ),
               if (subtitle != null)
                 Text(
@@ -546,98 +550,6 @@ EdgeInsets _formPadding(BuildContext context) {
       : width;
   final side = ((available - 760) / 2).clamp(16, double.infinity).toDouble();
   return EdgeInsets.fromLTRB(side, 8, side, 32);
-}
-
-/// Sales by week for the period on screen: sky bars, the latest week in
-/// orange (Reports.png). Uses the invoices already loaded.
-class _WeeklySalesChart extends StatelessWidget {
-  const _WeeklySalesChart({required this.weeks});
-
-  /// Four weeks ending on the latest invoice date, oldest first, as
-  /// report_summary returns them: {start, end, sales}.
-  final List<Map<String, dynamic>> weeks;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (weeks.length != 4) return const SizedBox.shrink();
-    final spans = [
-      for (final week in weeks)
-        (
-          start: parseStoredDate(week['start']) ?? DateTime.now(),
-          end: parseStoredDate(week['end']) ?? DateTime.now(),
-        ),
-    ];
-    final totals = [
-      for (final week in weeks) Paise.parse(week['sales']).inRupees,
-    ];
-    final highest = totals.reduce((a, b) => a > b ? a : b);
-    String label(({DateTime start, DateTime end}) week) =>
-        '${week.start.day}–${week.end.day} ${screenDate(week.end).split(' ')[1]}';
-    return SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Sales by week',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              Text('last 4 weeks', style: theme.textTheme.bodySmall),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 140,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < 4; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Tooltip(
-                          message: rupees(totals[i]),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            height: highest == 0
-                                ? 4
-                                : (100 * totals[i] / highest).clamp(4, 100),
-                            decoration: BoxDecoration(
-                              color: i == 3
-                                  ? SimplekColors.orange
-                                  : (totals[i] == highest
-                                        ? SimplekColors.sky
-                                        : SimplekColors.skyTint),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            label(spans[i]),
-                            maxLines: 1,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// C13: the number the next save of this kind will take ("INV/2026-27/10"),

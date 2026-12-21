@@ -46,6 +46,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
   late final _pan = TextEditingController(text: _profile['pan'] ?? '');
   late final _address = _AddressDraft.fromProfile(_profile);
   bool _saving = false;
+  bool _above5Crore = BusinessSettings.turnoverAbove5Crore.value;
 
   bool get _registered => BusinessSettings.isGstRegistered.value;
 
@@ -91,6 +92,9 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
     };
     final messenger = ScaffoldMessenger.of(context);
     try {
+      if (_above5Crore != BusinessSettings.turnoverAbove5Crore.value) {
+        await BusinessSettings.setTurnoverAbove5Crore(_above5Crore);
+      }
       final offline = await BusinessSettings.saveProfileOrKeep(after);
       final note = profileChangeShowsOnOldInvoices(before, after)
           ? ' ${oldInvoicesNote(gst: _registered)}'
@@ -202,6 +206,22 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
                           ? 'Taken from your GSTIN.'
                           : 'Change it in All business settings.',
                       suffix: lock,
+                    ),
+                  ],
+                  if (_registered) ...[
+                    const SizedBox(height: 14),
+                    // R15: decides how many HSN digits GSTR-1 needs.
+                    SwitchListTile(
+                      key: const ValueKey('details-turnover'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Turnover above ₹5 crore last year'),
+                      subtitle: const Text(
+                        'For GSTR-1: HSN needs at least 6 digits above ₹5 '
+                        'crore, and 4 digits up to ₹5 crore.',
+                      ),
+                      value: _above5Crore,
+                      onChanged: (value) =>
+                          setState(() => _above5Crore = value),
                     ),
                   ],
                   const SizedBox(height: 24),

@@ -514,6 +514,23 @@ abstract final class Sample {
           today: day('p_today'),
           days: (params['p_days'] as num?)?.toInt() ?? 7,
         );
+      case 'report_data':
+        // R14: everything the reports work from, as the server sends it.
+        return {
+          'invoices': [
+            for (final invoice in invoices)
+              {
+                ...invoice,
+                'items': invoiceItems
+                    .where((i) => i['invoice_id'] == invoice['id'])
+                    .toList(),
+              },
+          ],
+          'payments': payments,
+          'quotations': const [],
+          'customers': customers,
+          'products': products,
+        };
       case 'invoice_list':
         // R13: the phone's own version of the list, on the sample data.
         DateTime? date(String key) =>
@@ -654,7 +671,8 @@ abstract final class Sample {
           'plan_code': 'unlimited',
           'plan': 'Unlimited',
           'enforced': false,
-          'allowed': true,
+          // Unlimited: the server sends no limit.
+          'allowed': null,
           'used': counted.length,
         };
       case 'platform_public_settings' || 'tally_settings_get':

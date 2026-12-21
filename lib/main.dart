@@ -24,6 +24,8 @@ import 'offline/device_series.dart';
 import 'offline/local_queries.dart';
 import 'offline/local_tables.dart';
 import 'offline/outbox_order.dart';
+import 'reports/gstr1.dart';
+import 'reports/report_builders.dart';
 import 'offline/offline_copy.dart';
 import 'motion.dart';
 import 'date_presets.dart';
@@ -70,6 +72,7 @@ part 'password_reset.dart';
 part 'gst_switch.dart';
 part 'offline_sync.dart';
 part 'offline_writes.dart';
+part 'reports_center.dart';
 part 'offline_status.dart';
 
 final invoiceChanges = ValueNotifier<int>(0);
@@ -5303,6 +5306,7 @@ class BusinessSettings {
   static const _defaultDueDayKey = 'business_default_due_day';
   static const _quoteValidDaysKey = 'business_quote_valid_days';
   static const _pricesIncludeGstKey = 'business_prices_include_gst';
+  static const _turnoverKey = 'business_turnover_above_5_crore';
   static const _defaultTermsKey = 'business_default_terms';
   static const _quotationTermsKey = 'business_quotation_terms';
   static const _invoiceTermsKey = 'business_invoice_terms';
@@ -5355,6 +5359,10 @@ class BusinessSettings {
   /// Owner's request of 14 Dec 2026: whether prices typed on new lines and
   /// new items include GST. Exclusive of GST by default.
   static final ValueNotifier<bool> pricesIncludeGst = ValueNotifier(false);
+
+  /// R15: last year's turnover was above Rs 5 crore, so GSTR-1 needs at
+  /// least 6 digits of HSN (4 up to Rs 5 crore).
+  static final ValueNotifier<bool> turnoverAbove5Crore = ValueNotifier(false);
   static final ValueNotifier<String> defaultTerms = ValueNotifier('');
   static final ValueNotifier<String> quotationTerms = ValueNotifier('');
   static final ValueNotifier<String> invoiceTerms = ValueNotifier('');
@@ -5464,6 +5472,7 @@ class BusinessSettings {
     defaultDueDay.value = preferences.getInt(_defaultDueDayKey) ?? 7;
     quoteValidDays.value = preferences.getInt(_quoteValidDaysKey) ?? 6;
     pricesIncludeGst.value = preferences.getBool(_pricesIncludeGstKey) ?? false;
+    turnoverAbove5Crore.value = preferences.getBool(_turnoverKey) ?? false;
     defaultTerms.value = preferences.getString(_defaultTermsKey) ?? '';
     quotationTerms.value = DocumentDefaults.resolve(
       preferences.getString(_quotationTermsKey) ?? defaultTerms.value,
@@ -5528,6 +5537,7 @@ class BusinessSettings {
       defaultDueDay.value = row['default_due_day'] as int? ?? 7;
       quoteValidDays.value = row['quote_valid_days'] as int? ?? 6;
       pricesIncludeGst.value = row['prices_include_gst'] == true;
+      turnoverAbove5Crore.value = row['turnover_above_5_crore'] == true;
       quotationTerms.value = DocumentDefaults.resolve(
         row['quotation_terms']?.toString(),
         isQuotation: true,
@@ -5589,6 +5599,7 @@ class BusinessSettings {
       }
       await preferences.setInt(_quoteValidDaysKey, quoteValidDays.value);
       await preferences.setBool(_pricesIncludeGstKey, pricesIncludeGst.value);
+      await preferences.setBool(_turnoverKey, turnoverAbove5Crore.value);
       await preferences.setString(_quotationTermsKey, quotationTerms.value);
       await preferences.setString(_invoiceTermsKey, invoiceTerms.value);
     } on PostgrestException catch (error) {
@@ -5635,6 +5646,24 @@ class BusinessSettings {
     } catch (_) {
       // Offline or before the migration: kept here and sent with the next
       // profile save.
+    }
+  }
+
+  /// R15: saved at once, like [setPricesIncludeGst].
+  static Future<void> setTurnoverAbove5Crore(bool value) async {
+    turnoverAbove5Crore.value = value;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_turnoverKey, value);
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null || BusinessAccess.readOnly) return;
+      await Supabase.instance.client
+          .from('business_profiles')
+          .update({'turnover_above_5_crore': value})
+          .eq('user_id', user.id)
+          .timeout(const Duration(seconds: 15));
+    } catch (_) {
+      // Offline: kept here and sent with the next profile save.
     }
   }
 
@@ -5695,6 +5724,7 @@ class BusinessSettings {
       'default_due_day': defaultDueDay.value,
       'quote_valid_days': quoteValidDays.value,
       'prices_include_gst': pricesIncludeGst.value,
+      'turnover_above_5_crore': turnoverAbove5Crore.value,
       'pan': value['pan'] ?? '',
       'gst_registration_type': value['gstRegistrationType'] ?? 'Regular',
       'business_state': value['businessState'] ?? '',
@@ -5773,6 +5803,7 @@ class BusinessSettings {
       _defaultDueDayKey,
       _quoteValidDaysKey,
       _pricesIncludeGstKey,
+      _turnoverKey,
       _defaultTermsKey,
       _quotationTermsKey,
       _invoiceTermsKey,
@@ -5785,6 +5816,7 @@ class BusinessSettings {
     defaultDueDay.value = 7;
     quoteValidDays.value = 6;
     pricesIncludeGst.value = false;
+    turnoverAbove5Crore.value = false;
     defaultTerms.value = '';
     quotationTerms.value = DocumentDefaults.resolve('', isQuotation: true);
     invoiceTerms.value = DocumentDefaults.resolve('', isQuotation: false);
@@ -7814,900 +7846,6 @@ class _MethodTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class ReportsPage extends StatefulWidget {
-  const ReportsPage({super.key});
-
-  @override
-  State<ReportsPage> createState() => _ReportsPageState();
-}
-
-class _ReportsPageState extends State<ReportsPage> {
-  bool _loading = true;
-  String? _error;
-  bool _exporting = false;
-  DatePeriod _period = DatePeriod.all;
-  int _request = 0;
-
-  // Worked out on the server over every counted invoice (CR-25B B2).
-  Map<String, dynamic> _summary = const {};
-  List<Map<String, dynamic>> _customers = const [];
-  List<Map<String, dynamic>> _items = const [];
-  List<Map<String, dynamic>> _issues = const [];
-
-  /// Part O2: GSTR-1 "documents issued", one line per series.
-  List<Map<String, dynamic>> _documents = const [];
-
-  // The first invoices of each GSTR-1 table and the newest ten; the export
-  // has all of them.
-  List<Map<String, dynamic>> _b2b = const [];
-  List<Map<String, dynamic>> _b2c = const [];
-  List<Map<String, dynamic>> _recent = const [];
-  bool _allCustomers = false;
-  bool _allItems = false;
-
-  static const _preview = 20;
-  static const _shownByDefault = 10;
-
-  @override
-  void initState() {
-    super.initState();
-    final params = UrlState.read();
-    if (params['tab'] == 'reports') _period = DatePeriod.fromUrl(params);
-    invoiceChanges.addListener(_load);
-    _load();
-  }
-
-  @override
-  void dispose() {
-    invoiceChanges.removeListener(_load);
-    super.dispose();
-  }
-
-  /// GST reports and tax columns only for a GST-registered business
-  /// (CR-25 change 6).
-  bool get _gst => BusinessSettings.isGstRegistered.value;
-  String get _exportName => _gst ? 'gstr1' : 'sales';
-
-  Map<String, dynamic> get _range => {
-    'p_from': _period.fromDb,
-    'p_to': _period.toDb,
-  };
-
-  /// The invoices every report counts: not drafts, not cancelled (deleted
-  /// ones are never returned), within the dates.
-  PostgrestFilterBuilder<PostgrestList> _counted(String columns) {
-    var query = Supabase.instance.client
-        .from('invoices')
-        .select(columns)
-        .neq('status', 'draft')
-        .neq('status', 'cancelled');
-    if (_period.fromDb != null) {
-      query = query
-          .gte('invoice_date', _period.fromDb!)
-          .lte('invoice_date', _period.toDb!);
-    }
-    return query;
-  }
-
-  static const _listColumns =
-      'id, invoice_number, customer_name, customer_gstin, invoice_date, status, total_amount';
-
-  Future<void> _load() async {
-    final request = ++_request;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final client = Supabase.instance.client;
-      List<Map<String, dynamic>> rows(Object? value) =>
-          List<Map<String, dynamic>>.from(value as List);
-      final results = await Future.wait<Object?>([
-        client.rpc('report_summary', params: _range),
-        client.rpc('report_customers', params: _range),
-        client.rpc('report_items', params: _range),
-        _counted(_listColumns)
-            .order('invoice_date', ascending: false)
-            .order('invoice_number', ascending: false)
-            .limit(10),
-        if (_gst) ...[
-          client.rpc('report_gstr1_issues', params: _range),
-          _counted(_listColumns)
-              .eq('is_tax_invoice', true)
-              .neq('customer_gstin', '')
-              .order('invoice_date', ascending: false)
-              .limit(_preview),
-          _counted(_listColumns)
-              .eq('is_tax_invoice', true)
-              .eq('customer_gstin', '')
-              .order('invoice_date', ascending: false)
-              .limit(_preview),
-          client
-              .rpc('report_documents_issued', params: _range)
-              .then<Object?>((value) => value, onError: (_) => const []),
-        ],
-      ]).timeout(const Duration(seconds: 30));
-      if (!mounted || request != _request) return;
-      setState(() {
-        _summary = Map<String, dynamic>.from(results[0] as Map);
-        _customers = rows(results[1]);
-        _items = rows(results[2]);
-        _recent = rows(results[3]);
-        _issues = _gst ? rows(results[4]) : const [];
-        _b2b = _gst ? rows(results[5]) : const [];
-        _b2c = _gst ? rows(results[6]) : const [];
-        _documents = _gst ? rows(results[7]) : const [];
-      });
-      OfflineSync.servedLocally.value = false;
-    } catch (error) {
-      // Part O3: offline, the reports are worked out on the phone with the
-      // server's rules. The GSTR-1 checks and documents issued need the server.
-      final copy = OfflineSync.localFor(error);
-      if (copy != null && mounted && request == _request) {
-        final invoices = copy.rows('invoices').toList();
-        final counted = countedInvoices(
-          invoices,
-          from: _period.from,
-          to: _period.to,
-        );
-        int newest(Map<String, dynamic> a, Map<String, dynamic> b) =>
-            '${b['invoice_date']}'.compareTo('${a['invoice_date']}');
-        final tax = counted.where((i) => i['is_tax_invoice'] != false).toList()
-          ..sort(newest);
-        bool hasGstin(Map<String, dynamic> i) =>
-            (i['customer_gstin']?.toString().trim() ?? '').isNotEmpty;
-        setState(() {
-          _summary = localReportSummary(
-            invoices,
-            from: _period.from,
-            to: _period.to,
-          );
-          _customers = localReportCustomers(
-            invoices,
-            from: _period.from,
-            to: _period.to,
-          );
-          _items = localReportItems(
-            invoices,
-            from: _period.from,
-            to: _period.to,
-          );
-          _recent = (List.of(counted)..sort(newest)).take(10).toList();
-          _issues = const [];
-          _documents = const [];
-          _b2b = _gst ? tax.where(hasGstin).take(_preview).toList() : const [];
-          _b2c = _gst
-              ? tax.where((i) => !hasGstin(i)).take(_preview).toList()
-              : const [];
-        });
-      } else if (mounted && request == _request) {
-        setState(() => _error = _connectionMessage(error, fallback: '$error'));
-      }
-    } finally {
-      if (mounted && request == _request) setState(() => _loading = false);
-    }
-  }
-
-  void _setPeriod(DatePeriod period) {
-    setState(() => _period = period);
-    UrlState.replace({'tab': 'reports', ...period.toUrl()});
-    _load();
-  }
-
-  Paise _money(String key) => Paise.parse(_summary[key]);
-  int _count(String key) => (_summary[key] as num?)?.toInt() ?? 0;
-  String _rupees(Object? amount) => rupees(Paise.parse(amount).inRupees);
-
-  // --- Exports: every counted invoice in the dates -----------------------
-
-  static const _exportColumns =
-      'id, invoice_number, customer_name, customer_gstin, invoice_date, status, place_of_supply, tax_type, subtotal, tax_amount, cgst_amount, sgst_amount, igst_amount, total_amount, paid_amount, balance_amount';
-
-  /// All counted invoices in the dates, 1,000 at a time, oldest first.
-  Future<List<Map<String, dynamic>>> _exportInvoices() async {
-    const chunk = 1000;
-    final all = <Map<String, dynamic>>[];
-    for (var from = 0; ; from += chunk) {
-      var query = _counted(_exportColumns);
-      // Part G: GSTR-1 has tax invoices only, never plain invoices made
-      // before the business registered for GST.
-      if (_gst) query = query.eq('is_tax_invoice', true);
-      final page = await query
-          .order('invoice_date', ascending: true)
-          .order('invoice_number', ascending: true)
-          .range(from, from + chunk - 1);
-      all.addAll(List<Map<String, dynamic>>.from(page));
-      if (page.length < chunk) return all;
-    }
-  }
-
-  String get _periodSlug {
-    if (_period.from == null) return 'all_dates';
-    String compact(DateTime date) =>
-        '${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}';
-    return '${compact(_period.from!)}_${compact(_period.to!)}';
-  }
-
-  /// The lines printed above every export: what it is, the filter and when
-  /// it was made.
-  List<String> _exportTitle(int count) {
-    final now = DateTime.now();
-    final time =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    return [
-      _gst ? 'Simplek GSTR-1 report' : 'Simplek sales report',
-      'Business: ${BusinessSettings.profile.value['name'] ?? ''}',
-      'Dates: ${_period.label}',
-      _gst
-          ? 'Includes: all $count tax invoices in these dates, except drafts and cancelled invoices'
-                '${_count('plain_count') > 0 ? '. Plain invoices made before GST registration are left out' : ''}'
-          : 'Includes: all $count invoices in these dates, except drafts and cancelled invoices',
-      'Made on: ${screenDate(now)}, $time',
-    ];
-  }
-
-  String _csvCell(dynamic value) {
-    final text = value?.toString() ?? '';
-    return '"${text.replaceAll('"', '""')}"';
-  }
-
-  List<dynamic> _exportRow(Map<String, dynamic> invoice) {
-    double money(String key) => Paise.parse(invoice[key]).inRupees;
-    return [
-      invoice['invoice_number'],
-      invoice['invoice_date'],
-      invoice['customer_name'],
-      if (_gst) invoice['customer_gstin'],
-      if (_gst) invoice['place_of_supply'],
-      // R12: the words people see (Unpaid, Part paid, Overdue…).
-      invoiceStateOf(invoice).word,
-      if (_gst) money('subtotal'),
-      if (_gst) money('cgst_amount'),
-      if (_gst) money('sgst_amount'),
-      if (_gst) money('igst_amount'),
-      if (_gst) money('tax_amount'),
-      money('total_amount'),
-      money('paid_amount'),
-      money('balance_amount'),
-    ];
-  }
-
-  List<String> get _exportHeaders => [
-    'Invoice Number',
-    'Invoice Date',
-    'Customer',
-    if (_gst) 'Customer GSTIN',
-    if (_gst) 'Place of Supply',
-    'Status',
-    if (_gst) 'Taxable Value',
-    if (_gst) 'CGST',
-    if (_gst) 'SGST',
-    if (_gst) 'IGST',
-    if (_gst) 'Total Tax',
-    'Invoice Total',
-    'Paid',
-    'Outstanding',
-  ];
-
-  Future<void> _shareExport(
-    List<int> bytes, {
-    required String filename,
-    required String mimeType,
-  }) async {
-    final file = kIsWeb
-        ? XFile.fromData(
-            Uint8List.fromList(bytes),
-            name: filename,
-            mimeType: mimeType,
-          )
-        : XFile(await writeTempFile(filename, bytes), mimeType: mimeType);
-    await SharePlus.instance.share(
-      ShareParams(
-        subject: 'Simplek report export',
-        text: 'Simplek report: ${_period.label}.',
-        files: [file],
-      ),
-    );
-  }
-
-  Future<void> _exportCsv(List<Map<String, dynamic>> invoices) async {
-    final lines = <String>[
-      for (final line in _exportTitle(invoices.length)) _csvCell(line),
-      '',
-      _exportHeaders.map(_csvCell).join(','),
-      ...invoices.map((invoice) => _exportRow(invoice).map(_csvCell).join(',')),
-    ];
-    await _shareExport(
-      utf8.encode('﻿${lines.join('\r\n')}'),
-      filename: 'simplek_${_exportName}_$_periodSlug.csv',
-      mimeType: 'text/csv',
-    );
-  }
-
-  Future<void> _exportExcel(List<Map<String, dynamic>> invoices) async {
-    final workbook = xlsx.Excel.createExcel();
-    final sheet = workbook[_gst ? 'GSTR-1' : 'Sales'];
-    for (final line in _exportTitle(invoices.length)) {
-      sheet.appendRow([xlsx.TextCellValue(line)]);
-    }
-    sheet.appendRow([xlsx.TextCellValue('')]);
-    sheet.appendRow(
-      _exportHeaders.map((value) => xlsx.TextCellValue(value)).toList(),
-    );
-    for (final invoice in invoices) {
-      sheet.appendRow(
-        _exportRow(invoice)
-            .map<xlsx.CellValue>(
-              (value) => value is num
-                  ? xlsx.DoubleCellValue(value.toDouble())
-                  : xlsx.TextCellValue(value?.toString() ?? ''),
-            )
-            .toList(),
-      );
-    }
-    // Part O2: GSTR-1 "documents issued", each series on its own line.
-    if (_gst && _documents.isNotEmpty) {
-      final documents = workbook['Documents issued'];
-      documents.appendRow(
-        [
-          'Series',
-          'From',
-          'To',
-          'Total',
-          'Cancelled or deleted',
-          'Net issued',
-        ].map((value) => xlsx.TextCellValue(value)).toList(),
-      );
-      for (final row in _documents) {
-        final total = (row['total'] as num?)?.toInt() ?? 0;
-        final cancelled = (row['cancelled'] as num?)?.toInt() ?? 0;
-        documents.appendRow([
-          xlsx.TextCellValue('${row['series'] ?? ''}'),
-          xlsx.TextCellValue('${row['first_number'] ?? ''}'),
-          xlsx.TextCellValue('${row['last_number'] ?? ''}'),
-          xlsx.IntCellValue(total),
-          xlsx.IntCellValue(cancelled),
-          xlsx.IntCellValue(total - cancelled),
-        ]);
-      }
-    }
-    // createExcel starts with an empty "Sheet1"; keep only the report.
-    if (workbook.sheets.length > 1 && workbook.sheets.containsKey('Sheet1')) {
-      workbook.delete('Sheet1');
-    }
-    final bytes = workbook.encode();
-    if (bytes == null) throw StateError('Unable to create Excel workbook.');
-    await _shareExport(
-      bytes,
-      filename: 'simplek_${_exportName}_$_periodSlug.xlsx',
-      mimeType:
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-  }
-
-  Future<void> _exportPdf(List<Map<String, dynamic>> invoices) async {
-    final title = _exportTitle(invoices.length);
-    final document = pw.Document();
-    document.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        build: (_) => [
-          pw.Text(
-            title.first,
-            style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
-          ),
-          pw.SizedBox(height: 6),
-          for (final line in title.skip(1)) pw.Text(line),
-          pw.SizedBox(height: 12),
-          pw.TableHelper.fromTextArray(
-            headers: _exportHeaders.take(_exportHeaders.length - 2).toList(),
-            data: invoices
-                .map(
-                  (invoice) => _exportRow(
-                    invoice,
-                  ).take(_exportHeaders.length - 2).toList(),
-                )
-                .toList(),
-            headerStyle: pw.TextStyle(
-              fontWeight: pw.FontWeight.bold,
-              fontSize: 7,
-            ),
-            cellStyle: const pw.TextStyle(fontSize: 6.5),
-            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-          ),
-        ],
-      ),
-    );
-    await Printing.sharePdf(
-      bytes: await document.save(),
-      filename: 'simplek_${_exportName}_$_periodSlug.pdf',
-    );
-  }
-
-  Future<void> _export(String format) async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    try {
-      final invoices = await _exportInvoices();
-      if (!mounted) return;
-      if (invoices.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No invoices to export in these dates.'),
-          ),
-        );
-        return;
-      }
-      switch (format) {
-        case 'csv':
-          await _exportCsv(invoices);
-        case 'xlsx':
-          await _exportExcel(invoices);
-        case 'pdf':
-          await _exportPdf(invoices);
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Unable to export report: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
-
-  // --- Screen -------------------------------------------------------------
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    Widget exportButton(String format, String label, {bool strong = false}) {
-      final child = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.download_outlined, size: 20),
-          const SizedBox(width: 6),
-          Flexible(child: Text(label, maxLines: 1)),
-        ],
-      );
-      final onPressed = _exporting
-          ? null
-          : format == 'tally'
-          ? () => _openPage(context, TallyExportPage(period: _period))
-          : () => _export(format);
-      return Expanded(
-        child: strong
-            ? ElevatedButton(onPressed: onPressed, child: child)
-            : OutlinedButton(onPressed: onPressed, child: child),
-      );
-    }
-
-    final b2bCount = _count('b2b_count');
-    final b2cCount = _count('b2c_count');
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _PageHeader(
-              title: 'Reports',
-              actions: [
-                PopupMenuButton<String>(
-                  popUpAnimationStyle: Motion.menu,
-                  tooltip: 'Export report',
-                  enabled: !_exporting,
-                  onSelected: (format) => format == 'tally'
-                      ? _openPage(context, TallyExportPage(period: _period))
-                      : _export(format),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'pdf', child: Text('Export PDF')),
-                    PopupMenuItem(value: 'xlsx', child: Text('Export Excel')),
-                    PopupMenuItem(value: 'csv', child: Text('Export CSV')),
-                    PopupMenuItem(
-                      value: 'tally',
-                      child: Text('Export for Tally'),
-                    ),
-                  ],
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
-                      ),
-                    ),
-                    child: _exporting
-                        ? const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.download_outlined),
-                  ),
-                ),
-              ],
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _load,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                  children: [
-                    _PeriodButton(period: _period, onChanged: _setPeriod),
-                    const SizedBox(height: 12),
-                    if (_error != null)
-                      _loadError('Unable to load reports:\n$_error', _load)
-                    else if (_loading && _summary.isEmpty)
-                      const SkeletonRows(count: 4)
-                    else
-                      ..._content(context, b2bCount, b2cCount),
-                    if (_error == null) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          exportButton('pdf', 'PDF'),
-                          const SizedBox(width: 8),
-                          exportButton('xlsx', 'Excel'),
-                          const SizedBox(width: 8),
-                          exportButton('tally', 'Tally', strong: true),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Exports include every invoice in these dates, with '
-                        'the dates and the day they were made at the top.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _content(BuildContext context, int b2bCount, int b2cCount) {
-    final theme = Theme.of(context);
-    final issues = _issues.length;
-    final customers = _allCustomers
-        ? _customers
-        : _customers.take(_shownByDefault).toList();
-    final items = _allItems ? _items : _items.take(_shownByDefault).toList();
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 8),
-      child: Text(text, style: theme.textTheme.titleLarge),
-    );
-    Widget more(int shown, int total, VoidCallback onTap) => shown < total
-        ? Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: onTap, child: Text('Show all $total')),
-          )
-        : const SizedBox.shrink();
-    Widget invoiceTile(Map<String, dynamic> invoice, {bool gstin = false}) =>
-        ListTile(
-          title: Text(invoice['invoice_number']?.toString() ?? 'Invoice'),
-          subtitle: Text(
-            [
-              if (gstin) invoice['customer_gstin']?.toString() ?? '',
-              invoice['customer_name']?.toString() ?? '',
-              screenDate(parseStoredDate(invoice['invoice_date'])),
-            ].where((part) => part.isNotEmpty).join(' • '),
-          ),
-          trailing: Text(_rupees(invoice['total_amount'])),
-        );
-    Widget shownOf(int shown, int total) => total > shown
-        ? ListTile(
-            dense: true,
-            title: Text(
-              'Showing the newest $shown of $total. The export has all of them.',
-              style: theme.textTheme.bodySmall,
-            ),
-          )
-        : const SizedBox.shrink();
-
-    return [
-      const OfflineAsOfNote(),
-      Row(
-        children: [
-          Expanded(
-            child: StatTile(
-              label: 'Sales',
-              value: rupees(_money('sales').inRupees),
-              filled: true,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: StatTile(
-              label: 'Collected',
-              value: rupees(_money('collected').inRupees),
-              tone: TileTone.sky,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Row(
-        children: [
-          Expanded(
-            child: StatTile(
-              label: 'Outstanding',
-              value: rupees(_money('outstanding').inRupees),
-              tone: TileTone.orange,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: StatTile(
-              label: 'Invoices',
-              value: '${_count('invoice_count')}',
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      _WeeklySalesChart(
-        weeks: List<Map<String, dynamic>>.from(
-          (_summary['weeks'] as List?) ?? const [],
-        ),
-      ),
-      if (_gst) ...[
-        const SizedBox(height: 12),
-        SectionCard(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              IconTile(
-                issues == 0 ? Icons.check : Icons.warning_amber_rounded,
-                tone: issues == 0 ? TileTone.sky : TileTone.orange,
-                size: 42,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      issues == 0
-                          ? 'GSTR-1 is ready'
-                          : 'GSTR-1 needs attention',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      'B2B $b2bCount invoices · B2C $b2cCount invoices · '
-                      '${issues == 0 ? 'no errors' : '$issues to fix'}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-      heading('Payment status'),
-      SectionCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: _statusMetric(
-                'Paid',
-                _count('paid_count'),
-                SimplekColors.skyText,
-              ),
-            ),
-            Container(
-              height: 42,
-              width: 1,
-              color: theme.colorScheme.outlineVariant,
-            ),
-            Expanded(
-              child: _statusMetric(
-                'Pending',
-                _count('pending_count'),
-                SimplekColors.orangeText,
-              ),
-            ),
-          ],
-        ),
-      ),
-      if (_gst) ...[
-        heading('GSTR-1 filing tables'),
-        if (issues > 0) ...[
-          for (final entry in _issues)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.error_outline),
-                title: Text(entry['invoice_number']?.toString() ?? 'Invoice'),
-                subtitle: Text(
-                  List<String>.from(
-                    (entry['issues'] as List?) ?? const [],
-                  ).join(' • '),
-                ),
-              ),
-            ),
-        ],
-        Card(
-          child: ExpansionTile(
-            title: Text('B2B supplies ($b2bCount)'),
-            subtitle: Text(
-              'Registered customers with GSTIN · ${_rupees(_summary['b2b_total'])}',
-            ),
-            children: _b2b.isEmpty
-                ? const [
-                    ListTile(title: Text('No B2B invoices in these dates.')),
-                  ]
-                : [
-                    for (final invoice in _b2b)
-                      invoiceTile(invoice, gstin: true),
-                    shownOf(_b2b.length, b2bCount),
-                  ],
-          ),
-        ),
-        Card(
-          child: ExpansionTile(
-            title: Text('B2C supplies ($b2cCount)'),
-            subtitle: Text(
-              'Consumers without GSTIN · ${_rupees(_summary['b2c_total'])}',
-            ),
-            children: _b2c.isEmpty
-                ? const [
-                    ListTile(title: Text('No B2C invoices in these dates.')),
-                  ]
-                : [
-                    for (final invoice in _b2c) invoiceTile(invoice),
-                    shownOf(_b2c.length, b2cCount),
-                  ],
-          ),
-        ),
-      ],
-      heading('Recent invoices'),
-      if (_recent.isEmpty)
-        const SectionCard(
-          child: Text('No invoices in these dates. Try a wider date range.'),
-        )
-      else
-        Card(
-          child: Column(
-            children: [for (final invoice in _recent) invoiceTile(invoice)],
-          ),
-        ),
-      if (_gst && _documents.isNotEmpty) ...[
-        heading('Documents issued'),
-        Card(
-          child: Column(
-            children: [
-              for (final row in _documents)
-                ListTile(
-                  title: Text(
-                    '${row['first_number']} to ${row['last_number']}',
-                  ),
-                  subtitle: Text(documentsIssuedLine(row)),
-                ),
-            ],
-          ),
-        ),
-      ],
-      if (_gst) ...[
-        heading('GSTR-1 summary'),
-        SectionCard(
-          child: Column(
-            children: [
-              _reportLine('Taxable value', _money('taxable')),
-              _reportLine('CGST', _money('cgst')),
-              _reportLine('SGST', _money('sgst')),
-              _reportLine('IGST', _money('igst')),
-              const Divider(),
-              _reportLine(
-                'Total GST',
-                _money('cgst') + _money('sgst') + _money('igst'),
-                bold: true,
-              ),
-            ],
-          ),
-        ),
-      ],
-      heading('Customer-wise report'),
-      if (_customers.isEmpty)
-        const SectionCard(child: Text('No customer sales in these dates.'))
-      else ...[
-        for (final row in customers)
-          Card(
-            child: ListTile(
-              title: Text(row['customer']?.toString() ?? ''),
-              subtitle: Text(
-                [
-                  '${row['invoice_count']} invoices',
-                  if (_gst) 'Tax ${_rupees(row['tax'])}',
-                  'Due ${_rupees(row['outstanding'])}',
-                ].join(' • '),
-              ),
-              trailing: Text(
-                _rupees(row['sales']),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        more(
-          customers.length,
-          _customers.length,
-          () => setState(() => _allCustomers = true),
-        ),
-      ],
-      heading('Item-wise report'),
-      if (_items.isEmpty)
-        const SectionCard(child: Text('No item sales in these dates.'))
-      else ...[
-        for (final row in items)
-          Card(
-            child: ListTile(
-              title: Text(row['item']?.toString() ?? ''),
-              subtitle: Text(
-                [
-                  'Qty ${plainQuantity(num.tryParse('${row['quantity']}') ?? 0)}',
-                  if (_gst) 'Taxable ${_rupees(row['taxable'])}',
-                  if (_gst) 'Tax ${_rupees(row['tax'])}',
-                ].join(' • '),
-              ),
-              trailing: Text(
-                _rupees(row['sales']),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        more(
-          items.length,
-          _items.length,
-          () => setState(() => _allItems = true),
-        ),
-      ],
-    ];
-  }
-
-  Widget _statusMetric(String label, int value, Color color) => Column(
-    children: [
-      Text(
-        value.toString(),
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      ),
-      Text(label),
-    ],
-  );
-
-  Widget _reportLine(String label, Paise value, {bool bold = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-          ),
-        ),
-        const Spacer(),
-        Text(
-          rupees(value.inRupees),
-          style: TextStyle(
-            fontWeight: bold ? FontWeight.bold : FontWeight.w600,
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class QuotationsPage extends StatefulWidget {
