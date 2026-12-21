@@ -398,12 +398,17 @@ Before the push: see the last line of this section. Database: `business_profiles
 | R12 | Invoice statuses everywhere are Unpaid · Part paid · Paid · Overdue · Draft (the Excel/CSV export, Customer History, item history, the website); small coloured text with a dot, no pill: Unpaid grey, Part paid orange, Paid green, Overdue red | Done (`test/round2_invoice_list_test.dart` checks the row and the list agree) | Invoices; Customers → a customer; Reports → export |
 | R13 | Invoices list: search; chips All · Unpaid · Overdue · Part paid · Paid · Draft with counts; a date chip and a Customer chip (✕ clears); sort menu (Newest first, Oldest first, Amount high → low, low → high, Due date soonest, Customer A–Z); a strip such as "4 unpaid invoices · ₹28,100 due"; month headers; "● Overdue 12 days". Remembered while the app is open; served a page at a time by the server (`invoice_list`) and from the phone's copy offline | Done (`invoice_list` SQL test live; the phone's offline list gives the same answers); **Needs hand test** | Invoices |
 
-### Parts C to E
+### Part C: reports and GSTR-1 (version 1.11.0, build 20261225)
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
-| R14 | Reports: a grouped list of reports | Not started | |
-| R15 | GSTR-1 with a JSON file for the GST portal (beta) | Not started | |
+| R14 | Reports: Summary card, search, and 21 reports in Sales, Customers, GST, Items and Exports; each with dates, search, tiles, a table with the first column and totals fixed, rows that open the invoice or customer, PDF / Excel / CSV and Send to accountant | Done (needs hand test) | Reports tab. Hand test: open Sale report, Dues with ageing and a Customer statement; share a PDF and an Excel file on the phone. Tests: `test/round2_reports_test.dart`, `supabase/tests/20261222_report_data_regressions.sql` |
+| R15 | GSTR-1: month or quarter, Sale and Credit notes tabs, "Treat non-GST items as exempt", checks with Fix links, Excel / PDF / CSV and JSON (b2b, b2cl, b2cs, nil, hsn B2B and B2C, doc_issue) and IFF JSON, labelled beta; turnover setting in Business details | Done; JSON is beta until the accountant uploads a real month (steps in NOTES) | Reports → GSTR-1. Tests: `test/round2_gstr1_test.dart` |
+
+### Parts D and E
+
+| # | Change | Status | Where to check |
+|---|---|---|---|
 | R16 | Live demo with no sign-up | Not started | |
 | R17 | Website badge row | Not started | |
 | R18 | Ask on WhatsApp (hidden until the number is set) | Not started | |

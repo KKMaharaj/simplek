@@ -51,6 +51,57 @@
 - **R11, Items:** the price moved into the second line ("Service · ₹2,500.00 ·
   18% GST"), as the change request writes it, so it isn't repeated on the
   right; the HSN/SAC code is on the item's edit screen and still searchable.
+- **R14, Reports:** every report is worked out on the phone from one server
+  call (`report_data`: the business's invoices with items, payments,
+  quotations, customers and items), so the maths is the same online and
+  offline and is tested in `test/round2_reports_test.dart`. The totals follow
+  the usual rule (no drafts, cancelled or deleted invoices). Offline, "Deleted
+  invoices" is empty (the phone keeps no deleted invoices).
+- **R14, Send to accountant:** it shares the report as a PDF, puts the
+  accountant's email (from More → Accountant access) on the clipboard and
+  says to paste it in "To". Emailing it straight from Simplek needs a server
+  email function with an attachment; not built. **Question:** is sharing
+  enough, or should Simplek send the email itself?
+- **R14, GSTR-3B:** only the sales part (3.1 and 3.2). Simplek keeps no
+  purchases, so input tax credit (table 4) is not there; the report says so.
+- **R14, Dues with ageing:** by days past the due date, as of today (or the
+  end of the chosen dates), per customer.
+- **R15, GSTR-1 sources** (read 21 Dec 2026): the JSON keys from the GST
+  Developer Portal's "GSTR1 - Save GSTR1 data" v4.1 (4 Feb 2025) sample and
+  error list; B2CL above ₹1 lakh from the August 2024 period (₹2.5 lakh
+  before), HSN at least 6 digits above ₹5 crore turnover and 4 up to it, and
+  Table 13 required, from the GSTR-1 user manual and FAQ on
+  tutorial.gst.gov.in. Offline Tool V3.2.4 is the current version
+  (gst.gov.in/download/returns).
+- **R15, not confirmed (part of the beta test):** the file's `"version":
+  "GST3.2.4"` and `"hash": "hash"` lines (the tool's own exported files carry
+  them; the API sample doesn't); services in the HSN summary with UQC "NA"
+  and quantity 0; the 30-character HSN description; `gt`/`cur_gt` (last
+  year's turnover) left out. The tool was not downloaded (a 3rd-party
+  download needs the owner's yes, and it runs on Windows only).
+- **R15, "Treat non-GST items as exempt":** 0% lines go to Table 8 as
+  non-GST supplies by default, and as exempt with the switch on. Simplek has
+  no separate "nil-rated" kind of item. **Question for the accountant:**
+  which column should 0% items go in for this business?
+- **R15, the turnover setting:** Business details → "Turnover above ₹5 crore
+  last year" (off by default) decides the HSN digit check. It's saved at once
+  for every device (`business_profiles.turnover_above_5_crore`).
+- **R15, QRMP quarters:** the quarter's file covers all three months; the
+  switch "B2B of the first two months sent in IFF" leaves those B2B invoices
+  out. IFF JSON (B2B only) is offered for the first two months of a quarter.
+- **R15, credit notes:** Simplek makes none yet, so that tab is empty.
+- **R15 test steps for the accountant (before the JSON loses "beta"):**
+  1. In Simplek: Reports → GSTR-1 → choose last month → fix every item under
+     "things to check" → Download (⤓) → "JSON for the GST portal (beta)".
+  2. On a Windows PC, open the GST Offline Tool V3.2.4, start GSTR-1 for
+     the GSTIN and month, and open Simplek's JSON file with the tool's
+     "open JSON" option. Every table (B2B, B2CL, B2CS, Nil, HSN B2B, HSN
+     B2C, Documents) should show with no error.
+  3. Compare the totals with Simplek's GSTR-1 screen and the Excel download.
+  4. On gst.gov.in: Returns → GSTR-1 → Prepare Offline → Upload → choose the
+     file → wait for "Processed" → check the summary, then file as usual.
+  5. Tell us any error text word for word. Only after one real month passes
+     may the app and website say "upload straight to the GST portal".
 
 ## Replace before launch
 
