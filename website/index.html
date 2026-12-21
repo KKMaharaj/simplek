@@ -66,6 +66,22 @@
       },
       {
         "@type": "Question",
+        "name": "What happens when my plan ends?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Your data stays safe. You can still open, download and share every invoice. If you've used your 50 free invoices, you'll need to renew before making new ones. Renew any time, and everything carries on as before."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I upgrade later?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, any time. Start free, and upgrade when you reach 50 invoices or whenever you like. Your invoices, customers and settings stay exactly as they are."
+        }
+      },
+      {
+        "@type": "Question",
         "name": "Does Simplek work out CGST, SGST and IGST?",
         "acceptedAnswer": {
           "@type": "Answer",
@@ -255,6 +271,21 @@
     .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
     .assurance { margin-top: 18px; font-size: 14.5px; color: #A9BBD6; }
     .assurance span { white-space: nowrap; }
+    /* Round 2, R17: three small badges that wrap on phones. */
+    .badges { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 22px 0 0; padding: 0; }
+    .badges li { display: flex; }
+    .badges li:not([data-whatsapp]), .badges a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 7px 10px; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; background: rgba(255,255,255,.06); font-size: 14px; font-weight: 600; color: var(--white); text-decoration: none; }
+    .badges a:hover { border-color: var(--sky); }
+    .badges svg { width: 17px; height: 17px; fill: none; stroke: var(--sky); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    /* R18: Ask on WhatsApp, only once the number is set. */
+    [data-whatsapp][hidden] { display: none !important; }
+    .wa-float { position: fixed; right: 16px; bottom: 16px; z-index: 30; width: 54px; height: 54px; border-radius: 50%; background: var(--orange); color: var(--white); display: none; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(10,22,40,.28); }
+    .wa-float svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    @media (max-width: 760px) { .wa-float:not([hidden]) { display: inline-flex; } }
+    .wa-line { margin-top: 18px; }
+    /* R16: the live demo, from See it in action. */
+    .demo-try { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }
+    .demo-try span { font-size: 14.5px; color: var(--slate); }
     /* P3 (29 Nov 2026): "Coming soon on Google Play", Simplek's own pill, never Google's badge, never a link. */
     .play-soon { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 6px 14px; border: 1.5px solid rgba(169, 187, 214, .55); border-radius: 999px; color: #A9BBD6; font-size: 14px; font-weight: 600; cursor: default; user-select: none; }
     .play-soon svg { width: 18px; height: 18px; fill: currentColor; }
@@ -556,8 +587,14 @@
           <p class="eyebrow">Billing for every small business</p>
           <h1>Make an invoice in a minute. <span class="second">Get paid faster.</span></h1>
           <p class="lead">Simplek is a simple billing app for shops, traders, caterers, service providers and freelancers. Make GST invoices or plain invoices, share them on WhatsApp, and see who still owes you, on your phone or your computer.</p>
+          <ul class="badges" aria-label="Simplek at a glance">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>No setup fee</li>
+            <li data-whatsapp hidden><a data-wa-text="Hi, I have a question about Simplek." href="#faq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5z"/><path d="M9 10h6M9 13.5h4"/></svg>Help on WhatsApp</a></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.6-1.5A4.5 4.5 0 0 0 7 18z"/><path d="M10 13l2 2 3-3"/></svg>Your data saved safely online</li>
+          </ul>
           <div class="cta-row">
             <a class="btn btn-primary" href="app/?signup=1">Start free</a>
+            <a class="btn btn-outline" href="app/?demo=1">Try the demo</a>
             <a class="btn btn-outline" href="app/">Log in</a>
             <a class="btn btn-text" href="#how-it-works">&#9654;&nbsp; See how it works</a>
           </div>
@@ -575,7 +612,7 @@
           <div class="phone">
             <picture>
               <source srcset="screens/m-home.webp" type="image/webp">
-              <img src="screens/m-home.png" width="390" height="844" fetchpriority="high" alt="The Simplek phone app home screen for Malnad Kitchen: money to collect, total sales and recent invoices">
+              <img src="screens/m-home.png" width="390" height="844" fetchpriority="high" alt="The Simplek phone app home screen for Malnad Kitchen: money to collect, overdue and not yet due, shortcuts and this month's sales">
             </picture>
           </div>
         </div>
@@ -599,6 +636,7 @@
             <p class="eyebrow-dark">See it in action</p>
             <h2 id="demo-title" tabindex="-1">From new invoice to paid, in a few taps.</h2>
             <p class="lead">This is the real app, not a drawing. Switch between the phone app and the web app to see each step.</p>
+            <p class="demo-try"><a class="btn btn-outline-dark" href="app/?demo=1">Try the demo yourself</a> <span>No sign-up. A sample business, nothing saved.</span></p>
           </div>
           <div class="toggle" role="tablist" aria-label="Phone app or web app">
             <button type="button" role="tab" id="tab-mobile" aria-controls="stage" aria-selected="true" data-mode="mobile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Mobile app</button>
@@ -786,6 +824,7 @@
               <li>Record cash, UPI, bank transfer, card or cheque.</li>
               <li>Full or part payments. Every invoice shows <strong>Unpaid</strong>, <strong>Part paid</strong>, <strong>Paid</strong> or <strong>Overdue</strong>.</li>
               <li>Home shows how much is still <strong>to collect</strong>, and from how many invoices.</li>
+              <li><strong>Payment reminders on WhatsApp</strong>: one tap on Home sends a customer what they owe.</li>
             </ul>
           </div>
           <div class="card reveal">
@@ -818,9 +857,9 @@
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
             <h3>Reports</h3>
             <ul class="ticks">
-              <li>Sales, collected and dues for any period: today, this month, this quarter, this financial year, or your own dates.</li>
-              <li>Customer-wise and item-wise reports.</li>
-              <li>Download as <strong>PDF, Excel or CSV</strong>.</li>
+              <li>20 reports in one list: sales, day book, payments by mode, dues by age, customer statements, item-wise sales, HSN summary, GSTR-3B sales and more.</li>
+              <li>Any period: today, this month, this quarter, this financial year, or your own dates.</li>
+              <li><strong>Reports for your accountant</strong>: download any report as <strong>PDF, Excel or CSV</strong>, or share it with your accountant.</li>
             </ul>
           </div>
           <div class="card reveal">
@@ -957,6 +996,7 @@
           </div>
         </div>
         <p class="lead" style="margin-top:20px;font-size:15px">Every invoice you create counts toward your 50 free invoices, even if you delete it later. Drafts don't count.</p>
+        <p class="wa-line" data-whatsapp hidden>Questions about the plans? <a data-wa-text="Hi, I'd like to know more about Simplek's plans." href="#pricing">Ask on WhatsApp</a> (<span data-wa-number></span>).</p>
       </div>
     </section>
 
@@ -1008,6 +1048,7 @@
       <div class="wrap">
         <div class="section-head reveal">
           <h2>Questions people ask</h2>
+          <p class="wa-line" data-whatsapp hidden>Still have a question? <a data-wa-text="Hi, I have a question about Simplek." href="#faq">Ask on WhatsApp</a> (<span data-wa-number></span>).</p>
         </div>
         <div class="faq-group">
           <h3 class="faq-head">Getting started</h3>
@@ -1017,6 +1058,8 @@
           <details><summary>Do I need a computer?</summary><p>No. Simplek works on your phone's browser now, and the Android app is coming soon. On a computer, use the web app at the same login.</p></details>
           <details><summary>How long does it take to start?</summary><p>About 5 minutes to add your business details, then about a minute for each invoice.</p></details>
           <details><summary>Can I add my logo and signature?</summary><p>Yes. Add your logo, signature and UPI QR once, and they appear on every invoice.</p></details>
+          <details><summary>What happens when my plan ends?</summary><p>Your data stays safe. You can still open, download and share every invoice. If you've used your 50 free invoices, you'll need to renew before making new ones. Renew any time, and everything carries on as before.</p></details>
+          <details><summary>Can I upgrade later?</summary><p>Yes, any time. Start free, and upgrade when you reach 50 invoices or whenever you like. Your invoices, customers and settings stay exactly as they are.</p></details>
         </div>
         <div class="faq-group">
           <h3 class="faq-head">GST and invoices</h3>
@@ -1050,6 +1093,7 @@
         <p class="final-sub">First 50 invoices free. No card needed.</p>
         <div class="cta-row final-ctas">
           <a class="btn btn-primary" href="app/?signup=1">Start free</a>
+          <a class="btn btn-outline" href="app/?demo=1">Try the demo</a>
           <a class="btn btn-outline" href="#how-it-works">See how it works</a>
         </div>
       </div>
@@ -1073,6 +1117,7 @@
       <nav aria-label="Help">
         <h3>Help</h3>
         <a href="mailto:support.simplek@gmail.com">support.simplek@gmail.com</a>
+        <a data-whatsapp hidden data-wa-text="Hi, I have a question about Simplek." href="#faq">WhatsApp <span data-wa-number></span></a>
         <a href="app/">Log in</a>
         <a href="app/">Forgot password</a>
       </nav>
@@ -1082,9 +1127,28 @@
         <a href="terms">Terms of Service</a>
       </nav>
     </div>
+    <a class="wa-float" data-whatsapp hidden data-wa-text="Hi, I have a question about Simplek." href="#faq" aria-label="Ask on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5z"/><path d="M9 10h6M9 13.5h4"/></svg></a>
     <div class="wrap foot-bottom">© 2026 Simplek · Simple + Lekka: your business's numbers, kept simple.</div>
   </footer>
   <script>
+    // Round 2, R18: the support WhatsApp number, digits with the country code
+    // (for example "919876543210"). Empty = every WhatsApp link stays hidden.
+    // Keep it the same as Admin → Platform settings → Support contact.
+    var SUPPORT_WHATSAPP = '';
+    (function () {
+      var digits = SUPPORT_WHATSAPP.replace(/[^0-9]/g, '');
+      if (digits.length === 10) digits = '91' + digits;
+      if (digits.length < 11) return;
+      var shown = digits.length === 12 && digits.indexOf('91') === 0
+        ? '+91 ' + digits.slice(2, 7) + ' ' + digits.slice(7) : '+' + digits;
+      document.querySelectorAll('[data-wa-number]').forEach(function (el) { el.textContent = shown; });
+      document.querySelectorAll('[data-wa-text]').forEach(function (a) {
+        a.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(a.getAttribute('data-wa-text'));
+        a.target = '_blank';
+        a.rel = 'noopener';
+      });
+      document.querySelectorAll('[data-whatsapp]').forEach(function (el) { el.hidden = false; });
+    })();
     (function () {
       var bar = document.getElementById('top-bar');
       var hero = document.querySelector('.hero');
@@ -1122,19 +1186,19 @@
     (function () {
       var STEPS = {
         mobile: [
-          ['m-home', 'Your business at a glance', 'To collect, total sales and recent invoices, as soon as you open the app.', 'Simplek phone app: home screen with money to collect, total sales and recent invoices'],
+          ['m-home', 'Your business at a glance', 'What to collect and what is overdue, one-tap shortcuts, and this month against last.', 'Simplek phone app: home screen with money to collect, overdue and not yet due, create shortcuts and this month\'s sales'],
           ['m-new-invoice', 'Create an invoice', 'Pick a customer, add items. GST, CGST/SGST or IGST and round-off are worked out for you.', 'Simplek phone app: new invoice with three items and CGST and SGST totals'],
           ['m-invoice-view', 'Check it before you send', 'See the invoice exactly as your customer will.', 'Simplek phone app: the invoice preview with WhatsApp, Share PDF, Print, Email and Record payment'],
           ['m-share', 'Share on WhatsApp', 'Send the PDF on WhatsApp or email, or print it.', 'Simplek phone app: sending the invoice to the customer on WhatsApp, with the message ready'],
           ['m-payment', 'Record the payment', 'Cash, UPI, bank or cheque, in full or in part. Dues update themselves.', 'Simplek phone app: recording a part payment of 25,000 rupees by UPI'],
-          ['m-reports', 'Reports for your accountant', 'Sales, dues, GSTR-1 and a TallyPrime export, for any period.', 'Simplek phone app: reports with sales, collected, outstanding and GSTR-1 ready']
+          ['m-reports', 'Reports for your accountant', '20 reports in one list: sales, dues, GST and items, plus the TallyPrime export.', 'Simplek phone app: reports list with this month\'s summary and sales reports']
         ],
         web: [
-          ['w-dashboard', 'Dashboard', 'What to collect, sales, collected and recent invoices, on a big screen.', 'Simplek web app: dashboard with money to collect, sales, collected and recent invoices'],
+          ['w-dashboard', 'Dashboard', 'What to collect, who needs a reminder, money in, top customers and best sellers, on a big screen.', 'Simplek web app: dashboard with money to collect, overdue invoices to remind, money in by mode, top customers and best sellers'],
           ['w-invoices', 'Invoices', 'Search, filter by status and date, and see who still owes you.', 'Simplek web app: invoices list with search, status filters and Unpaid, Part paid, Paid and Overdue labels'],
           ['w-new-invoice', 'New invoice', 'Customer, items and totals on one screen, with the GST split shown as you type.', 'Simplek web app: new invoice with three items and CGST and SGST totals'],
           ['w-invoice-view', 'Invoice', 'Print it, download it or share it, exactly as your customer sees it.', 'Simplek web app: the invoice preview with WhatsApp, Share PDF, Print and Email'],
-          ['w-reports', 'Reports', 'Sales, customer-wise, item-wise and GSTR-1, with Excel, PDF and Tally exports.', 'Simplek web app: reports with sales by week and GSTR-1 ready'],
+          ['w-reports', 'Reports', 'Sales, customers, GST and items, each with PDF, Excel and CSV, and the Tally export.', 'Simplek web app: reports list with this month\'s summary, search and grouped reports'],
           ['w-settings', 'Settings', 'Your business, logo, signature, bank, UPI and invoice terms in one place.', 'Simplek web app: settings with logo, signature, UPI ID and bank details']
         ]
       };

@@ -141,6 +141,9 @@ void main() {
 
   setUpAll(() async {
     if (!_enabled) return;
+    // The app works out "this month" and "last 7 days" from the real date,
+    // so the sample business moves with it (round 2, R20).
+    Sample.today = DateTime.now();
     await _loadFonts();
     await _drawSampleImages();
     _mockPlugins();
