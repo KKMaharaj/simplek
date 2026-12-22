@@ -137,6 +137,37 @@
 - **Round 2, two "…" fixed on the way:** the item and customer pickers' title
   shrinks to fit instead of "Choose a product or ser…", and Record payment
   shows the whole customer name and date.
+- **R21, how stock is worked out:** stock is never stored as one number. It
+  is the opening stock + stock added − stock removed ± stock count
+  adjustments − what the invoices sold. An invoice sells when it isn't a
+  draft, cancelled or deleted, and is dated on or after the item's "opening
+  stock as of" date (so turning on Track stock never counts older
+  invoices). The app works sales out from the invoices themselves, so a
+  phone offline sees its own sales at once and two phones never overwrite
+  each other; the server also books each sale as a `sale` /
+  `sale_reversal` row in `stock_movements` (a record, and what Home's
+  `stock_alerts` adds up). Both follow the same rule, and both are tested
+  with opening 200, sell 30, add 100, sample 2, count 262.
+- **R21, decisions to confirm with the owner:**
+  - Only the opening stock can be changed (Edit item). A wrong Add stock or
+    Remove stock isn't deleted; it is put right with the opposite entry
+    (for example Remove stock, reason Other, with a note), so the history
+    never loses anything. Tell us if you want an Undo for a recent entry.
+  - The invoice warning shows only when the invoice takes an item below
+    zero ("Stock after this: −4"), not when it only goes low.
+  - Stock count compares with the stock expected on the count date, and
+    only items with a counted quantity are adjusted.
+  - The demo's coffee powder is the low item (8 left, alert at 10).
+- **R21, website:** the question "Does Simplek do purchases, stock or
+  expenses?" now says yes to simple stock and no to purchase accounting
+  and expenses; the Customers and items card says so too; Reports now say
+  23 reports (the 3 Stock reports added).
+- **Follow-up (not round 2):** the app's main file is kept by browsers for
+  up to 4 hours (`Cache-Control: max-age=14400` on `/app/main.dart.js`), so
+  someone who opened the app shortly before a release can run the old
+  version until then (seen on 21 Dec: `?demo=1` opened the login page in a
+  browser that had the 1.11.0 file). It needs a Cloudflare `_headers`
+  rule (no-cache for `/app/main.dart.js`) or versioned file names.
 
 ## Replace before launch
 

@@ -402,7 +402,7 @@ Before the push: see the last line of this section. Database: `business_profiles
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
-| R14 | Reports: Summary card, search, and 20 reports (21 rows: Items by customer is under Customers and Items) in Sales, Customers, GST and Items, plus Exports; each with dates, search, tiles, a table with the first column and totals fixed, rows that open the invoice or customer, PDF / Excel / CSV and Send to accountant | Done (needs hand test) | Reports tab. Hand test: open Sale report, Dues with ageing and a Customer statement; share a PDF and an Excel file on the phone. Tests: `test/round2_reports_test.dart`, `supabase/tests/20261222_report_data_regressions.sql` |
+| R14 | Reports: Summary card, search, and 20 reports (21 rows: Items by customer is under Customers and Items; 23 with R21's Stock group) in Sales, Customers, GST and Items, plus Exports; each with dates, search, tiles, a table with the first column and totals fixed, rows that open the invoice or customer, PDF / Excel / CSV and Send to accountant | Done (needs hand test) | Reports tab. Hand test: open Sale report, Dues with ageing and a Customer statement; share a PDF and an Excel file on the phone. Tests: `test/round2_reports_test.dart`, `supabase/tests/20261222_report_data_regressions.sql` |
 | R15 | GSTR-1: month or quarter, Sale and Credit notes tabs, "Treat non-GST items as exempt", checks with Fix links, Excel / PDF / CSV and JSON (b2b, b2cl, b2cs, nil, hsn B2B and B2C, doc_issue) and IFF JSON, labelled beta; turnover setting in Business details | Done; JSON is beta until the accountant uploads a real month (steps in NOTES) | Reports → GSTR-1. Tests: `test/round2_gstr1_test.dart` |
 
 ### Part D: demo, website and help (version 1.12.0, build 20261226)
@@ -415,8 +415,8 @@ Before the push: see the last line of this section. Database: `business_profiles
 | R19 | Two more website questions (plan ends, upgrade later), in the page and the FAQ data | Done | Website → Questions → Getting started. Test: `test/website_content_test.dart` |
 | R20 | Website pictures remade from the current app (Home, lists, Reports, payment, new invoice, settings) and feature lines for payment reminders and reports for your accountant | Done, except the 4 pictures of the invoice PDF (they need Python, not on this PC; the invoice itself hasn't changed) and the GSTR-1 JSON line (waits for R15's test) | Website → See it in action, Features |
 
-### Part E: simple stock
+### Part E: simple stock (version 1.13.0, build 20261227)
 
 | # | Change | Status | Where to check |
 |---|---|---|---|
-| R21 | Simple stock for products | Not started | |
+| R21 | Simple stock for products: Track stock on goods with opening stock, as-of date and low stock alert; invoices reduce it (drafts and quotations don't; deleting or editing puts it back); "Stock after this: −2" on the new invoice, with no block; Add stock (optional purchase date, supplier, bill number, value; a record only), Remove stock with a reason, Stock count; Items \| Inventory with Low / Out of stock / Below zero and search; each item's history; Stock summary, Stock movement and Low / out of stock reports; Home's Needs attention; works offline; accountants view only; demo stock | Done (needs hand test on a phone offline) | Items → Inventory; Reports → Stock. Tests: `test/round2_stock_test.dart`, `supabase/tests/20261226_stock_regressions.sql`; pictures: `tool/round2_check` (inventory, stock-history, stock-add, stock-remove, stock-count, item-stock, invoice-stock, report-stock) |
