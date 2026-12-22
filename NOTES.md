@@ -148,11 +148,11 @@
   `sale_reversal` row in `stock_movements` (a record, and what Home's
   `stock_alerts` adds up). Both follow the same rule, and both are tested
   with opening 200, sell 30, add 100, sample 2, count 262.
-- **R21, decisions to confirm with the owner:**
+- **R21, decisions (owner confirmed all three, 22 Dec 2026: "your assumption is right"):**
   - Only the opening stock can be changed (Edit item). A wrong Add stock or
     Remove stock isn't deleted; it is put right with the opposite entry
     (for example Remove stock, reason Other, with a note), so the history
-    never loses anything. Tell us if you want an Undo for a recent entry.
+    never loses anything. No Undo (owner, 22 Dec).
   - The invoice warning shows only when the invoice takes an item below
     zero ("Stock after this: −4"), not when it only goes low.
   - Stock count compares with the stock expected on the count date, and
@@ -226,6 +226,23 @@
   account. Keep the old Cloudflare project: deleting it ends the forwarding.
   **Still to do:** send www.simplek.in to simplek.in (it opens the same site
   now, but Supabase's list has only simplek.in).
+- **Owner's answers, 22 Dec 2026:**
+  - `accountant-invite` was deployed again by the owner: version 3, live
+    since 20 Dec 00:05 IST, after the 1.9.3 change (Resend emails again).
+  - GSTR-1 JSON (R15): the owner will test it with a client. It stays "beta"
+    until then.
+  - Support WhatsApp number (R18): the owner will send it; Admin →
+    Platform settings → Support contact is still empty (checked 22 Dec).
+  - www.simplek.in → simplek.in: owner said yes. Needs a Cloudflare
+    Redirect Rule in the company account (the owner signs in).
+  - Parent company line (owner, 22 Dec): the website footer says "Designed,
+    developed and owned by Ekathva Innovations Pvt Ltd", linking to
+    https://ekathvainnovations.com; the Privacy Notice and Terms footers say
+    "by Ekathva Innovations Pvt Ltd". The owner said "Hackathon Innovations"
+    in chat (voice typing); the company site and email say Ekathva. **Owner
+    to confirm:** is Ekathva Innovations Pvt Ltd also the legal name for the
+    Privacy Notice and Terms (still placeholders)? The app doesn't show the
+    line yet.
 - **Changing a login email: not built** (owner, 19 Dec 2026: "Not now").
   Simplek has no way to change an account's login email. The owner is checking
   whether the Malnad Kitchen login or the admin login uses the old personal
