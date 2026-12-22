@@ -195,8 +195,8 @@ abstract final class OfflineWrites {
     );
   }
 
-  /// A customer or item saved on the phone; null when this phone keeps no
-  /// copy (the save then fails as before).
+  /// A customer, item or stock row (R21) saved on the phone; null when this
+  /// phone keeps no copy (the save then fails as before).
   static Future<Map<String, dynamic>?> saveRecord(
     String table,
     Map<String, dynamic> row, {
@@ -210,20 +210,25 @@ abstract final class OfflineWrites {
       ...?existing,
       ...row,
       'id': id,
-      'is_active': row['is_active'] ?? existing?['is_active'] ?? true,
+      if (table != 'stock_movements')
+        'is_active': row['is_active'] ?? existing?['is_active'] ?? true,
       'created_at': existing?['created_at'] ?? _now(),
     };
     await copy.saveLocal(table, local);
-    final isCustomer = table == 'customers';
-    final newKind = isCustomer ? OutboxKind.customer : OutboxKind.product;
+    final (newKind, editKind) = switch (table) {
+      'customers' => (OutboxKind.customer, OutboxKind.customerEdit),
+      'stock_movements' => (
+        OutboxKind.stockMovement,
+        OutboxKind.stockMovementEdit,
+      ),
+      _ => (OutboxKind.product, OutboxKind.productEdit),
+    };
     if (editingId == null || await _waitingAsNew(newKind, id)) {
       await copy.tables.addOutbox(newKind, id, {'row': _clean(local)});
     } else {
-      await copy.tables.addOutbox(
-        isCustomer ? OutboxKind.customerEdit : OutboxKind.productEdit,
-        id,
-        {'row': _clean(row)..remove('id')},
-      );
+      await copy.tables.addOutbox(editKind, id, {
+        'row': _clean(row)..remove('id'),
+      });
     }
     OfflineSync.outboxChanged();
     OfflineSync.pullSoon();
@@ -582,7 +587,9 @@ abstract final class OfflineUploader {
     final client = Supabase.instance.client;
     final payload = item.payload;
     switch (item.kind) {
-      case OutboxKind.customer || OutboxKind.product:
+      case OutboxKind.customer ||
+          OutboxKind.product ||
+          OutboxKind.stockMovement:
         final table = OutboxKind.table(item.kind);
         final row = Map<String, dynamic>.from(payload['row'] as Map);
         Map<String, dynamic> saved;
@@ -591,15 +598,24 @@ abstract final class OfflineUploader {
         } on PostgrestException catch (error) {
           // Already saved by an earlier upload whose answer was lost.
           if (error.code != '23505') rethrow;
-          saved = await client
-              .from(table)
-              .update(Map.of(row)..remove('id'))
-              .eq('id', item.entityId)
-              .select()
-              .single();
+          // A stock row is never changed afterwards: read it back.
+          saved = item.kind == OutboxKind.stockMovement
+              ? await client
+                    .from(table)
+                    .select()
+                    .eq('id', item.entityId)
+                    .single()
+              : await client
+                    .from(table)
+                    .update(Map.of(row)..remove('id'))
+                    .eq('id', item.entityId)
+                    .select()
+                    .single();
         }
         await copy.markUploaded(table, saved);
-      case OutboxKind.customerEdit || OutboxKind.productEdit:
+      case OutboxKind.customerEdit ||
+          OutboxKind.productEdit ||
+          OutboxKind.stockMovementEdit:
         final table = OutboxKind.table(item.kind);
         final saved = await client
             .from(table)

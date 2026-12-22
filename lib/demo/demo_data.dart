@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:simplek/offline/local_queries.dart';
+import 'package:simplek/stock/stock_ledger.dart';
 import 'package:uuid/uuid.dart';
 
 import 'demo_backend.dart';
@@ -297,9 +298,12 @@ abstract final class Sample {
         280,
         '04090000',
       ),
-      'product_type': 'goods',
+      'product_type': 'product',
       'uqc_code': 'NOS',
       'hsn_sac_description': 'Natural honey',
+      // R21: stock, with plenty in hand.
+      'track_stock': true,
+      'low_stock_at': 10,
     },
     {
       ..._product(
@@ -310,9 +314,12 @@ abstract final class Sample {
         180,
         '09012190',
       ),
-      'product_type': 'goods',
+      'product_type': 'product',
       'uqc_code': 'PAC',
       'hsn_sac_description': 'Roasted coffee',
+      // R21: stock, running low.
+      'track_stock': true,
+      'low_stock_at': 10,
     },
   ];
 
@@ -507,7 +514,77 @@ abstract final class Sample {
     _quotation(1, DateTime(2026, 12, 1), 4, [(1, 200), (4, 1)], 'accepted');
     _quotation(2, DateTime(2026, 12, 8), 5, [(2, 60), (3, 60)], 'sent');
     _quotation(3, DateTime(2026, 12, 12), 1, [(1, 150), (5, 150)], 'draft');
+    // R21: honey has stock; coffee powder is low (8 left, alert at 10).
+    _stock(6, DateTime(2026, 12, 1), 'opening', 40);
+    _stock(
+      6,
+      DateTime(2026, 12, 8),
+      'stock_in',
+      24,
+      extra: {
+        'supplier_name': 'Western Ghats Honey Co-op',
+        'purchase_bill_no': 'WG-318',
+        'purchase_date': date(shifted(DateTime(2026, 12, 8))),
+      },
+    );
+    _stock(6, DateTime(2026, 12, 10), 'stock_out', -2, reason: 'sample');
+    _stock(7, DateTime(2026, 12, 1), 'opening', 20);
+    _stock(7, DateTime(2026, 12, 5), 'stock_out', -2, reason: 'sample');
+    _stock(
+      7,
+      DateTime(2026, 12, 9),
+      'stock_out',
+      -6,
+      reason: 'promotion',
+      extra: {'note': 'Gift packs for regular customers'},
+    );
+    _stock(
+      7,
+      DateTime(2026, 12, 12),
+      'count_adjustment',
+      -4,
+      reason: 'count',
+      extra: {'counted': 8, 'expected': 12, 'note': 'Month-end count'},
+    );
   }
+
+  // --- Stock (R21) ----------------------------------------------------------
+
+  static final stockMovements = <Map<String, dynamic>>[];
+
+  static void _stock(
+    int product,
+    DateTime written,
+    String kind,
+    num quantity, {
+    String? reason,
+    Map<String, dynamic> extra = const {},
+  }) {
+    final day = date(shifted(written));
+    stockMovements.add({
+      'id':
+          '00000000-0000-4000-8000-00000005${stockMovements.length.toString().padLeft(4, '0')}',
+      'user_id': userId,
+      'product_id': '00000000-0000-4000-8000-0000000d000$product',
+      'movement_date': day,
+      'kind': kind,
+      'quantity': quantity,
+      'reason': reason,
+      ...extra,
+      'created_at': '${day}T10:00:00Z',
+      'updated_at': '${day}T10:00:00Z',
+    });
+  }
+
+  static List<Map<String, dynamic>> get _invoicesWithItems => [
+    for (final invoice in invoices)
+      {
+        ...invoice,
+        'items': invoiceItems
+            .where((i) => i['invoice_id'] == invoice['id'])
+            .toList(),
+      },
+  ];
 
   // --- Quotations -----------------------------------------------------------
 
@@ -607,7 +684,26 @@ abstract final class Sample {
       'payments' => payments,
       'quotations' => quotations,
       'quotation_items' => quotationItems,
+      'stock_movements' => stockMovements,
       'business_access' => <Object>[],
+      // The units an item can use (the real list is GST's UQC master).
+      'uqc_master' => [
+        for (final (code, description) in const [
+          ('BAG', 'Bags'),
+          ('BOX', 'Box'),
+          ('BTL', 'Bottles'),
+          ('GMS', 'Grammes'),
+          ('KGS', 'Kilograms'),
+          ('LTR', 'Litres'),
+          ('MTR', 'Metres'),
+          ('NOS', 'Numbers'),
+          ('OTH', 'Others'),
+          ('PAC', 'Packs'),
+          ('PCS', 'Pieces'),
+          ('SET', 'Sets'),
+        ])
+          {'code': code, 'description': description, 'is_active': true},
+      ],
       'privacy_nominees' || 'privacy_requests' => <Object>[],
       _ => unknown,
     };
@@ -643,6 +739,7 @@ abstract final class Sample {
     'payments' => payments,
     'quotations' => quotations,
     'quotation_items' => quotationItems,
+    'stock_movements' => stockMovements,
     'privacy_nominees' => _privacyNominees,
     'privacy_requests' => _privacyRequests,
     _ => null,
@@ -997,7 +1094,17 @@ abstract final class Sample {
           'quotations': quotations,
           'customers': customers,
           'products': products,
+          'stock_movements': stockMovements,
         };
+      case 'stock_alerts':
+        // R21: Home's Needs attention.
+        return stockAlerts(
+          StockLedger(
+            products: products,
+            movements: stockMovements,
+            invoices: _invoicesWithItems,
+          ),
+        );
       case 'invoice_list':
         // R13: the phone's own version of the list, on the sample data.
         DateTime? date(String key) =>

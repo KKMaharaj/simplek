@@ -58,8 +58,10 @@ void main() {
         onProgress: (d, o) => progress.add('$d/$o'),
       );
       expect(copy.complete, isTrue);
-      expect(progress.first, '0/5');
-      expect(progress.last, '5/5');
+      // Customers, products, invoices, quotations, payments and (R21)
+      // stock rows.
+      expect(progress.first, '0/6');
+      expect(progress.last, '6/6');
       expect(copy.byId('customers', 'c1')!['name'], 'Asha');
       expect((copy.byId('invoices', 'i1')!['items'] as List).length, 1);
       expect(server.calls.every((c) => c.endsWith('all')), isTrue);

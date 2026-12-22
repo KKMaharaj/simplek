@@ -18,6 +18,8 @@ const copiedTables = [
   'invoices',
   'quotations',
   'payments',
+  // Round 2, R21: the stock rows the owner writes.
+  'stock_movements',
 ];
 
 /// One change waiting to upload.

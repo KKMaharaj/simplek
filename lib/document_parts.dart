@@ -256,8 +256,13 @@ class _LineItemCard extends StatelessWidget {
     required this.onPick,
     required this.onChanged,
     this.onRemove,
+    this.stockWarning,
   });
   final InvoiceLineItem item;
+
+  /// R21: "Stock after this: −2" when the invoice takes the item below
+  /// zero (allowed, no dialog).
+  final String? stockWarning;
 
   /// 0-based; the badge shows index + 1.
   final int index;
@@ -425,6 +430,19 @@ class _LineItemCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (stockWarning != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                stockWarning!,
+                key: ValueKey('stock-warning-$index'),
+                textAlign: TextAlign.right,
+                style: inter(
+                  12.5,
+                  FontWeight.w600,
+                  dark ? SimplekColors.orangeOnDark : SimplekColors.orangeText,
+                ),
               ),
             ],
             const SizedBox(height: 10),

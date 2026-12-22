@@ -8,6 +8,7 @@ library;
 
 import '../money.dart';
 import '../offline/local_queries.dart';
+import '../stock/stock_ledger.dart';
 
 typedef ReportRecord = Map<String, dynamic>;
 
@@ -98,6 +99,7 @@ class ReportData {
     required this.quotations,
     required this.customers,
     required this.products,
+    this.stockMovements = const [],
   });
 
   factory ReportData.fromJson(Map<String, dynamic> json) {
@@ -111,6 +113,7 @@ class ReportData {
       quotations: rows('quotations'),
       customers: rows('customers'),
       products: rows('products'),
+      stockMovements: rows('stock_movements'),
     );
   }
 
@@ -120,6 +123,16 @@ class ReportData {
   final List<ReportRecord> customers;
   final List<ReportRecord> products;
 
+  /// Round 2, R21: the stock rows the owner wrote (sales come from the
+  /// invoices).
+  final List<ReportRecord> stockMovements;
+
+  late final StockLedger stock = StockLedger(
+    products: products,
+    movements: stockMovements,
+    invoices: invoices,
+  );
+
   late final Map<String, ReportRecord> _products = {
     for (final product in products) '${product['id']}': product,
   };
@@ -127,7 +140,8 @@ class ReportData {
     for (final invoice in invoices) '${invoice['id']}': invoice,
   };
 
-  ReportRecord? productOf(ReportRecord item) => _products['${item['product_id']}'];
+  ReportRecord? productOf(ReportRecord item) =>
+      _products['${item['product_id']}'];
   ReportRecord? invoiceOf(Object? id) => _invoicesById['$id'];
 
   /// The invoices every total counts, in the dates.
@@ -253,7 +267,8 @@ String _itemName(ReportRecord item) =>
     _name(item['item_name'] ?? item['product_name'], 'Unnamed item');
 
 /// Whether the invoice went to a GST-registered customer.
-bool isB2b(ReportRecord invoice) => _name(invoice['customer_gstin'], '').isNotEmpty;
+bool isB2b(ReportRecord invoice) =>
+    _name(invoice['customer_gstin'], '').isNotEmpty;
 
 // ---------------------------------------------------------------- Sales
 
@@ -1367,5 +1382,133 @@ ReportTable stateWiseSales(ReportData d, ReportQuery q) {
       column(6),
     ],
     tiles: [('States', '${shown.length}'), ('Sales', _rupees(column(6)))],
+  );
+}
+
+// Round 2, R21: the Stock group. Quantities only: no cost price and no
+// stock value (the owner's decision).
+
+String _unit(ReportRecord product) => '${product['uqc_code'] ?? ''}'.trim();
+
+/// Stock summary: each item's stock at the end of the dates (or now).
+ReportTable stockSummary(ReportData d, ReportQuery q) {
+  final stock = d.stock;
+  final rows = _searched(q, [
+    for (final product in stock.products)
+      () {
+        final id = product['id'];
+        final now = stock.balance(id, asOf: q.to);
+        final low = num.tryParse('${product['low_stock_at'] ?? ''}');
+        final state = now < 0
+            ? StockState.belowZero
+            : now == 0
+            ? StockState.out
+            : low != null && now <= low
+            ? StockState.low
+            : StockState.ok;
+        return ReportRow([
+          _name(product['name']),
+          _unit(product),
+          now,
+          low,
+          stockStateLabel(state),
+        ]);
+      }(),
+  ]);
+  int count(String label) => rows.where((r) => r.cells[4] == label).length;
+  return ReportTable(
+    title: 'Stock summary',
+    columns: const [
+      ReportColumn('Item'),
+      ReportColumn('Unit'),
+      ReportColumn('In stock', ColumnKind.number),
+      ReportColumn('Low stock alert at', ColumnKind.number),
+      ReportColumn('Status'),
+    ],
+    rows: rows,
+    tiles: [
+      ('Items', '${rows.length}'),
+      ('Low', '${count('Low')}'),
+      ('Out of stock', '${count('Out of stock')}'),
+      ('Below zero', '${count('Below zero')}'),
+    ],
+    empty: 'No items track stock yet. Turn on Track stock on a product.',
+  );
+}
+
+/// Stock movement: opening, added, sold, removed (by reason), adjusted and
+/// closing stock of each item in the dates.
+ReportTable stockMovement(ReportData d, ReportQuery q) {
+  final rows = _searched(q, [
+    for (final period in d.stock.period(from: q.from, to: q.to))
+      ReportRow([
+        _name(period.product['name']),
+        _unit(period.product),
+        period.opening,
+        period.added,
+        period.sold,
+        period.removedTotal,
+        [
+          for (final reason in period.removed.entries)
+            '${reason.key} ${stockQty(reason.value)}',
+        ].join(' · '),
+        period.adjusted,
+        period.closing,
+      ]),
+  ]);
+  num column(int i) =>
+      roundQty(rows.fold<num>(0, (sum, r) => sum + (r.cells[i] as num)));
+  return ReportTable(
+    title: 'Stock movement',
+    columns: const [
+      ReportColumn('Item'),
+      ReportColumn('Unit'),
+      ReportColumn('Opening', ColumnKind.number),
+      ReportColumn('Added', ColumnKind.number),
+      ReportColumn('Sold', ColumnKind.number),
+      ReportColumn('Removed', ColumnKind.number),
+      ReportColumn('Removed for'),
+      ReportColumn('Adjusted', ColumnKind.number),
+      ReportColumn('Closing', ColumnKind.number),
+    ],
+    rows: rows,
+    tiles: [
+      ('Items', '${rows.length}'),
+      ('Added', stockQty(column(3))),
+      ('Sold', stockQty(column(4))),
+      ('Removed', stockQty(column(5))),
+    ],
+    notes: const [
+      'Quantities only: Simplek keeps no cost price or stock value.',
+    ],
+    empty: 'No items track stock yet. Turn on Track stock on a product.',
+  );
+}
+
+/// Low / out of stock: the items that need stock now.
+ReportTable lowStock(ReportData d, ReportQuery q) {
+  final stock = d.stock;
+  final rows = _searched(q, [
+    for (final product in stock.needingAttention())
+      ReportRow([
+        _name(product['name']),
+        _unit(product),
+        stock.balance(product['id']),
+        num.tryParse('${product['low_stock_at'] ?? ''}'),
+        stockStateLabel(stock.state(product['id'])),
+      ]),
+  ]);
+  return ReportTable(
+    title: 'Low / out of stock',
+    columns: const [
+      ReportColumn('Item'),
+      ReportColumn('Unit'),
+      ReportColumn('In stock', ColumnKind.number),
+      ReportColumn('Low stock alert at', ColumnKind.number),
+      ReportColumn('Status'),
+    ],
+    rows: rows,
+    tiles: [('Items', '${rows.length}')],
+    empty: 'Every item has stock.',
   );
 }

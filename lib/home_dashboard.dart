@@ -192,24 +192,40 @@ class HomeSummary {
           )
           .timeout(const Duration(seconds: 15));
       OfflineSync.servedLocally.value = false;
-      return HomeSummary(Map<String, dynamic>.from(result as Map));
+      final values = Map<String, dynamic>.from(result as Map);
+      // R21: items that need stock, for Needs attention.
+      try {
+        values['stock_alerts'] = await Supabase.instance.client
+            .rpc('stock_alerts')
+            .timeout(const Duration(seconds: 15));
+      } catch (_) {
+        // Home shows without them.
+      }
+      return HomeSummary(values);
     } catch (error) {
       // Part O3: offline, worked out on the phone with the same rules.
       final copy = OfflineSync.localFor(error);
       if (copy == null) rethrow;
       return HomeSummary(
         localHomeSummary(
-          invoices: copy.rows('invoices'),
-          payments: copy.rows('payments'),
-          quotations: copy.rows('quotations'),
-          customers: copy.rows('customers'),
-          from: range.from,
-          to: range.to,
-          previousFrom: range.previousFrom,
-          previousTo: range.previousTo,
-          today: today,
-          days: days,
-        ),
+            invoices: copy.rows('invoices'),
+            payments: copy.rows('payments'),
+            quotations: copy.rows('quotations'),
+            customers: copy.rows('customers'),
+            from: range.from,
+            to: range.to,
+            previousFrom: range.previousFrom,
+            previousTo: range.previousTo,
+            today: today,
+            days: days,
+          )
+          ..['stock_alerts'] = stockAlerts(
+            StockLedger(
+              products: copy.rows('products'),
+              movements: copy.rows('stock_movements'),
+              invoices: copy.rows('invoices'),
+            ),
+          ),
       );
     }
   }
@@ -234,6 +250,8 @@ class HomeActions {
     this.onOpenQuotation,
     this.onRemind,
     this.onFollowUp,
+    this.onOpenStock,
+    this.onAddStock,
   });
 
   final VoidCallback? onNewInvoice;
@@ -252,6 +270,11 @@ class HomeActions {
   final ValueChanged<String>? onOpenQuotation;
   final ValueChanged<Map<String, dynamic>>? onRemind;
   final ValueChanged<Map<String, dynamic>>? onFollowUp;
+
+  /// R21: an item that is low, out of stock or below zero: its stock
+  /// history, and Add stock (null for an accountant, who only views).
+  final ValueChanged<String>? onOpenStock;
+  final ValueChanged<String>? onAddStock;
 }
 
 /// The Home screen's content: draws [summary]; the page loads it.
@@ -1134,7 +1157,37 @@ class _NeedsAttention extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final overdue = summary.rows('overdue_invoices');
     final quotes = summary.rows('expiring_quotations');
+    final stock = summary.rows('stock_alerts');
     final rows = <Widget>[
+      for (final item in stock)
+        () {
+          final inStock = num.tryParse('${item['in_stock']}') ?? 0;
+          final unit = '${item['uqc_code'] ?? ''}'.trim();
+          return _AttentionRow(
+            key: ValueKey('home-stock-${item['id']}'),
+            title: '${item['name'] ?? ''}',
+            subtitle: inStock < 0
+                ? 'Below zero'
+                : inStock == 0
+                ? 'Out of stock'
+                : 'Low stock',
+            subtitleColor: inStock <= 0
+                ? SimplekColors.dangerFor(dark)
+                : (dark
+                      ? SimplekColors.orangeOnDark
+                      : SimplekColors.orangeText),
+            amount: unit.isEmpty
+                ? stockQty(inStock)
+                : '${stockQty(inStock)} $unit',
+            button: 'Add stock',
+            onTap: actions.onOpenStock == null
+                ? null
+                : () => actions.onOpenStock!('${item['id']}'),
+            onButton: actions.onAddStock == null
+                ? null
+                : () => actions.onAddStock!('${item['id']}'),
+          );
+        }(),
       for (final invoice in overdue)
         _AttentionRow(
           key: ValueKey('home-overdue-${invoice['id']}'),
@@ -1187,8 +1240,9 @@ class _NeedsAttention extends StatelessWidget {
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   child: Text(
-                    'Nothing needs attention. No invoices are overdue and no '
-                    'quotations expire in the next 2 days.',
+                    'Nothing needs attention. No invoices are overdue, no '
+                    'quotations expire in the next 2 days and no items are '
+                    'low on stock.',
                     style: theme.textTheme.bodyMedium,
                   ),
                 )

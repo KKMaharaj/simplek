@@ -318,6 +318,61 @@ void main() {
     await tapText(tester, 'Hotel Sahyadri');
     await tapText(tester, 'Record payment');
   });
+  // R21: stock. The Inventory tab, an item's history, Add / Remove stock,
+  // the stock count, the item form and the warning on a new invoice.
+  Future<void> inventory(WidgetTester tester, bool phone) async {
+    await tester.tap(find.text('Inventory').first);
+    await _settle(tester);
+  }
+
+  Future<void> coffee(WidgetTester tester, bool phone) async {
+    await inventory(tester, phone);
+    await tapText(tester, 'Coffee powder, 250 g');
+  }
+
+  screen('inventory', 3, inventory);
+  screen('stock-history', 3, coffee);
+  screen('stock-add', 3, (tester, phone) async {
+    await coffee(tester, phone);
+    await tester.tap(find.byKey(const ValueKey('stock-add')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('stock-purchase')));
+    await _settle(tester);
+  });
+  screen('stock-remove', 3, (tester, phone) async {
+    await coffee(tester, phone);
+    await tester.tap(find.byKey(const ValueKey('stock-remove')));
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('stock-quantity')), '12');
+    await _settle(tester);
+  });
+  screen('stock-count', 3, (tester, phone) async {
+    await inventory(tester, phone);
+    await tester.tap(find.byKey(const ValueKey('inventory-count')));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).at(1), '5');
+    await _settle(tester);
+  });
+  screen('item-stock', 3, (tester, phone) async {
+    await tapText(tester, 'Coffee powder, 250 g');
+    await scrollTo(tester, 'Track stock');
+  });
+  screen('invoice-stock', 0, (tester, phone) async {
+    await tapText(tester, 'New invoice');
+    await tapText(tester, 'Choose a product or service');
+    await tapText(tester, 'Coffee powder, 250 g');
+    await tester.enterText(
+      find
+          .byWidgetPredicate(
+            (widget) => widget is EditableText && widget.controller.text == '1',
+          )
+          .first,
+      '12',
+    );
+    await _settle(tester);
+    await scrollTo(tester, RegExp('Stock after this'));
+  });
+  screen('report-stock', 7, report('stock-movement'));
   // R16: the live demo's banner, on Home.
   screen('demo-home', 0);
   // The item picker's whole title, on a phone too.

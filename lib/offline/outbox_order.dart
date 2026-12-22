@@ -19,6 +19,11 @@ abstract final class OutboxKind {
   static const invoiceDelete = 'invoice_delete';
   static const quotationConvert = 'quotation_convert';
 
+  /// Round 2, R21: opening stock, Add / Remove stock or a stock count, and
+  /// an opening stock changed.
+  static const stockMovement = 'stock_movement';
+  static const stockMovementEdit = 'stock_movement_edit';
+
   /// The table a kind changes.
   static String table(String kind) => switch (kind) {
     customer || customerEdit => 'customers',
@@ -26,16 +31,21 @@ abstract final class OutboxKind {
     invoice || invoiceEdit || invoiceDelete => 'invoices',
     quotation || quotationEdit || quotationConvert => 'quotations',
     payment => 'payments',
+    stockMovement || stockMovementEdit => 'stock_movements',
     _ => kind,
   };
 
   /// Its group in the upload order.
   static int rank(String kind) => switch (kind) {
     customer || product => 0,
-    invoice || quotation => 1,
+    invoice || quotation || stockMovement => 1,
     quotationConvert => 2,
     payment => 3,
-    customerEdit || productEdit || invoiceEdit || quotationEdit => 4,
+    customerEdit ||
+    productEdit ||
+    invoiceEdit ||
+    quotationEdit ||
+    stockMovementEdit => 4,
     invoiceDelete => 5,
     _ => 6,
   };

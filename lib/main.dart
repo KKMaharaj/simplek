@@ -27,6 +27,7 @@ import 'offline/outbox_order.dart';
 import 'demo/demo_mode.dart';
 import 'reports/gstr1.dart';
 import 'reports/report_builders.dart';
+import 'stock/stock_ledger.dart';
 import 'offline/offline_copy.dart';
 import 'motion.dart';
 import 'date_presets.dart';
@@ -75,6 +76,7 @@ part 'offline_sync.dart';
 part 'offline_writes.dart';
 part 'demo_ui.dart';
 part 'reports_center.dart';
+part 'inventory_pages.dart';
 part 'offline_status.dart';
 
 final invoiceChanges = ValueNotifier<int>(0);
@@ -4669,6 +4671,15 @@ class _DashboardPageState extends State<DashboardPage> {
                       onOpenQuotation: _openQuotation,
                       onRemind: readOnly ? null : _remind,
                       onFollowUp: readOnly ? null : _followUp,
+                      onOpenStock: (id) =>
+                          _openPage(context, StockHistoryPage(productId: id)),
+                      onAddStock: readOnly
+                          ? null
+                          : (id) => openStockForm(
+                              context,
+                              'stock_in',
+                              productId: id,
+                            ),
                     ),
                   ),
                 ),
@@ -11152,6 +11163,38 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
     );
   }
 
+  /// R21: the stock of items that track it, loaded once an item is chosen.
+  StockLedger? _stock;
+  bool _stockAsked = false;
+
+  /// "Stock after this: −2" when this invoice takes the item below zero.
+  String? _stockWarning(InvoiceLineItem item) {
+    final id = item.productId;
+    if (id == null) return null;
+    if (!_stockAsked) {
+      _stockAsked = true;
+      loadStock().then((stock) {
+        if (mounted) setState(() => _stock = stock);
+      }, onError: (_) {});
+    }
+    final stock = _stock;
+    if (stock == null || !stock.isTracked(id)) return null;
+    final onThisInvoice = _items
+        .where((line) => line.productId == id)
+        .fold<num>(
+          0,
+          (sum, line) =>
+              sum + (num.tryParse(line.quantityController.text.trim()) ?? 0),
+        );
+    final after =
+        stock.balance(
+          id,
+          leaveOut: _isEditing ? '${widget.sourceInvoice!['id']}' : null,
+        ) -
+        onThisInvoice;
+    return after < 0 ? 'Stock after this: ${stockQty(after)}' : null;
+  }
+
   Widget _buildItemRow(int index) {
     final item = _items[index];
     return _LineItemCard(
@@ -11161,6 +11204,7 @@ class _InvoiceBuilderPageState extends State<InvoiceBuilderPage> {
       onPick: () => _pickProduct(item),
       onChanged: () => setState(() {}),
       onRemove: _items.length > 1 ? () => _removeItem(index) : null,
+      stockWarning: _stockWarning(item),
     );
   }
 }
@@ -12398,6 +12442,9 @@ class _ProductsPageState extends State<ProductsPage>
 
   String _filter = 'All';
   String _sort = 'name';
+
+  /// R21: the Items list, or the Inventory (stock) of items that track it.
+  bool _inventory = false;
   bool _showingCached = false;
   int _products = 0;
   int _services = 0;
@@ -12462,7 +12509,7 @@ class _ProductsPageState extends State<ProductsPage>
   }
 
   static const _columns =
-      'id, name, product_type, selling_price, uqc_code, hsn_sac_id, hsn_sac_code, hsn_sac_description, gst_rate, is_active';
+      'id, name, product_type, selling_price, uqc_code, hsn_sac_id, hsn_sac_code, hsn_sac_description, gst_rate, is_active, track_stock, low_stock_at';
 
   @override
   Future<PageResult> fetchPage(int from, int to) async {
@@ -12548,7 +12595,7 @@ class _ProductsPageState extends State<ProductsPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: BusinessAccess.readOnly
+      floatingActionButton: BusinessAccess.readOnly || _inventory
           ? null
           : CreateButton(
               label: 'Add item',
@@ -12562,80 +12609,99 @@ class _ProductsPageState extends State<ProductsPage>
             _PageHeader(
               title: _showingCached ? 'Items (offline)' : 'Items',
               actions: [
-                _SortButton(
-                  options: _sorts,
-                  selected: _sort,
-                  onSelected: (value) {
-                    setState(() => _sort = value);
-                    filtersChanged();
-                  },
-                ),
-              ],
-            ),
-            Expanded(
-              child: pagedListBody(
-                noun: 'items',
-                filtered: hasSearch || _filter != 'All',
-                // R6: the search and the All / Products / Services chips
-                // stay in full under the title.
-                pinned: [
-                  _ListSearch(
-                    controller: search,
-                    hint: BusinessSettings.isGstRegistered.value
-                        ? 'Search name, unit or HSN/SAC'
-                        : 'Search name or unit',
-                    onChanged: onSearchChanged,
-                  ),
-                  const SizedBox(height: 10),
-                  _FilterChips(
-                    options: _filters,
-                    selected: _filter,
+                if (!_inventory)
+                  _SortButton(
+                    options: _sorts,
+                    selected: _sort,
                     onSelected: (value) {
-                      setState(() => _filter = value);
+                      setState(() => _sort = value);
                       filtersChanged();
                     },
                   ),
+              ],
+            ),
+            // R21: Items | Inventory.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: SegmentedButton<bool>(
+                key: const ValueKey('items-inventory'),
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Items')),
+                  ButtonSegment(value: true, label: Text('Inventory')),
                 ],
-                header: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: StatTile(
-                          label: 'Products',
-                          value: '$_products',
-                          tone: TileTone.orange,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: StatTile(
-                          label: 'Services',
-                          value: '$_services',
-                          tone: TileTone.sky,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                empty: EmptyState(
-                  icon: Icons.inventory_2_outlined,
-                  message:
-                      'No products or services yet. Add one to use it in invoices.',
-                  actionLabel: BusinessAccess.readOnly ? null : 'Add item',
-                  onAction: _addProduct,
-                ),
-                noMatch: const EmptyState(
-                  icon: Icons.inventory_2_outlined,
-                  message: 'No items match this search or filter.',
-                ),
-                build: (list) => [
-                  RowGroup(
-                    children: [for (final product in list) _row(product)],
-                  ),
-                ],
+                selected: {_inventory},
+                showSelectedIcon: false,
+                onSelectionChanged: (choice) =>
+                    setState(() => _inventory = choice.first),
               ),
             ),
+            if (_inventory)
+              const Expanded(child: InventoryView())
+            else
+              Expanded(
+                child: pagedListBody(
+                  noun: 'items',
+                  filtered: hasSearch || _filter != 'All',
+                  // R6: the search and the All / Products / Services chips
+                  // stay in full under the title.
+                  pinned: [
+                    _ListSearch(
+                      controller: search,
+                      hint: BusinessSettings.isGstRegistered.value
+                          ? 'Search name, unit or HSN/SAC'
+                          : 'Search name or unit',
+                      onChanged: onSearchChanged,
+                    ),
+                    const SizedBox(height: 10),
+                    _FilterChips(
+                      options: _filters,
+                      selected: _filter,
+                      onSelected: (value) {
+                        setState(() => _filter = value);
+                        filtersChanged();
+                      },
+                    ),
+                  ],
+                  header: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: StatTile(
+                            label: 'Products',
+                            value: '$_products',
+                            tone: TileTone.orange,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: StatTile(
+                            label: 'Services',
+                            value: '$_services',
+                            tone: TileTone.sky,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  empty: EmptyState(
+                    icon: Icons.inventory_2_outlined,
+                    message:
+                        'No products or services yet. Add one to use it in invoices.',
+                    actionLabel: BusinessAccess.readOnly ? null : 'Add item',
+                    onAction: _addProduct,
+                  ),
+                  noMatch: const EmptyState(
+                    icon: Icons.inventory_2_outlined,
+                    message: 'No items match this search or filter.',
+                  ),
+                  build: (list) => [
+                    RowGroup(
+                      children: [for (final product in list) _row(product)],
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -12671,6 +12737,10 @@ class _ProductsPageState extends State<ProductsPage>
               tooltip: 'Item actions',
               onSelected: (value) => switch (value) {
                 'invoices' => _viewItemDocuments(context, product),
+                'stock' => _openPage(
+                  context,
+                  StockHistoryPage(productId: '${product['id']}'),
+                ),
                 'edit' => _editProduct(product),
                 _ => _removeCatalogEntry(
                   context,
@@ -12679,13 +12749,18 @@ class _ProductsPageState extends State<ProductsPage>
                   rows.refresh,
                 ),
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
+              itemBuilder: (_) => [
+                const PopupMenuItem(
                   value: 'invoices',
                   child: Text('View invoices for this item'),
                 ),
-                PopupMenuItem(value: 'edit', child: Text('Edit item')),
-                PopupMenuItem(value: 'delete', child: Text('Delete item')),
+                if (product['track_stock'] == true && !service)
+                  const PopupMenuItem(value: 'stock', child: Text('Stock')),
+                const PopupMenuItem(value: 'edit', child: Text('Edit item')),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete item'),
+                ),
               ],
             ),
         ],
@@ -12712,6 +12787,14 @@ class _AddProductPageState extends State<AddProductPage> {
   bool _hsnSacMasterUnavailable = false;
   bool _isSaving = false;
 
+  /// R21: Track stock (products only), the opening stock and its date, and
+  /// the low stock alert.
+  bool _trackStock = false;
+  final _openingController = TextEditingController();
+  final _lowStockController = TextEditingController();
+  DateTime _openingDate = DateUtils.dateOnly(DateTime.now());
+  Map<String, dynamic>? _opening;
+
   bool get _isEditing => widget.product != null;
 
   @override
@@ -12719,10 +12802,30 @@ class _AddProductPageState extends State<AddProductPage> {
     super.initState();
     _fill();
     _baseline = _snapshot();
+    if (_trackStock) _loadOpening();
+  }
+
+  /// The item's opening stock, for editing.
+  Future<void> _loadOpening() async {
+    try {
+      final opening = (await loadStock()).opening(widget.product!['id']);
+      if (!mounted || opening == null) return;
+      final unchanged = _snapshot() == _baseline;
+      setState(() {
+        _opening = opening;
+        _openingController.text = stockQty(
+          num.tryParse('${opening['quantity']}') ?? 0,
+        ).replaceAll('\u2212', '-');
+        _openingDate = stockDay(opening['movement_date']) ?? _openingDate;
+      });
+      if (unchanged) _baseline = _snapshot();
+    } catch (_) {
+      // Offline with no copy: the opening stock stays as it is.
+    }
   }
 
   /// C14 a: the form as it opened, to tell whether anything changed.
-  late final String _baseline;
+  late String _baseline;
 
   String _snapshot() => [
     _nameController.text,
@@ -12732,6 +12835,10 @@ class _AddProductPageState extends State<AddProductPage> {
     _itemType,
     _uqcCode ?? '',
     '${_selectedHsnSac?['id'] ?? ''}',
+    '$_trackStock',
+    _openingController.text,
+    '$_openingDate',
+    _lowStockController.text,
   ].join('\u0001');
 
   void _fill() {
@@ -12746,6 +12853,9 @@ class _AddProductPageState extends State<AddProductPage> {
     _gstRateController.text = product['gst_rate']?.toString() ?? '';
     _itemType = product['product_type']?.toString() ?? 'product';
     _uqcCode = product['uqc_code']?.toString();
+    _trackStock = product['track_stock'] == true && _itemType == 'product';
+    final low = num.tryParse('${product['low_stock_at'] ?? ''}');
+    _lowStockController.text = low == null ? '' : stockQty(low);
     final hsnSacId = product['hsn_sac_id'];
     if (hsnSacId != null) {
       _selectedHsnSac = {
@@ -12763,10 +12873,46 @@ class _AddProductPageState extends State<AddProductPage> {
     _sellingPriceController.dispose();
     _gstRateController.dispose();
     _hsnSearchController.dispose();
+    _openingController.dispose();
+    _lowStockController.dispose();
     super.dispose();
   }
 
   bool get _isProduct => _itemType == 'product';
+
+  String? _stockValidator(String? value, {required bool required}) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return required ? 'Enter the opening stock' : null;
+    final quantity = num.tryParse(text.replaceAll(',', ''));
+    if (quantity == null || quantity < 0) return 'Enter 0 or more';
+    return null;
+  }
+
+  /// R21: the opening stock, new or changed, after the item is saved.
+  Future<void> _saveOpening(Object? productId) async {
+    if (!_isProduct || !_trackStock) return;
+    final quantity = roundQty(
+      num.tryParse(_openingController.text.trim().replaceAll(',', '')) ?? 0,
+    );
+    final date = DatePeriod.dbDate(_openingDate);
+    final opening = _opening;
+    if (opening == null) {
+      await saveStockMovement(
+        newStockRow(
+          productId: productId,
+          kind: 'opening',
+          quantity: quantity,
+          date: _openingDate,
+        ),
+      );
+    } else if (num.tryParse('${opening['quantity']}') != quantity ||
+        '${opening['movement_date']}'.substring(0, 10) != date) {
+      await saveStockMovement({
+        'quantity': quantity,
+        'movement_date': date,
+      }, editingId: '${opening['id']}');
+    }
+  }
 
   double? _amountValue(String value) {
     final text = value.trim().replaceAll(',', '');
@@ -12872,6 +13018,10 @@ class _AddProductPageState extends State<AddProductPage> {
         if (_sellingPriceController.text.trim().isNotEmpty)
           'selling_price': _amountValue(_sellingPriceController.text)!,
         if (_isProduct) 'uqc_code': _uqcCode,
+        'track_stock': _isProduct && _trackStock,
+        'low_stock_at': _isProduct && _trackStock
+            ? num.tryParse(_lowStockController.text.trim().replaceAll(',', ''))
+            : null,
         if (isGstRegistered) ...{
           'price_includes_gst': _priceIncludesGst,
           'hsn_sac_id': _selectedHsnSac!['id'],
@@ -12925,6 +13075,12 @@ class _AddProductPageState extends State<AddProductPage> {
         }
         saved = local;
       }
+      var stockNote = '';
+      try {
+        await _saveOpening(saved['id']);
+      } catch (error) {
+        stockNote = ' Its opening stock was not saved: ${stockError(error)}';
+      }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final note =
@@ -12936,9 +13092,12 @@ class _AddProductPageState extends State<AddProductPage> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            '${_isProduct ? 'Product' : 'Service'} saved successfully.$note',
+            '${_isProduct ? 'Product' : 'Service'} saved successfully.'
+            '$note$stockNote',
           ),
-          duration: Duration(seconds: note.isEmpty ? 4 : 8),
+          duration: Duration(
+            seconds: note.isEmpty && stockNote.isEmpty ? 4 : 8,
+          ),
         ),
       );
     } catch (e) {
@@ -13088,6 +13247,81 @@ class _AddProductPageState extends State<AddProductPage> {
                     enabled: !_isSaving,
                     onChanged: (value) => setState(() => _uqcCode = value),
                   ),
+                  // R21: simple stock, for products only.
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    key: const ValueKey('item-track-stock'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Track stock'),
+                    subtitle: const Text(
+                      'Keep count of this product. Invoices reduce it; you '
+                      'add stock when it comes in.',
+                    ),
+                    value: _trackStock,
+                    onChanged: _isSaving
+                        ? null
+                        : (value) => setState(() => _trackStock = value),
+                  ),
+                  if (_trackStock) ...[
+                    const SizedBox(height: 8),
+                    LabeledField(
+                      label: 'Opening stock',
+                      required: true,
+                      child: TextFormField(
+                        key: const ValueKey('item-opening-stock'),
+                        controller: _openingController,
+                        enabled: !_isSaving,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: '0',
+                          suffixText: _uqcCode ?? '',
+                        ),
+                        validator: (value) =>
+                            _stockValidator(value, required: false),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _DateField(
+                      label: 'Opening stock as of',
+                      date: _openingDate,
+                      onTap: _isSaving
+                          ? null
+                          : () async {
+                              final picked = await _pickStockDate(
+                                context,
+                                _openingDate,
+                              );
+                              if (picked != null) {
+                                setState(() => _openingDate = picked);
+                              }
+                            },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Invoices from this date on reduce the stock.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 16),
+                    LabeledField(
+                      label: 'Low stock alert at',
+                      optional: true,
+                      child: TextFormField(
+                        key: const ValueKey('item-low-stock'),
+                        controller: _lowStockController,
+                        enabled: !_isSaving,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          hintText: 'For example 10',
+                        ),
+                        validator: (value) =>
+                            _stockValidator(value, required: false),
+                      ),
+                    ),
+                  ],
                 ],
                 if (isGstRegistered) ...[
                   const SizedBox(height: 24),

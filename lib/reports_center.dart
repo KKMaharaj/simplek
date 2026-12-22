@@ -43,6 +43,7 @@ abstract final class ReportSource {
         quotations: copy.rows('quotations').toList(),
         customers: copy.rows('customers').toList(),
         products: copy.rows('products').toList(),
+        stockMovements: copy.rows('stock_movements').toList(),
       );
     }
   }
@@ -226,6 +227,28 @@ List<ReportDef> reportDefs() => [
     title: 'Items by customer',
     description: 'What each customer bought',
     build: itemsByCustomer,
+  ),
+  // Round 2, R21: stock, in quantities only.
+  const ReportDef(
+    id: 'stock-summary',
+    group: 'Stock',
+    title: 'Stock summary',
+    description: 'How much of each item is in stock',
+    build: stockSummary,
+  ),
+  const ReportDef(
+    id: 'stock-movement',
+    group: 'Stock',
+    title: 'Stock movement',
+    description: 'Opening, added, sold, removed, count adjustments, closing',
+    build: stockMovement,
+  ),
+  const ReportDef(
+    id: 'low-stock',
+    group: 'Stock',
+    title: 'Low / out of stock',
+    description: 'Items that are low, out of stock or below zero',
+    build: lowStock,
   ),
   ReportDef(
     id: 'tally',
